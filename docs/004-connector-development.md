@@ -24,7 +24,7 @@ Connector 採三層 registry：
 
 | Mode                      | 適用情境                                                 | 現有範例                                             |
 | ------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
-| `api_credentials`         | 帳密或 API Key 呼叫外部 API，可自行更新 token            | 電子發票、中信、新光、Binance、MAX                   |
+| `api_credentials`         | 帳密登入外部 API，可自行更新 token                       | 電子發票、中信、新光                                 |
 | `api_captcha_session`     | App API 登入含 CAPTCHA，challenge 僅短暫加密保存         | 王道、兆豐銀行                                       |
 | `api_device_otp`          | API 登入，首次裝置需要 OTP                               | 集保 e 存摺                                          |
 | `browser_per_sync`        | 每次同步都必須以 Browser 登入與擷取                      | 國泰世華                                             |
@@ -219,7 +219,7 @@ promotion 放在同一 D1 batch，沿用來源的 lock 與設定版本 guard。�
 - API 型 CAPTCHA 來源（兆豐、王道、將來銀行）的自動辨識使用 `sources/captcha-retry.ts` 的 `runAutoCaptchaAttempts`，規則與台新相同：每輪取得新驗證碼、辨識並登入，最多辨識六張、最多向銀行送出三次登入。辨識結果不符格式時拋出 `CaptchaUnreadableError`，不送出登入、不扣登入額度；只有銀行明確回覆驗證碼錯誤時扣登入額度並換新驗證碼。帳密遭拒、登入結果不明或辨識服務不可用立即停止，不重送帳密；耗盡時分別提示登入送出次數或辨識上限，並標記 `needs_user_action`。人工輸入的驗證碼只使用一次。重試只記 `auto_captcha_retry` 的來源、結果分類、累計辨識與登入次數。Browser 型來源因換圖、重開頁面與時間預算各不相同，仍維持各自的重試實作。
 - 排程不得主動寄送 OTP；需要互動時標記 `needs_user_action`。
 - 若外部服務支援接管其他登入中的裝置，必須明確定義手動與排程的 `force` policy，並在介面與使用文件提示可能中斷使用者目前的工作階段。
-- 新 connector 必須透過 D1 migration 建立 `<connectorId>:all` sync job，預設停用並跟隨預設排程。所有來源首次成功同步後自動啟用；失敗或等待驗證不啟用，之後手動停用及既有自訂排程都會保留。外部服務依連線地區拒絕 Cloudflare 背景機房時，在 catalog 標示 `manualSyncOnly: true`：首次成功不啟用、API 不允許開啟排程、設定頁顯示「僅支援手動同步」，手動同步端點改用請求內執行（見下方加密貨幣交易所）。
+- 新 connector 必須透過 D1 migration 建立 `<connectorId>:all` sync job，預設停用並跟隨預設排程。所有來源首次成功同步後自動啟用；失敗或等待驗證不啟用，之後手動停用及既有自訂排程都會保留。
 
 ## 核心驗證
 
@@ -239,7 +239,7 @@ promotion 放在同一 D1 batch，沿用來源的 lock 與設定版本 guard。�
 3. 需要 binding 時，在同一來源目錄建立 `connector.ts` adapter。
 4. 在同一來源目錄的 `sync.ts` 實作單次同步與 challenge use case，使用 `features/sync` 的共用 record mapping 與 staged persistence；需分段續跑的來源則沿用 durable sync 與 `run-repository.ts` 模式。來源專用的配對、存款生命週期與舊資料修復放在相鄰檔案。
    若來源提供直接存款帳戶，確認 `DIRECT_DEPOSIT_CONNECTOR_IDS` 是否需加入，以連結集保交割帳戶。
-5. 在 Worker runtime registry 註冊 sync／challenge handler，並在 `features/sync/route.ts` 註冊手動同步端點 `POST /connectors/<connectorId>/sync`（逐一註冊、非 `Record<ConnectorId>`，由 `tests/features/sync/sync-route-registration.test.ts` 檢查每個 catalog 來源都有端點）；推播通知的來源名稱補在 `features/notifications/payload.ts`。
+5. 在 Worker runtime registry 註冊 sync／challenge handler。
    前端需要依代碼接續流程或顯示專屬提示的錯誤，在 `shared/api/errors.ts` 宣告代碼，並讓錯誤類別實作 `sources/sync-error.ts` 的 `toSyncError()`；需要使用者回來處理的錯誤同時宣告 `needsUserAction: true`。不在 `features/sync/error-response.ts` 或 `features/sync/errors.ts` 新增來源判斷。
 6. 在前端補上必要的 challenge UI；一般帳密表單由 catalog 的 `credentialFields` 產生，不需另外新增欄位。
 7. 新增 sync job migration。
@@ -843,30 +843,3 @@ Email、Email 驗證識別或完整銀行回應，也不放入 `sync_cursor`、�
 ## 將來銀行
 
 使用網銀帳密，直接呼叫網銀內部 Web API 登入與查詢；圖形驗證碼支援 AI 自動辨識或人工輸入。自動辨識依共用自動驗證碼重試政策（最多辨識六張、送出三次登入），只有 `CAPTCHA_ERROR`／`CAPTCHA_EXPIRED` 會換新驗證碼重試；每個驗證碼只送出一次。單次登入、查詢後登出，不接管其他工作階段。主帳戶查詢最近三個月，活存口袋讀取所有分頁後依日期篩選；定存口袋同步餘額，基金與美股未接入。排程建立時停用，首次成功同步後自動啟用。設定 CAS 與原子寫入 guard 防止查詢期間變更帳密後仍寫入舊結果。
-
-## 加密貨幣交易所（Binance、MAX）
-
-兩者都是 `api_credentials`、純 HTTP 的單次同步，沒有 `connector.ts`。使用者只需填唯讀 API Key／Secret Key，不保存 session、cursor 或衍生 secret state（`noSession`）。共用的持倉正規化與 HMAC 簽章在 `sources/crypto-holdings.ts`，MAX 公開報價在 `sources/crypto-prices.ts`，寫入在 `features/sync/crypto-holdings-write.ts`。
-
-- **資料模型**：寫入 `investment_positions`（`asset_type = 'crypto'`）與 `net_worth_history`（`source` 為 connector ID、`asset_type = 'crypto'`）。每個幣種一筆，跨錢包合併；`sourceId`／`symbol` 為大寫幣種代碼，`name` 為交易所名稱；`raw` 只保存各錢包數量拆分與使用的台幣價格。
-- **估值**：`currency` 固定 `TWD`，`market_value` 為同步當下換算的台幣整數（四捨五入），`quantity` 為幣的數量。USDT 換台幣一律使用 MAX 公開 `usdttwd` 最新成交價，不寫入 `exchange_rates`；取不到或報價無效時整次同步失敗，保留前一次快照，不以未估值的列覆蓋當天資料。個別幣種沒有報價路徑時保留數量、`market_value` 為 NULL，不當成 0，log 只記幣種代碼；當天淨資產歷史只加總已估值的列。
-- **灰塵門檻**：台幣估值絕對值低於 `CRYPTO_DUST_THRESHOLD_TWD`（NT$10）的列不輸出。這是固定 policy，不是公開偏好。
-- **同日快照**：唯一鍵含 `as_of_date`（台灣時區），所以每次同步在同一 D1 batch 依序執行設定版本 guard、刪除本 connector 當天的持倉、promotion 新列，當天賣出的幣種會消失；前一天以前的快照不動。設定在同步期間變更時整批回滾並要求重新同步。
-- **全部清空**：沒有任何列可輸出時寫一筆 `sourceId = 'empty'`、`name = '<交易所>（無持倉）'`、數量與市值為 0 的列，讓「最新持倉」停在今天而不是退回前一天的幣種；同步報告的資產快照加總為 0，不受影響。
-- **只支援手動同步**：Binance 依連線 IP 所在地區回 HTTP 451／403，MAX 前端的 Cloudflare 防火牆對非台灣連線回 403（沒有 MAX 錯誤碼）。Queue consumer 與排程的機房不固定，實測落在受限地區；以 `locationHint: "apac"` 固定的 Durable Object 實際位於新加坡（`SIN`），兩家同樣拒絕，台北機房也不提供 Durable Object。因此兩者在 catalog 標示 `manualSyncOnly`：手動同步端點不排入 Queue，在使用者這次的 HTTP 請求內以 manual lock 直接執行，請求由使用者連線最近的機房（台灣使用者通常為 `TPE`）處理，對外連線也從該機房發出；排程不開啟，`sync.ts` 收到非手動觸發時標記 `needs_user_action` 而不送出請求。免費方案無法保證固定台灣出口，排程同步需要使用者自備台灣出口（例如 Cloudflare Tunnel 搭配 Workers VPC），目前未實作。
-- **封鎖診斷**：Binance 回 451 或沒有錯誤碼的 403 時拋出地區封鎖錯誤；MAX 回沒有 MAX 錯誤碼的 403／451 時拋出 `MaxAccessBlockedError`，與金鑰錯誤分開。兩者都在訊息附上回應標頭的邊緣節點代碼（Binance 取 CloudFront `x-amz-cf-pop` 前三碼、MAX 取 Cloudflare `cf-ray` 尾碼），只含機場代碼。錯誤訊息中的端點只保留最後兩段路徑，避免被同步錯誤的 token 脫敏規則整段遮蔽。
-- **錯誤分類**：必要的現貨帳戶端點回報金鑰錯誤時標記 `needs_user_action`。選用錢包（Binance Funding、Earn、合約；MAX M 錢包）只有明確的未開通或權限不足才視為沒有該錢包：Binance 為金鑰／權限錯誤，或 400、401、403、404 帶非暫時性錯誤碼；MAX 為 400、401、403、404。429 限流、418 IP 封鎖、暫時性錯誤碼（如 `-1003`、`-1021`）、網路錯誤、逾時與 5xx 都使整次同步失敗，避免少算資產或漏扣借款。理財分頁超過上限仍未取完時同樣失敗，不默默截斷。所有請求都傳遞同步的取消 signal。
-
-### Binance
-
-- 簽章：`HMAC-SHA256(secret, 參數字串)` hex 放在 `signature`，header `X-MBX-APIKEY`，參數含毫秒 `timestamp` 與 `recvWindow=10000`。
-- 錢包：Spot `GET /api/v3/account?omitZeroBalances=true`（`free + locked`）、Funding `POST /sapi/v1/asset/get-funding-asset`（`free + locked + freeze + withdrawing`）、Simple Earn 活期 `/sapi/v1/simple-earn/flexible/position`（`totalAmount`）與定期 `/sapi/v1/simple-earn/locked/position`（`amount`），理財分頁每頁 100 筆、取完 `total` 為止。現貨餘額中 `LD` + 幣種代碼的資產若該幣種也在活期理財出現，視為理財憑證並略過，避免重複計算。
-- 合約只取帳戶權益，不拆個別部位：U 本位 `GET fapi /fapi/v2/account`、幣本位 `GET dapi /dapi/v1/account` 各一筆（`futures-usdm`、`futures-coinm`），都逐一以 `assets[].marginBalance` 換算台幣後合計。不使用 U 本位的 `totalMarginBalance`：它在單資產模式只計 USDT，會漏掉 USDC、BNB 等保證金。`marginBalance` 已含未實現損益，不可再加 `unrealizedProfit`；任一保證金資產沒有報價時，該筆權益不估值。
-- 報價：`GET /api/v3/ticker/price`，依序使用 `XUSDT`、反向 `USDTX`、`XBTC × BTCUSDT`。
-- 錯誤：`-2014`、`-2015`、`-1022` 為金鑰錯誤。HTTP 451 與沒有 Binance 錯誤碼的 403 視為地區封鎖，顯示明確訊息；Workers 對外節點不固定，無法保證連線來自台灣。
-
-### MAX
-
-- 簽章（v3）：`payload = base64(JSON.stringify({ nonce, ...params, path }))`，headers `X-MAX-ACCESSKEY`、`X-MAX-PAYLOAD`、`X-MAX-SIGNATURE = hex(HMAC-SHA256(secret, payload))`；GET 參數同時附在網址。nonce 為毫秒且不可重複，平行請求會遞增。
-- 錢包：`GET /api/v3/wallet/spot/accounts` 取 `balance + locked + staked`；`GET /api/v3/wallet/m/accounts` 取 `balance + locked + staked − principal − interest`，與現貨合併。借款大於持有的幣種輸出負數量、負市值的一筆，`name` 為「MAX（借款）」，讓淨資產正確扣除。HTTP 401 為金鑰錯誤。
-- 報價：先查 `GET /api/v3/markets`，只對存在的 `xxxtwd`、`xxxusdt` 與 `usdttwd` 呼叫 `GET /api/v3/tickers`（任一 market 無效會整批 400）。有台幣市場直接換算，否則 `xxxusdt × usdttwd`；台幣餘額市值等於餘額。

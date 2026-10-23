@@ -1,5 +1,4 @@
 import {
-  connectorCatalog,
   isConnectorId,
   isSyncIntervalMinutes,
   type SyncJobResponse,
@@ -18,7 +17,6 @@ import {
   getSyncJobs,
   setDefaultSyncSchedule,
   SyncJobNotFoundError,
-  ManualSyncOnlyError,
 } from "./service";
 
 const syncIntervalSchema = z
@@ -137,13 +135,6 @@ function registerSyncScheduleRoutes(api: Hono<AppBindings>) {
           await editSyncJob(c.env.DB, connectorId, scope, c.req.valid("json")),
         );
       } catch (error) {
-        if (error instanceof ManualSyncOnlyError) {
-          return jsonError(
-            "SYNC_JOB_MANUAL_ONLY",
-            `${connectorCatalog[connectorId].title}只支援手動同步，無法開啟排程。`,
-            400,
-          );
-        }
         if (error instanceof SyncJobNotFoundError) {
           return jsonError(
             "SYNC_JOB_NOT_FOUND",

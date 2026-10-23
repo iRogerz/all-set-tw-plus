@@ -46,8 +46,8 @@ new_sqlite_classes = ["MegabankEgress"]
 tag = "v2"
 new_sqlite_classes = ["FubonEgress"]
 
-# 部署 repo 專用：v3 曾建立 CryptoEgress（已部署），改為請求內手動同步後移除。
-# 上游 PR 不含這兩筆 migration。
+# 部署 repo 專用：v3 曾建立 CryptoEgress（已部署到正式環境），撤回加密貨幣連接器時以 v4 刪除。
+# Cloudflare 已記錄 v4，這兩筆必須保留，上游沒有。
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["CryptoEgress"]

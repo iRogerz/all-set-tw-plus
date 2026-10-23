@@ -37,8 +37,6 @@ const connectorLabels: Record<ConnectorId, string> = {
   rakuten: "樂天國際銀行",
   fubon: "台北富邦銀行",
   feib: "遠東商銀",
-  binance: "Binance",
-  max: "MAX 交易所",
 };
 
 export function syncNotificationPayload(

@@ -702,9 +702,8 @@ sources/
 | `card-authorization-matching.ts`                 | 依正規化的帳戶、卡片、消費日、幣別與正負金額，按穩定順序逐一配對授權與明細；不依賴 D1 或來源協定。                                                                                                     |
 | `card-authorization-write.ts`                    | 共用配對保存、可靠時刻與分類／排除／發票移轉；合併歷史候選、排除既有關係，晚到的舊識別更新已建立的目標。                                                                                               |
 | `transaction-merge.ts`、`card-reconciliation.ts` | 共用舊交易合併與單卡摘要帳戶修復；保留使用者偏好、分類與發票關聯。                                                                                                                                     |
-| `crypto-holdings-write.ts`                       | 加密貨幣交易所的當天完整持倉快照：設定版本 guard、刪除同 connector 當天持倉、promotion 新列與淨資產歷史在同一 batch。                                                                                  |
 
-Worker 的 `sources/<connectorId>/sync.ts` 負責設定解密、connector 呼叫與同步資料寫入；單次銀行流程也處理互動式 challenge，override 型別與來源 colocate。`ctbc/authorizations.ts` 管信用卡授權合併，`hncb/repository.ts` 管華南舊交易／帳戶修復，`nextbank/deposits.ts` 與 `obank/time-deposits.ts` 管存款生命週期。共用同步管理留在 `features/sync`，來源之間共用的外部取資料工具留在 `sources` 根目錄（例如加密貨幣來源共用的 `crypto-holdings.ts` 正規化與 `crypto-prices.ts` MAX 公開報價）。
+Worker 的 `sources/<connectorId>/sync.ts` 負責設定解密、connector 呼叫與同步資料寫入；單次銀行流程也處理互動式 challenge，override 型別與來源 colocate。`ctbc/authorizations.ts` 管信用卡授權合併，`hncb/repository.ts` 管華南舊交易／帳戶修復，`nextbank/deposits.ts` 與 `obank/time-deposits.ts` 管存款生命週期。共用同步管理留在 `features/sync`，來源之間共用的外部取資料工具留在 `sources` 根目錄。
 
 中信的固定裝置識別、銀行發出的裝置 seed 與短期兩階段登入暫存只保存於加密設定。
 `ctbc/sync.ts` 以設定版本 CAS 在初始化前保存裝置 ID、首次握手後登入前保存 seed；
@@ -843,7 +842,7 @@ Queue consumer 以 run ID 作為 owner 取得 canonical connector lock，取得�
 成功時清空），run 也保存相同代碼。前端回到頁面後依代碼接續驗證碼、OTP 等原本由同步請求錯誤
 觸發的流程。所有來源（含電子發票與集保）首次同步成功時，若排程仍關閉便在同一筆成功更新中開啟；
 以更新前的 `last_success_at IS NULL` 判斷首次成功，不變更既有排程模式或時間。
-曾成功過的來源保留使用者的開關設定，失敗或等待驗證不會自動啟用。catalog 標示 `manualSyncOnly` 的來源（Binance、MAX）例外：首次成功不開啟排程，`PATCH /sync-jobs` 開啟排程回 `400 SYNC_JOB_MANUAL_ONLY`，手動同步也不排入 Queue，而是在該次 HTTP 請求內以 manual lock 直接執行，讓對外連線從使用者連線的 Cloudflare 機房發出。已結案超過 7 天的 run 由 Cron 恢復流程清除。
+曾成功過的來源保留使用者的開關設定，失敗或等待驗證不會自動啟用。已結案超過 7 天的 run 由 Cron 恢復流程清除。
 
 ### 集保分段同步
 

@@ -1,7 +1,4 @@
-import {
-  isManualSyncOnlyConnector,
-  type ConnectorId,
-} from "@taiwan-fin-hub/shared";
+import type { ConnectorId } from "@taiwan-fin-hub/shared";
 import { nextSyncRunAt, type SyncScheduleMode } from "../../../db";
 import { getActiveEinvoiceRun } from "../../../sources/einvoice/run-repository";
 import { getActiveTdccRun } from "../../../sources/tdcc/run-repository";
@@ -18,9 +15,6 @@ import {
 
 export class DefaultSyncScheduleMissingError extends Error {}
 export class SyncJobNotFoundError extends Error {}
-
-/** 只支援手動同步的來源不能開啟排程。 */
-export class ManualSyncOnlyError extends Error {}
 
 export async function getDefaultSyncSchedule(db: D1Database) {
   const schedule = await findDefaultSyncSchedule(db);
@@ -140,9 +134,6 @@ export async function editSyncJob(
 ) {
   const job = await findSyncJob(db, connectorId, scope);
   if (!job) throw new SyncJobNotFoundError();
-  if (input.enabled === true && isManualSyncOnlyConnector(connectorId)) {
-    throw new ManualSyncOnlyError();
-  }
   const now = new Date();
   const scheduleMode = input.scheduleMode ?? job.schedule_mode;
   const defaultSchedule =

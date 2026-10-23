@@ -258,14 +258,6 @@ function registerSyncRoutes(api: Hono<AppBindings>) {
     return manualSyncResponse(c, "skbank");
   });
 
-  api.post("/connectors/binance/sync", async (c) => {
-    return inlineManualSyncResponse(c, "binance");
-  });
-
-  api.post("/connectors/max/sync", async (c) => {
-    return inlineManualSyncResponse(c, "max");
-  });
-
   api.post(
     "/connectors/sinopac/sync",
     zValidator(
@@ -470,23 +462,6 @@ function manualSyncResponse(
         SYNC_SCOPE_ALL,
         overrides,
       ),
-    ),
-  );
-}
-
-/**
- * 在這次 HTTP 請求內直接同步，不排入 Queue。請求由使用者連線最近的 Cloudflare
- * 機房處理，對外連線也從該機房發出；Queue consumer 的機房不固定，會被依連線地區
- * 限制的來源（Binance、MAX）拒絕。
- */
-function inlineManualSyncResponse(
-  c: Context<AppBindings>,
-  connectorId: ConnectorId,
-) {
-  return syncRouteResponse(
-    c,
-    withManualSyncLock(c.env, connectorId, SYNC_SCOPE_ALL, (syncEnv) =>
-      runConnectorSync(syncEnv, connectorId, "manual", SYNC_SCOPE_ALL),
     ),
   );
 }

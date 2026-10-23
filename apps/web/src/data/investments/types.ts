@@ -2,7 +2,7 @@ import type { ConnectorId } from "@taiwan-fin-hub/shared";
 
 export interface InvestmentRow {
   id: string;
-  assetType: "stock" | "etf" | "fund" | "crypto";
+  assetType: "stock" | "etf" | "fund";
   symbol?: string;
   name: string;
   quantity?: number;

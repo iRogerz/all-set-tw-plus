@@ -24,7 +24,6 @@
   import TimePicker from "@/shared/ui/TimePicker.svelte";
   import {
     connectorCatalog,
-    isManualSyncOnlyConnector,
     type ConnectorCapability,
   } from "@taiwan-fin-hub/shared";
   import WeekdayPicker from "../components/WeekdayPicker.svelte";
@@ -79,7 +78,6 @@
     embedded?: boolean;
   } = $props();
   const fields = $derived(connectorCatalog[connectorId].credentialFields);
-  const manualSyncOnly = $derived(isManualSyncOnlyConnector(connectorId));
   const qc = useQueryClient();
   const settings = createQuery(
     toStore(() => connectorSettingsQuery(() => api, connectorId)),
@@ -1443,7 +1441,7 @@
           </p>
         {/if}
       </div>
-      {#if job && !manualSyncOnly}<Button
+      {#if job}<Button
           size="sm"
           variant="outline"
           disabled={demoMode || $updateJob.isPending}
@@ -1468,12 +1466,7 @@
       >
     {/if}
 
-    {#if manualSyncOnly}
-      <p class="mt-2 text-sm text-muted-foreground">
-        此來源只支援手動同步：排程在 Cloudflare
-        機房不固定的背景執行，會被交易所依連線地區拒絕；手動同步則從你連線的機房發出。
-      </p>
-    {:else if job && !job.lastSuccessAt}
+    {#if job && !job.lastSuccessAt}
       <p class="mt-2 text-sm text-muted-foreground">
         首次同步成功後會自動開啟排程；若之後手動關閉，後續同步會保留此設定。
       </p>
@@ -1486,7 +1479,7 @@
           : "目前只會在你手動操作時同步。"}
       </p>
     {/if}
-    {#if job?.enabled && !manualSyncOnly}
+    {#if job?.enabled}
       <div class="mt-3 grid gap-3 border-t border-ink/10 pt-3 md:grid-cols-4">
         <label class="grid gap-1 text-sm font-semibold text-ink/70">
           排程方式
