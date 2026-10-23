@@ -46,6 +46,16 @@ new_sqlite_classes = ["MegabankEgress"]
 tag = "v2"
 new_sqlite_classes = ["FubonEgress"]
 
+# 部署 repo 專用：v3 曾建立 CryptoEgress（已部署），改為請求內手動同步後移除。
+# 上游 PR 不含這兩筆 migration。
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["CryptoEgress"]
+
+[[migrations]]
+tag = "v4"
+deleted_classes = ["CryptoEgress"]
+
 [observability]
 enabled = true
 head_sampling_rate = 1
