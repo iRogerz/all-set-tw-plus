@@ -258,6 +258,14 @@ function registerSyncRoutes(api: Hono<AppBindings>) {
     return manualSyncResponse(c, "skbank");
   });
 
+  api.post("/connectors/binance/sync", async (c) => {
+    return manualSyncResponse(c, "binance");
+  });
+
+  api.post("/connectors/max/sync", async (c) => {
+    return manualSyncResponse(c, "max");
+  });
+
   api.post(
     "/connectors/sinopac/sync",
     zValidator(
