@@ -32,6 +32,8 @@
   }
 
   function toggle(key: string) {
+    // 搜尋時全部展開，點擊不改變展開狀態，避免清除搜尋後殘留。
+    if (expandAll) return;
     const next = new Set(expanded);
     if (next.has(key)) next.delete(key);
     else next.add(key);
@@ -91,13 +93,15 @@
           <strong class="block truncate text-sm">{institution.label}</strong>
           <small class="mt-1 block truncate text-caption text-subtle">
             {institution.visibleCount
-              ? `${institution.visibleCount} 筆持倉`
-              : "目前沒有持倉"}{institution.hiddenCount
-              ? ` · 另有 ${institution.hiddenCount} 筆小額未顯示`
-              : ""}
+              ? `${institution.visibleCount} 筆持倉${institution.hiddenCount ? ` · 另有 ${institution.hiddenCount} 筆小額未顯示` : ""}`
+              : institution.hiddenCount
+                ? `${institution.hiddenCount} 筆小額持倉未顯示`
+                : "目前沒有持倉"}
           </small>
         </span>
-        <strong class="text-right text-sm tabular-nums text-steel">
+        <strong
+          class={`text-right text-sm tabular-nums ${institution.totalTwd < 0 ? "text-coral" : "text-steel"}`}
+        >
           {formatCurrency(institution.totalTwd)}
         </strong>
         <ChevronRight
@@ -130,7 +134,9 @@
                       {category.holdings.length} 筆
                     </small>
                   </span>
-                  <span class="text-right text-sm tabular-nums text-ink/80">
+                  <span
+                    class={`text-right text-sm tabular-nums ${category.totalTwd < 0 ? "text-coral" : "text-ink/80"}`}
+                  >
                     {formatCurrency(category.totalTwd)}
                   </span>
                   <ChevronRight

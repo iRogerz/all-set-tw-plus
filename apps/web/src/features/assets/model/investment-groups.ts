@@ -156,6 +156,17 @@ export function groupInvestmentPositions(
     );
 }
 
+/** 實際列出的持倉筆數（不含小額與無持倉列），與分組畫面一致。 */
+export function listedHoldingCount(
+  rows: readonly InvestmentRow[],
+  rates: Readonly<Record<string, number>>,
+) {
+  return groupInvestmentPositions(rows, rates).reduce(
+    (sum, institution) => sum + institution.visibleCount,
+    0,
+  );
+}
+
 const FUTURES_TITLES: Record<string, string> = {
   "futures-usdm": "U 本位",
   "futures-coinm": "幣本位",

@@ -18,6 +18,7 @@
     rateMap,
   } from "@/shared/format/financial";
   import InvestmentHoldings from "./components/InvestmentHoldings.svelte";
+  import { listedHoldingCount } from "./model/investment-groups";
   let { api }: { api: ApiClient } = $props();
   const investments = createQuery(investmentsQuery(() => api));
   const trades = createQuery(investmentTransactionsQuery(() => api));
@@ -81,7 +82,7 @@
         <div class="min-w-0">
           <p class="text-caption text-subtle">持倉數</p>
           <p class="mt-2 text-lg font-medium tracking-tight tabular-nums">
-            {positions.length}
+            {listedHoldingCount(positions, rateValues)}
           </p>
         </div>
         <div class="min-w-0">

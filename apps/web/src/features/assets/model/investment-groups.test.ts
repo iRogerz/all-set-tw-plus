@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { InvestmentRow } from "@/data/investments/types";
-import { groupInvestmentPositions, holdingTitle } from "./investment-groups";
+import {
+  groupInvestmentPositions,
+  holdingTitle,
+  listedHoldingCount,
+} from "./investment-groups";
 
 function row(
   partial: Partial<InvestmentRow> &
@@ -129,6 +133,8 @@ describe("投資持倉依機構分組", () => {
     ).toEqual(["futures-usdm", "futures-coinm"]);
     expect(binance.hiddenCount).toBe(1);
     expect(binance.visibleCount).toBe(5);
+    // 11 筆中 SHIB 低於 NT$10 不列出
+    expect(listedHoldingCount(rows, { USD: 32 })).toBe(10);
 
     const tdcc = groups[0]!;
     expect(tdcc.categories.map((category) => category.label)).toEqual([

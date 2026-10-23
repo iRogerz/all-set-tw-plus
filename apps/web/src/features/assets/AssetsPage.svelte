@@ -18,6 +18,7 @@
   import InvestmentWorkspace from "./components/InvestmentWorkspace.svelte";
   import ManualAssets from "./ManualAssets.svelte";
   import { calculateAssetSummary } from "./model/summary";
+  import { listedHoldingCount } from "./model/investment-groups";
   import type { InstitutionAssetGroup } from "./model/summary";
 
   type LedgerItem =
@@ -173,7 +174,7 @@
             {formatCurrency(summary.investmentTotal)}
           </p>
           <p class="mt-1 text-caption text-subtle">
-            {$investments.data?.length ?? 0} 個持倉
+            {listedHoldingCount($investments.data ?? [], rateMap($rates.data))} 個持倉
           </p>
         </div>
         <div class="min-w-0">
@@ -287,7 +288,10 @@
                 <span class="min-w-0">
                   <strong class="block text-sm">投資</strong>
                   <small class="mt-1 block text-caption text-subtle">
-                    {$investments.data?.length ?? 0} 個持倉 · 持倉與交易紀錄
+                    {listedHoldingCount(
+                      $investments.data ?? [],
+                      rateMap($rates.data),
+                    )} 個持倉 · 持倉與交易紀錄
                   </small>
                 </span>
                 <strong class="text-sm tabular-nums text-steel">
@@ -439,7 +443,10 @@
               <div class="min-w-0">
                 <h2 class="text-base font-semibold">投資</h2>
                 <p class="mt-1 text-caption text-subtle">
-                  {$investments.data?.length ?? 0} 個持倉 · 交易紀錄
+                  {listedHoldingCount(
+                    $investments.data ?? [],
+                    rateMap($rates.data),
+                  )} 個持倉 · 交易紀錄
                 </p>
               </div>
               <strong

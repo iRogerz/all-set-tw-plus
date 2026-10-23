@@ -9,6 +9,7 @@
     formatNumber,
   } from "@/shared/format/financial";
   import InvestmentHoldings from "./InvestmentHoldings.svelte";
+  import { listedHoldingCount } from "../model/investment-groups";
 
   let {
     positions,
@@ -55,7 +56,7 @@
       <div>
         <p class="text-caption text-subtle">持倉</p>
         <p class="mt-2 text-lg font-medium tabular-nums">
-          {positions.length} 筆
+          {listedHoldingCount(positions, rates)} 筆
         </p>
       </div>
     </div>

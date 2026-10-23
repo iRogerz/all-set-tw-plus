@@ -112,7 +112,9 @@ npm run verify:web
 基金；Binance 分「現貨與理財」與「合約」（U 本位、幣本位）；只有一個分類的機構（例如 MAX）直接列出持倉。
 持倉依換算後的台幣市值由大到小排序，缺少市值或匯率的持倉排在最後並顯示無法估值；台幣估值絕對值低於
 NT$10 的持倉不列出，但計入小計並提示筆數。加密貨幣「無持倉」零值列（`sourceId = 'empty'`）不列出，
-機構顯示「目前沒有持倉」。
+機構顯示「目前沒有持倉」。頁面上的持倉筆數以 `listedHoldingCount` 計算，只算實際列出的持倉。搜尋時點擊機構不改變展開狀態；小計為負（例如 MAX 借款大於資產）時以警示色顯示。
+
+`/api/investments` 每頁最多 100 筆，`investmentsQuery` 以 `ApiClient.getAllPages` 依 `X-Has-More`／`X-Next-Cursor` 取完所有頁，避免持倉超過一頁時少算市值。
 
 ## 匯率設定
 
