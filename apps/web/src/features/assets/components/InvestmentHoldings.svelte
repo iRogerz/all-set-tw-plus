@@ -42,7 +42,8 @@
 
   function holdingDetail({ row }: InvestmentHolding) {
     if (row.assetType === "crypto") {
-      if (row.sourceId.startsWith("futures-")) return "帳戶權益，含未實現損益";
+      if (row.sourceId.startsWith("futures-"))
+        return "合約 · 帳戶權益，含未實現損益";
       if (row.quantity == null) return "";
       return `${formatPositionQuantity(row)} ${row.symbol ?? ""}`.trim();
     }
@@ -80,7 +81,7 @@
   </div>
 {/snippet}
 
-<div class="divide-y divide-ink/10 border-y border-ink/10">
+<div class="divide-y divide-ink/10">
   {#each institutions as institution (institution.key)}
     <div>
       <button
@@ -110,46 +111,14 @@
       </button>
       {#if isOpen(institution.key)}
         <div class="border-t border-ink/8 pb-3 pl-4">
-          {#if institution.categories.length === 0}
+          {#if institution.holdings.length === 0}
             <p class="py-3 text-sm text-subtle">
               {institution.hiddenCount
                 ? "所有持倉都低於 NT$10，未列出。"
                 : "目前沒有持倉。"}
             </p>
-          {:else if institution.categories.length === 1}
-            {@render holdingList(institution.categories[0]!.holdings)}
           {:else}
-            {#each institution.categories as category (category.key)}
-              {@const key = `${institution.key}:${category.key}`}
-              <div class="border-b border-ink/8 last:border-b-0">
-                <button
-                  class="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 py-2 text-left"
-                  type="button"
-                  aria-expanded={isOpen(key)}
-                  onclick={() => toggle(key)}
-                >
-                  <span class="min-w-0 text-sm font-medium">
-                    {category.label}
-                    <small class="ml-1 text-caption text-subtle">
-                      {category.holdings.length} 筆
-                    </small>
-                  </span>
-                  <span
-                    class={`text-right text-sm tabular-nums ${category.totalTwd < 0 ? "text-coral" : "text-ink/80"}`}
-                  >
-                    {formatCurrency(category.totalTwd)}
-                  </span>
-                  <ChevronRight
-                    class={`size-4 text-subtle transition ${isOpen(key) ? "rotate-90" : ""}`}
-                  />
-                </button>
-                {#if isOpen(key)}
-                  <div class="pb-2 pl-3">
-                    {@render holdingList(category.holdings)}
-                  </div>
-                {/if}
-              </div>
-            {/each}
+            {@render holdingList(institution.holdings)}
           {/if}
         </div>
       {/if}

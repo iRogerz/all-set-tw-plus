@@ -105,7 +105,7 @@ const rows: InvestmentRow[] = [
 ];
 
 describe("投資持倉依機構分組", () => {
-  it("機構依小計由大到小，機構內依類型分組，持倉依台幣市值排序", () => {
+  it("機構依小計由大到小，機構內持倉平鋪並依台幣市值排序", () => {
     const groups = groupInvestmentPositions(rows, { USD: 32 });
     // 集保 = 100000 + 30000 + 100 × 32 = 133200
     // Binance = 28800 + 5600 + 6 + 12816 + 3840 = 51062（XYZ 無法估值不計）
@@ -118,40 +118,30 @@ describe("投資持倉依機構分組", () => {
       { key: "max", label: "MAX 交易所", totalTwd: 35_026 },
     ]);
 
-    const binance = groups[1]!;
-    expect(
-      binance.categories.map((category) => [category.label, category.totalTwd]),
-    ).toEqual([
-      ["現貨與理財", 34_406],
-      ["合約", 16_656],
+    const [tdcc, binance, max] = groups;
+    // 不分類型：合約權益與幣種一起依市值排序，SHIB（NT$6）不列出，無法估值的 XYZ 在最後
+    expect(binance!.holdings.map(({ row }) => row.sourceId)).toEqual([
+      "BTC",
+      "futures-usdm",
+      "USDT",
+      "futures-coinm",
+      "XYZ",
     ]);
-    expect(
-      binance.categories[0]!.holdings.map(({ row }) => row.sourceId),
-    ).toEqual(["BTC", "USDT", "XYZ"]);
-    expect(
-      binance.categories[1]!.holdings.map(({ row }) => row.sourceId),
-    ).toEqual(["futures-usdm", "futures-coinm"]);
-    expect(binance.hiddenCount).toBe(1);
-    expect(binance.visibleCount).toBe(5);
-    // 11 筆中 SHIB 低於 NT$10 不列出
-    expect(listedHoldingCount(rows, { USD: 32 })).toBe(10);
-
-    const tdcc = groups[0]!;
-    expect(tdcc.categories.map((category) => category.label)).toEqual([
-      "股票",
-      "ETF",
-      "基金",
+    expect(binance!.hiddenCount).toBe(1);
+    expect(binance!.visibleCount).toBe(5);
+    expect(tdcc!.holdings.map(({ row }) => row.sourceId)).toEqual([
+      "2330",
+      "0050",
+      "F1",
     ]);
-    expect(tdcc.categories[2]!.holdings[0]!.valueTwd).toBe(3_200);
-
-    const max = groups[2]!;
-    expect(max.categories.map((category) => category.label)).toEqual([
-      "現貨與 M 錢包",
-    ]);
-    expect(max.categories[0]!.holdings.map(({ row }) => row.sourceId)).toEqual([
+    expect(tdcc!.holdings[2]!.valueTwd).toBe(3_200);
+    // 借款為負值，排在正值之後
+    expect(max!.holdings.map(({ row }) => row.sourceId)).toEqual([
       "TWD",
       "USDT",
     ]);
+    // 11 筆中 SHIB 低於 NT$10 不列出
+    expect(listedHoldingCount(rows, { USD: 32 })).toBe(10);
   });
 
   it("無持倉零值列不列出；缺少匯率時保留持倉但不估值", () => {
@@ -178,13 +168,13 @@ describe("投資持倉依機構分組", () => {
     );
     const max = groups.find((group) => group.key === "max")!;
     expect(max).toMatchObject({
-      categories: [],
+      holdings: [],
       visibleCount: 0,
       hiddenCount: 0,
       totalTwd: 0,
     });
     const tdcc = groups.find((group) => group.key === "tdcc")!;
-    expect(tdcc.categories[0]!.holdings[0]!.valueTwd).toBeNull();
+    expect(tdcc.holdings[0]!.valueTwd).toBeNull();
     expect(tdcc.visibleCount).toBe(1);
   });
 

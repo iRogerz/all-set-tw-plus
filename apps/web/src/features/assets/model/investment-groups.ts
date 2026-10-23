@@ -13,49 +13,15 @@ export type InvestmentHolding = {
   valueTwd: number | null;
 };
 
-export type InvestmentCategory = {
-  key: string;
-  label: string;
-  holdings: InvestmentHolding[];
-  totalTwd: number;
-  hiddenCount: number;
-};
-
 export type InvestmentInstitution = {
   key: string;
   label: string;
-  categories: InvestmentCategory[];
+  /** 已排除小額與無持倉列，依台幣市值由大到小排序。 */
+  holdings: InvestmentHolding[];
   totalTwd: number;
   visibleCount: number;
   hiddenCount: number;
 };
-
-const CATEGORY_ORDER = [
-  "spot-earn",
-  "wallet",
-  "futures",
-  "stock",
-  "etf",
-  "fund",
-] as const;
-
-function categoryOf(row: InvestmentRow): { key: string; label: string } {
-  if (row.assetType === "crypto") {
-    if (row.sourceId.startsWith("futures-"))
-      return { key: "futures", label: "合約" };
-    return row.connectorId === "binance"
-      ? { key: "spot-earn", label: "現貨與理財" }
-      : { key: "wallet", label: "現貨與 M 錢包" };
-  }
-  if (row.assetType === "etf") return { key: "etf", label: "ETF" };
-  if (row.assetType === "fund") return { key: "fund", label: "基金" };
-  return { key: "stock", label: "股票" };
-}
-
-function categoryRank(key: string) {
-  const index = CATEGORY_ORDER.indexOf(key as (typeof CATEGORY_ORDER)[number]);
-  return index === -1 ? CATEGORY_ORDER.length : index;
-}
 
 function institutionLabel(connectorId: string) {
   return connectorCatalog[connectorId as ConnectorId]?.title ?? connectorId;
@@ -92,62 +58,36 @@ function isHidden(holding: InvestmentHolding) {
 }
 
 /**
- * 依資料來源分機構、機構內依類型分組，持倉依台幣市值由大到小排序。
+ * 依資料來源分機構，機構內持倉平鋪並依台幣市值由大到小排序。
  * 小額持倉不列出但計入小計；無法估值的持倉照樣列出、排在最後。
  */
 export function groupInvestmentPositions(
   rows: readonly InvestmentRow[],
   rates: Readonly<Record<string, number>>,
 ): InvestmentInstitution[] {
-  const institutions = new Map<
-    string,
-    Map<string, { label: string; holdings: InvestmentHolding[] }>
-  >();
+  const institutions = new Map<string, InvestmentHolding[]>();
   for (const row of rows) {
     const key = row.connectorId ?? "unknown";
-    const categories = institutions.get(key) ?? new Map();
-    institutions.set(key, categories);
+    const holdings = institutions.get(key) ?? [];
+    institutions.set(key, holdings);
     if (row.sourceId === EMPTY_POSITION_SOURCE_ID) continue;
-    const category = categoryOf(row);
-    const entry = categories.get(category.key) ?? {
-      label: category.label,
-      holdings: [],
-    };
-    entry.holdings.push({ row, valueTwd: holdingValueTwd(row, rates) });
-    categories.set(category.key, entry);
+    holdings.push({ row, valueTwd: holdingValueTwd(row, rates) });
   }
 
   return [...institutions]
-    .map(([key, categories]): InvestmentInstitution => {
-      const grouped = [...categories]
-        .sort(([left], [right]) => categoryRank(left) - categoryRank(right))
-        .map(([categoryKey, { label, holdings }]): InvestmentCategory => {
-          const sorted = holdings.slice().sort(compareHoldings);
-          const visible = sorted.filter((holding) => !isHidden(holding));
-          return {
-            key: categoryKey,
-            label,
-            holdings: visible,
-            totalTwd: sorted.reduce(
-              (sum, holding) => sum + (holding.valueTwd ?? 0),
-              0,
-            ),
-            hiddenCount: sorted.length - visible.length,
-          };
-        });
+    .map(([key, holdings]): InvestmentInstitution => {
+      const sorted = holdings.slice().sort(compareHoldings);
+      const visible = sorted.filter((holding) => !isHidden(holding));
       return {
         key,
         label: institutionLabel(key),
-        categories: grouped.filter((category) => category.holdings.length > 0),
-        totalTwd: grouped.reduce((sum, category) => sum + category.totalTwd, 0),
-        visibleCount: grouped.reduce(
-          (sum, category) => sum + category.holdings.length,
+        holdings: visible,
+        totalTwd: sorted.reduce(
+          (sum, holding) => sum + (holding.valueTwd ?? 0),
           0,
         ),
-        hiddenCount: grouped.reduce(
-          (sum, category) => sum + category.hiddenCount,
-          0,
-        ),
+        visibleCount: visible.length,
+        hiddenCount: sorted.length - visible.length,
       };
     })
     .sort(

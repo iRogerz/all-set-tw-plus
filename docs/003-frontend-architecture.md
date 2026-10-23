@@ -108,8 +108,8 @@ npm run verify:web
 
 投資頁與資產頁的投資面板共用 `features/assets/components/InvestmentHoldings.svelte`，分組規則在
 `features/assets/model/investment-groups.ts`（含 colocated 測試）。持倉依 `connectorId` 分機構、
-機構依台幣小計由大到小排列，預設全部收合，點擊展開；搜尋時全部展開。機構內再分類：集保分股票、ETF、
-基金；Binance 分「現貨與理財」與「合約」（U 本位、幣本位）；只有一個分類的機構（例如 MAX）直接列出持倉。
+機構依台幣小計由大到小排列，預設全部收合，點擊展開；搜尋時全部展開。展開後機構內的持倉平鋪列出、
+不依類型分組，類型（STOCK、ETF、FUND、加密貨幣幣種、Binance 合約）放在每筆的副標。
 持倉依換算後的台幣市值由大到小排序，缺少市值或匯率的持倉排在最後並顯示無法估值；台幣估值絕對值低於
 NT$10 的持倉不列出，但計入小計並提示筆數。加密貨幣「無持倉」零值列（`sourceId = 'empty'`）不列出，
 機構顯示「目前沒有持倉」。頁面上的持倉筆數以 `listedHoldingCount` 計算，只算實際列出的持倉。搜尋時點擊機構不改變展開狀態；小計為負（例如 MAX 借款大於資產）時以警示色顯示。
