@@ -1,0 +1,149 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import {
+  fetchMaxSnapshot,
+  signMaxRequest,
+} from "../../../src/sources/max/client";
+import { MaxCredentialError } from "../../../src/sources/max/protocol";
+
+const ACCESS_KEY = "test-access-key";
+const SECRET_KEY = "test-secret-key";
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status });
+}
+
+function fakeFetch(handler: (url: URL, init: RequestInit) => Response) {
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    calls.push({ url, init: init ?? {} });
+    return handler(url, init ?? {});
+  }) as typeof fetch;
+  return { fetcher, calls };
+}
+
+const markets = [
+  { id: "btctwd", status: "active", base_unit: "btc", quote_unit: "twd" },
+  { id: "usdttwd", status: "active", base_unit: "usdt", quote_unit: "twd" },
+  { id: "ethtwd", status: "active", base_unit: "eth", quote_unit: "twd" },
+];
+
+function healthy(mWallet: () => Response) {
+  return (url: URL) => {
+    switch (url.pathname) {
+      case "/api/v3/wallet/spot/accounts":
+        return json([
+          { currency: "btc", balance: "0.01", locked: "0", staked: null },
+        ]);
+      case "/api/v3/wallet/m/accounts":
+        return mWallet();
+      case "/api/v3/markets":
+        return json(markets);
+      case "/api/v3/tickers":
+        return json([
+          { market: "btctwd", last: "2000000" },
+          { market: "usdttwd", last: "32.5" },
+        ]);
+      default:
+        return json({ success: false, error: { code: 1, message: "x" } }, 404);
+    }
+  };
+}
+
+describe("MAX 簽章與 HTTP client", () => {
+  it("payload 為含 nonce 與 path 的 JSON Base64，簽章為 HMAC-SHA256 hex", async () => {
+    const path = "/api/v3/wallet/spot/accounts";
+    const { payload, signature } = await signMaxRequest(SECRET_KEY, path, {
+      nonce: 1_700_000_000_000,
+    });
+    const expectedPayload = Buffer.from(
+      '{"nonce":1700000000000,"path":"/api/v3/wallet/spot/accounts"}',
+    ).toString("base64");
+    expect(payload).toBe(expectedPayload);
+    expect(signature).toBe(
+      createHmac("sha256", SECRET_KEY).update(expectedPayload).digest("hex"),
+    );
+  });
+
+  it("私有請求的 nonce 不重複，只查詢存在的市場，secret 不外送", async () => {
+    const { fetcher, calls } = fakeFetch(healthy(() => json([])));
+    const snapshot = await fetchMaxSnapshot({
+      accessKey: ACCESS_KEY,
+      secretKey: SECRET_KEY,
+      fetcher,
+      now: () => 1_700_000_000_000,
+    });
+    expect(snapshot.m).toEqual([]);
+    const privateCalls = calls.filter(({ url }) =>
+      url.pathname.startsWith("/api/v3/wallet/"),
+    );
+    const nonces = privateCalls.map(({ url, init }) => {
+      const headers = init.headers as Record<string, string>;
+      expect(headers["X-MAX-ACCESSKEY"]).toBe(ACCESS_KEY);
+      const payload = JSON.parse(atob(headers["X-MAX-PAYLOAD"] ?? ""));
+      expect(payload.path).toBe(url.pathname);
+      expect(String(payload.nonce)).toBe(url.searchParams.get("nonce"));
+      return payload.nonce;
+    });
+    expect(new Set(nonces).size).toBe(nonces.length);
+    for (const { url, init } of calls) {
+      expect(url.toString()).not.toContain(SECRET_KEY);
+      expect(JSON.stringify(init.headers ?? {})).not.toContain(SECRET_KEY);
+    }
+    const tickers = calls.find(({ url }) => url.pathname === "/api/v3/tickers");
+    expect(tickers?.url.searchParams.getAll("markets[]")).toEqual([
+      "btctwd",
+      "usdttwd",
+    ]);
+  });
+
+  it("現貨 401 視為金鑰錯誤；M 錢包 4xx 視為未開通", async () => {
+    const unauthorized = fakeFetch(() =>
+      json(
+        {
+          success: false,
+          error: { code: 2008, message: "The access key does not exist." },
+        },
+        401,
+      ),
+    );
+    await expect(
+      fetchMaxSnapshot({
+        accessKey: ACCESS_KEY,
+        secretKey: SECRET_KEY,
+        fetcher: unauthorized.fetcher,
+      }),
+    ).rejects.toBeInstanceOf(MaxCredentialError);
+
+    const noMWallet = fakeFetch(
+      healthy(() =>
+        json({ success: false, error: { code: 2006, message: "x" } }, 400),
+      ),
+    );
+    const snapshot = await fetchMaxSnapshot({
+      accessKey: ACCESS_KEY,
+      secretKey: SECRET_KEY,
+      fetcher: noMWallet.fetcher,
+    });
+    expect(snapshot.m).toBeUndefined();
+    expect(snapshot.spot).toHaveLength(1);
+  });
+
+  it("M 錢包遇到 429 限流或 5xx 時同步失敗，避免漏扣借款", async () => {
+    for (const status of [429, 503]) {
+      const { fetcher } = fakeFetch(
+        healthy(() =>
+          json({ success: false, error: { code: 1, message: "x" } }, status),
+        ),
+      );
+      await expect(
+        fetchMaxSnapshot({
+          accessKey: ACCESS_KEY,
+          secretKey: SECRET_KEY,
+          fetcher,
+        }),
+      ).rejects.toThrow(`HTTP ${status}`);
+    }
+  });
+});
