@@ -8,9 +8,11 @@
     formatDate,
     formatNumber,
   } from "@/shared/format/financial";
+  import InvestmentHoldings from "./InvestmentHoldings.svelte";
 
   let {
     positions,
+    rates,
     trades,
     total,
     tradesPending = false,
@@ -18,6 +20,7 @@
     compact = false,
   }: {
     positions: InvestmentRow[];
+    rates: Readonly<Record<string, number>>;
     trades: InvestmentTransactionRow[];
     total: number;
     tradesPending?: boolean;
@@ -84,29 +87,7 @@
       {#if positions.length === 0}
         <p class="py-8 text-center text-sm text-subtle">尚無投資持倉。</p>
       {:else}
-        <div class="divide-y divide-border">
-          {#each positions as position (position.id)}
-            <div
-              class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"
-            >
-              <div class="min-w-0">
-                <p class="break-words text-sm font-semibold">
-                  {position.symbol ? `${position.symbol} ` : ""}{position.name}
-                </p>
-                <p class="mt-1 text-caption text-subtle">
-                  {position.assetType.toUpperCase()} · {position.currency} ·
-                  {formatNumber(position.quantity ?? 0)} 單位
-                </p>
-              </div>
-              <p class="text-right text-sm font-medium tabular-nums text-steel">
-                {formatCurrency(
-                  (position.marketValue ?? 0) + (position.cashBalance ?? 0),
-                  position.currency,
-                )}
-              </p>
-            </div>
-          {/each}
-        </div>
+        <InvestmentHoldings {positions} {rates} />
       {/if}
     {:else if tradesPending}
       <p class="py-8 text-center text-sm text-subtle">正在載入交易紀錄。</p>

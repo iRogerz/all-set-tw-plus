@@ -8,7 +8,11 @@
     investmentTransactionsQuery,
   } from "@/data/investments/queries";
   import type { ApiClient } from "@/shared/api/client";
-  import { formatCompactTwd, formatCurrency } from "@/shared/format/financial";
+  import {
+    formatCompactTwd,
+    formatCurrency,
+    rateMap,
+  } from "@/shared/format/financial";
   import EmptyState from "@/shared/ui/EmptyState.svelte";
   import InstitutionDetails from "./components/InstitutionDetails.svelte";
   import InvestmentWorkspace from "./components/InvestmentWorkspace.svelte";
@@ -326,6 +330,7 @@
           {:else if activeItem?.kind === "investments"}
             <InvestmentWorkspace
               positions={$investments.data ?? []}
+              rates={rateMap($rates.data)}
               trades={$trades.data ?? []}
               total={summary.investmentTotal}
               tradesPending={$trades.isPending}
@@ -445,6 +450,7 @@
             </div>
             <InvestmentWorkspace
               positions={$investments.data ?? []}
+              rates={rateMap($rates.data)}
               trades={$trades.data ?? []}
               total={summary.investmentTotal}
               tradesPending={$trades.isPending}
