@@ -33,6 +33,7 @@ import { diagnosticsRoutes } from "./features/diagnostics/route";
 
 export { MegabankEgress } from "./platform/megabank-egress-object";
 export { FubonEgress } from "./platform/fubon-egress-object";
+export { CryptoEgressProbe } from "./features/diagnostics/crypto-egress-object";
 
 export const app = honoFactory.createApp();
 export const api = honoFactory.createApp();

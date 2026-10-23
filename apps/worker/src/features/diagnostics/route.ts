@@ -9,6 +9,6 @@ registerDiagnosticsRoutes(diagnosticsRoutes);
 
 function registerDiagnosticsRoutes(api: Hono<AppBindings>) {
   api.get("/diagnostics/crypto-egress", async (c) =>
-    c.json(await probeCryptoEgress(c.env.BROWSER)),
+    c.json(await probeCryptoEgress(c.env)),
   );
 }

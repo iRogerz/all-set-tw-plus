@@ -38,6 +38,10 @@ class_name = "MegabankEgress"
 name = "FUBON_EGRESS"
 class_name = "FubonEgress"
 
+[[durable_objects.bindings]]
+name = "CRYPTO_EGRESS_PROBE"
+class_name = "CryptoEgressProbe"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MegabankEgress"]
@@ -55,6 +59,11 @@ new_sqlite_classes = ["CryptoEgress"]
 [[migrations]]
 tag = "v4"
 deleted_classes = ["CryptoEgress"]
+
+# 部署 repo 專用：暫時的出口診斷物件，確認後以新 migration 刪除。
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["CryptoEgressProbe"]
 
 [observability]
 enabled = true

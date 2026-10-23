@@ -150,15 +150,10 @@ async function probeWithPage(
   }
 }
 
-export async function probeCryptoEgress(browserBinding: Fetcher) {
-  const workerFetch = Object.fromEntries(
-    await Promise.all(
-      CRYPTO_EGRESS_TARGETS.map(
-        async ({ id, url }) => [id, await probeWithFetch(url)] as const,
-      ),
-    ),
-  );
-  let browserRun: Record<string, EgressProbeResult> | { error: string };
+/** 在呼叫端所在的位置開一個 Browser Run，依序打三個目標。 */
+export async function probeBrowserRun(
+  browserBinding: Fetcher,
+): Promise<Record<string, EgressProbeResult> | { error: string }> {
   let browser: Browser | undefined;
   try {
     // Browser binding 是 RPC stub，讀任何屬性都會得到非空值；包成一般物件，
@@ -170,11 +165,56 @@ export async function probeCryptoEgress(browserBinding: Fetcher) {
     for (const { id, url } of CRYPTO_EGRESS_TARGETS) {
       results[id] = await probeWithPage(browser, url);
     }
-    browserRun = results;
+    return results;
   } catch (error) {
-    browserRun = { error: errorName(error) };
+    return { error: errorName(error) };
   } finally {
     if (browser) await closeBrowserSession(browserBinding, browser);
   }
-  return { checkedAt: new Date().toISOString(), workerFetch, browserRun };
+}
+
+export const CRYPTO_EGRESS_PROBE_LOCATIONS = ["apac", "weur"] as const;
+
+// 免費方案每 20 秒才能開一個新瀏覽器。
+const NEW_BROWSER_INTERVAL_MS = 21_000;
+
+async function probeViaDurableObject(
+  namespace: DurableObjectNamespace,
+  location: (typeof CRYPTO_EGRESS_PROBE_LOCATIONS)[number],
+) {
+  try {
+    // 固定名稱的物件只在首次建立時採用 locationHint，之後留在同一機房。
+    const stub = namespace.getByName(`probe-${location}`, {
+      locationHint: location,
+    });
+    const response = await stub.fetch("https://crypto-egress-probe/run");
+    return (await response.json()) as unknown;
+  } catch (error) {
+    return { error: errorName(error) };
+  }
+}
+
+export async function probeCryptoEgress(env: {
+  CRYPTO_EGRESS_PROBE: DurableObjectNamespace;
+}) {
+  const workerFetch = Object.fromEntries(
+    await Promise.all(
+      CRYPTO_EGRESS_TARGETS.map(
+        async ({ id, url }) => [id, await probeWithFetch(url)] as const,
+      ),
+    ),
+  );
+  const durableObjects: Record<string, unknown> = {};
+  for (const [index, location] of CRYPTO_EGRESS_PROBE_LOCATIONS.entries()) {
+    if (index > 0) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, NEW_BROWSER_INTERVAL_MS),
+      );
+    }
+    durableObjects[location] = await probeViaDurableObject(
+      env.CRYPTO_EGRESS_PROBE,
+      location,
+    );
+  }
+  return { checkedAt: new Date().toISOString(), workerFetch, durableObjects };
 }
