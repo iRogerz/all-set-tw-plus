@@ -8,6 +8,7 @@ import { persistCryptoHoldings } from "../../features/sync/crypto-holdings-write
 import { NeedsUserActionError } from "../../features/sync/errors";
 import { decryptJson } from "../../platform/crypto";
 import { configEncryptionKey } from "../../platform/config";
+import { createCryptoEgressFetcher } from "../../platform/crypto-egress";
 import { fetchMaxSnapshot } from "./client";
 import {
   MaxCredentialError,
@@ -43,6 +44,7 @@ export async function syncMax(
       accessKey: config.accessKey,
       secretKey: config.secretKey,
       signal: env.syncSignal,
+      fetcher: createCryptoEgressFetcher(env.CRYPTO_EGRESS, "max"),
     });
   } catch (error) {
     if (error instanceof MaxCredentialError) {

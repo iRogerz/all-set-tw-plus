@@ -1,3 +1,5 @@
+import { cryptoEdgeSuffix, responseEdgeLocation } from "./crypto-holdings";
+
 /**
  * 加密貨幣來源共用的 MAX 公開報價。USDT 換台幣一律使用 MAX `usdttwd` 的最新成交價，
  * Binance 與 MAX 的台幣估值因此一致。公開 API 不需要金鑰。
@@ -32,7 +34,9 @@ async function getMaxPublic<T>(
     signal: cryptoRequestSignal(signal),
   });
   if (!response.ok) {
-    throw new Error(`MAX 公開報價取得失敗（HTTP ${response.status}）`);
+    throw new Error(
+      `MAX 公開報價取得失敗（HTTP ${response.status}${cryptoEdgeSuffix(responseEdgeLocation(response))}）`,
+    );
   }
   return (await response.json()) as T;
 }

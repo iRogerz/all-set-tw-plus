@@ -4,7 +4,12 @@ import {
   fetchMaxSnapshot,
   signMaxRequest,
 } from "../../../src/sources/max/client";
-import { MaxCredentialError } from "../../../src/sources/max/protocol";
+import {
+  MaxAccessBlockedError,
+  MaxApiError,
+  MaxCredentialError,
+} from "../../../src/sources/max/protocol";
+import { safeErrorMessage } from "../../../src/features/sync/errors";
 
 const ACCESS_KEY = "test-access-key";
 const SECRET_KEY = "test-secret-key";
@@ -145,5 +150,36 @@ describe("MAX 簽章與 HTTP client", () => {
         }),
       ).rejects.toThrow(`HTTP ${status}`);
     }
+  });
+
+  it("沒有 MAX 錯誤碼的 403 視為防火牆阻擋並附上節點；有錯誤碼的仍是 API 錯誤", async () => {
+    const blocked = fakeFetch(
+      () =>
+        new Response("<html>Sorry, you have been blocked</html>", {
+          status: 403,
+          headers: { "cf-ray": "a4edaaa4cf584a8d-IAD" },
+        }),
+    );
+    const error = await fetchMaxSnapshot({
+      accessKey: ACCESS_KEY,
+      secretKey: SECRET_KEY,
+      fetcher: blocked.fetcher,
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MaxAccessBlockedError);
+    expect(safeErrorMessage(error)).toContain("HTTP 403，連線經由 IAD 節點");
+
+    const apiError = fakeFetch(() =>
+      json({ success: false, error: { code: 2006, message: "x" } }, 403),
+    );
+    const coded = await fetchMaxSnapshot({
+      accessKey: ACCESS_KEY,
+      secretKey: SECRET_KEY,
+      fetcher: apiError.fetcher,
+    }).catch((caught: unknown) => caught);
+    expect(coded).toBeInstanceOf(MaxApiError);
+    // 完整路徑會被 token 脫敏規則遮蔽，錯誤訊息只用最後兩段。
+    expect(safeErrorMessage(coded)).toContain(
+      "spot/accounts，HTTP 403，代碼 2006",
+    );
   });
 });

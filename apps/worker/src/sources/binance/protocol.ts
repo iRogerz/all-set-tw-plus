@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   buildCryptoHoldings,
+  cryptoEdgeSuffix,
+  cryptoEndpointLabel,
   parseCryptoAmount,
   type CryptoHoldings,
   type CryptoValuedEntry,
@@ -29,7 +31,7 @@ export class BinanceApiError extends Error {
     readonly code?: number,
   ) {
     super(
-      `Binance API 回應錯誤（${endpoint}，HTTP ${status}${code === undefined ? "" : `，代碼 ${code}`}）`,
+      `Binance API 回應錯誤（${cryptoEndpointLabel(endpoint)}，HTTP ${status}${code === undefined ? "" : `，代碼 ${code}`}）`,
     );
     this.name = "BinanceApiError";
   }
@@ -46,9 +48,12 @@ export class BinanceCredentialError extends Error {
 
 /** Binance 依連線 IP 所在地區拒絕服務（HTTP 451／403）。 */
 export class BinanceRegionBlockedError extends Error {
-  constructor(status: number) {
+  constructor(
+    status: number,
+    readonly edge?: string,
+  ) {
     super(
-      `Binance 拒絕來自目前 Cloudflare 節點所在地區的連線（HTTP ${status}）。Workers 對外 IP 不固定，可能落在 Binance 限制的地區；請稍後再試，持續發生時目前無法在此部署同步 Binance。`,
+      `Binance 拒絕來自目前 Cloudflare 節點所在地區的連線（HTTP ${status}${cryptoEdgeSuffix(edge)}）。請求已固定由亞太節點代發，仍被拒絕代表該節點所在地區受 Binance 限制；持續發生時目前無法在此部署同步 Binance。`,
     );
     this.name = "BinanceRegionBlockedError";
   }

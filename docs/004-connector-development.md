@@ -853,6 +853,8 @@ Email、Email 驗證識別或完整銀行回應，也不放入 `sync_cursor`、�
 - **灰塵門檻**：台幣估值絕對值低於 `CRYPTO_DUST_THRESHOLD_TWD`（NT$10）的列不輸出。這是固定 policy，不是公開偏好。
 - **同日快照**：唯一鍵含 `as_of_date`（台灣時區），所以每次同步在同一 D1 batch 依序執行設定版本 guard、刪除本 connector 當天的持倉、promotion 新列，當天賣出的幣種會消失；前一天以前的快照不動。設定在同步期間變更時整批回滾並要求重新同步。
 - **全部清空**：沒有任何列可輸出時寫一筆 `sourceId = 'empty'`、`name = '<交易所>（無持倉）'`、數量與市值為 0 的列，讓「最新持倉」停在今天而不是退回前一天的幣種；同步報告的資產快照加總為 0，不受影響。
+- **固定出口（CryptoEgress）**：手動同步與排程都在 Queue consumer 執行，機房不固定，實測曾被 Binance 以 HTTP 451、MAX 前端的 Cloudflare 防火牆以 HTTP 403（沒有 MAX 錯誤碼）拒絕。兩家的所有請求（含 MAX 公開報價）改由 SQLite Durable Object `CryptoEgress` 代發，物件名稱固定為 `crypto-binance`／`crypto-max`，`locationHint` 為 `apac`，只在首次建立時決定機房。只允許 `api.binance.com`、`fapi.binance.com`、`dapi.binance.com`、`max-api.maicoin.com` 的 HTTPS GET／POST。`apac` 無法指定國家；若固定的機房仍在交易所限制的地區，該來源在此部署就無法同步。取消 signal 不跨越物件邊界，由呼叫端在本地中止等待。
+- **封鎖診斷**：Binance 回 451 或沒有錯誤碼的 403 時拋出地區封鎖錯誤；MAX 回沒有 MAX 錯誤碼的 403／451 時拋出 `MaxAccessBlockedError`，與金鑰錯誤分開。兩者都在訊息附上回應標頭的邊緣節點代碼（Binance 取 CloudFront `x-amz-cf-pop` 前三碼、MAX 取 Cloudflare `cf-ray` 尾碼），只含機場代碼。錯誤訊息中的端點只保留最後兩段路徑，避免被同步錯誤的 token 脫敏規則整段遮蔽。
 - **錯誤分類**：必要的現貨帳戶端點回報金鑰錯誤時標記 `needs_user_action`。選用錢包（Binance Funding、Earn、合約；MAX M 錢包）只有明確的未開通或權限不足才視為沒有該錢包：Binance 為金鑰／權限錯誤，或 400、401、403、404 帶非暫時性錯誤碼；MAX 為 400、401、403、404。429 限流、418 IP 封鎖、暫時性錯誤碼（如 `-1003`、`-1021`）、網路錯誤、逾時與 5xx 都使整次同步失敗，避免少算資產或漏扣借款。理財分頁超過上限仍未取完時同樣失敗，不默默截斷。所有請求都傳遞同步的取消 signal。
 
 ### Binance

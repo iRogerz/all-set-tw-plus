@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   buildCryptoHoldings,
+  cryptoEdgeSuffix,
+  cryptoEndpointLabel,
   parseCryptoAmount,
   type CryptoHoldings,
   type CryptoWalletBalance,
@@ -26,7 +28,7 @@ export class MaxApiError extends Error {
     readonly code?: number,
   ) {
     super(
-      `MAX API 回應錯誤（${endpoint}，HTTP ${status}${code === undefined ? "" : `，代碼 ${code}`}）`,
+      `MAX API 回應錯誤（${cryptoEndpointLabel(endpoint)}，HTTP ${status}${code === undefined ? "" : `，代碼 ${code}`}）`,
     );
     this.name = "MaxApiError";
   }
@@ -38,6 +40,22 @@ export class MaxCredentialError extends Error {
       "MAX 拒絕此 API 金鑰：請確認 Access Key 與 Secret Key 正確、已開啟讀取權限，且未限制 IP 白名單。",
     );
     this.name = "MaxCredentialError";
+  }
+}
+
+/**
+ * MAX 前端的 Cloudflare 防火牆拒絕連線（HTTP 403／451 且沒有 MAX 錯誤碼），
+ * 通常是連線所在地區或來源網段被擋，與金鑰無關。
+ */
+export class MaxAccessBlockedError extends Error {
+  constructor(
+    status: number,
+    readonly edge?: string,
+  ) {
+    super(
+      `MAX 拒絕來自目前 Cloudflare 節點的連線（HTTP ${status}${cryptoEdgeSuffix(edge)}），回應不是 MAX API 的錯誤格式，通常是地區或來源網段被防火牆阻擋，與 API 金鑰無關；持續發生時目前無法在此部署同步 MAX。`,
+    );
+    this.name = "MaxAccessBlockedError";
   }
 }
 

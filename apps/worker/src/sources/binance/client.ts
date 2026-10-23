@@ -1,4 +1,4 @@
-import { hmacSha256Hex } from "../crypto-holdings";
+import { hmacSha256Hex, responseEdgeLocation } from "../crypto-holdings";
 import {
   cryptoRequestSignal,
   fetchUsdtTwdRate,
@@ -101,7 +101,10 @@ export function createBinanceClient(options: BinanceClientOptions) {
         response.status === 451 ||
         (response.status === 403 && code === undefined)
       ) {
-        throw new BinanceRegionBlockedError(response.status);
+        throw new BinanceRegionBlockedError(
+          response.status,
+          responseEdgeLocation(response),
+        );
       }
       if (code !== undefined && BINANCE_CREDENTIAL_ERROR_CODES.has(code)) {
         throw new BinanceCredentialError();

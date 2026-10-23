@@ -8,6 +8,7 @@ import {
   BinanceRegionBlockedError,
 } from "../../../src/sources/binance/protocol";
 import { hmacSha256Hex } from "../../../src/sources/crypto-holdings";
+import { safeErrorMessage } from "../../../src/features/sync/errors";
 
 // Binance 官方文件「SIGNED Endpoint Examples」的 HMAC 範例。
 const OFFICIAL_SECRET =
@@ -266,5 +267,25 @@ describe("Binance 簽章與 HTTP client", () => {
     await expect(
       fetchBinanceSnapshot({ apiKey: API_KEY, apiSecret: API_SECRET, fetcher }),
     ).rejects.toThrow("超過 20 頁");
+  });
+
+  it("地區封鎖訊息附上實際連線節點，脫敏後仍可讀", async () => {
+    const { fetcher } = fakeFetch([
+      path(
+        "/api/v3/account",
+        () =>
+          new Response("{}", {
+            status: 451,
+            headers: { "x-amz-cf-pop": "IAD89-P1" },
+          }),
+      ),
+    ]);
+    const error = await fetchBinanceSnapshot({
+      apiKey: API_KEY,
+      apiSecret: API_SECRET,
+      fetcher,
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(BinanceRegionBlockedError);
+    expect(safeErrorMessage(error)).toContain("HTTP 451，連線經由 IAD 節點");
   });
 });

@@ -162,6 +162,32 @@ export function buildCryptoHoldings(
   };
 }
 
+/**
+ * 錯誤訊息用的短端點名稱。完整路徑（如 `/api/v3/wallet/spot/accounts`）會被同步錯誤的
+ * token 脫敏規則整段遮蔽，只保留最後兩段。
+ */
+export function cryptoEndpointLabel(path: string) {
+  return path.split("?")[0]!.split("/").filter(Boolean).slice(-2).join("/");
+}
+
+/**
+ * 回應實際經過的邊緣節點代碼，供封鎖錯誤判斷連線來自哪個地區：
+ * MAX 位於 Cloudflare 之後（`cf-ray` 尾碼），Binance 位於 CloudFront 之後
+ * （`x-amz-cf-pop` 前三碼）。只取機場代碼，不含識別碼。
+ */
+export function responseEdgeLocation(response: Response) {
+  const pop = response.headers.get("x-amz-cf-pop");
+  if (pop) return pop.slice(0, 3).toUpperCase();
+  const ray = response.headers.get("cf-ray");
+  const colo = ray?.split("-").at(-1);
+  return colo && /^[A-Z]{3}$/i.test(colo) ? colo.toUpperCase() : undefined;
+}
+
+/** 封鎖錯誤附加的連線節點說明；取不到時為空字串。 */
+export function cryptoEdgeSuffix(edge?: string) {
+  return edge ? `，連線經由 ${edge} 節點` : "";
+}
+
 /** HMAC-SHA256 hex；Binance 與 MAX 的請求簽章共用。 */
 export async function hmacSha256Hex(secret: string, message: string) {
   const encoder = new TextEncoder();

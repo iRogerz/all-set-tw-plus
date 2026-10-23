@@ -1,4 +1,8 @@
-import { hmacSha256Hex, normalizeCryptoQuantity } from "../crypto-holdings";
+import {
+  hmacSha256Hex,
+  normalizeCryptoQuantity,
+  responseEdgeLocation,
+} from "../crypto-holdings";
 import {
   MAX_API_BASE_URL,
   cryptoRequestSignal,
@@ -8,6 +12,7 @@ import {
 } from "../crypto-prices";
 import { reportSyncProgress } from "../sync-progress";
 import {
+  MaxAccessBlockedError,
   MaxApiError,
   MaxCredentialError,
   maxWalletBalances,
@@ -76,15 +81,21 @@ export function createMaxClient(options: MaxClientOptions) {
     }
     if (!response.ok) {
       if (response.status === 401) throw new MaxCredentialError();
-      const code =
+      const rawCode =
         body && typeof body === "object" && "error" in body
           ? Number((body as { error?: { code?: unknown } }).error?.code)
           : undefined;
-      throw new MaxApiError(
-        path,
-        response.status,
-        Number.isFinite(code) ? code : undefined,
-      );
+      const code = Number.isFinite(rawCode) ? rawCode : undefined;
+      if (
+        (response.status === 403 || response.status === 451) &&
+        code === undefined
+      ) {
+        throw new MaxAccessBlockedError(
+          response.status,
+          responseEdgeLocation(response),
+        );
+      }
+      throw new MaxApiError(path, response.status, code);
     }
     return body as T;
   }

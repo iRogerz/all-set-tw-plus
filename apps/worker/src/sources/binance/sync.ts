@@ -8,6 +8,7 @@ import { persistCryptoHoldings } from "../../features/sync/crypto-holdings-write
 import { NeedsUserActionError } from "../../features/sync/errors";
 import { decryptJson } from "../../platform/crypto";
 import { configEncryptionKey } from "../../platform/config";
+import { createCryptoEgressFetcher } from "../../platform/crypto-egress";
 import { fetchBinanceSnapshot } from "./client";
 import {
   BinanceCredentialError,
@@ -43,6 +44,7 @@ export async function syncBinance(
       apiKey: config.apiKey,
       apiSecret: config.apiSecret,
       signal: env.syncSignal,
+      fetcher: createCryptoEgressFetcher(env.CRYPTO_EGRESS, "binance"),
     });
   } catch (error) {
     if (error instanceof BinanceCredentialError) {
