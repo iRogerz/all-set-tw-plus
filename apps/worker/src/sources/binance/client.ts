@@ -11,6 +11,7 @@ import {
   BinanceCredentialError,
   BinanceRegionBlockedError,
   type BinanceFuturesAccount,
+  type BinanceWalletBalance,
   type BinanceFlexiblePosition,
   type BinanceFundingAsset,
   type BinanceLockedPosition,
@@ -200,6 +201,15 @@ export function createBinanceClient(options: BinanceClientOptions) {
           signed: true,
         }),
       ),
+    /** 每個錢包的總值（以 USDT 計價），用來補上沒有逐一串接的帳戶。 */
+    walletBalances: () =>
+      optional("wallet balance", () =>
+        request<BinanceWalletBalance[]>("/sapi/v1/asset/wallet/balance", {
+          baseUrl: SPOT_BASE_URL,
+          signed: true,
+          params: { quoteAsset: "USDT" },
+        }),
+      ),
     tickerPrices: () =>
       request<BinanceTickerPrice[]>("/api/v3/ticker/price", {
         baseUrl: SPOT_BASE_URL,
@@ -218,13 +228,14 @@ export async function fetchBinanceSnapshot(
   const spot = await client.spotAccount();
   reportSyncProgress("fetching");
   const fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis);
-  const [funding, flexible, locked, usdm, coinm, tickers, usdtTwd] =
+  const [funding, flexible, locked, usdm, coinm, wallets, tickers, usdtTwd] =
     await Promise.all([
       client.fundingAssets(),
       client.flexiblePositions(),
       client.lockedPositions(),
       client.usdmAccount(),
       client.coinmAccount(),
+      client.walletBalances(),
       client.tickerPrices(),
       fetchUsdtTwdRate(fetcher, options.signal),
     ]);
@@ -235,6 +246,7 @@ export async function fetchBinanceSnapshot(
     locked,
     usdm,
     coinm,
+    wallets: Array.isArray(wallets) ? wallets : undefined,
     tickers: Array.isArray(tickers) ? tickers : [],
     usdtTwd,
   };

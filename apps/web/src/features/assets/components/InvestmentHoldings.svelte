@@ -44,6 +44,7 @@
     if (row.assetType === "crypto") {
       if (row.sourceId.startsWith("futures-"))
         return "合約 · 帳戶權益，含未實現損益";
+      if (row.sourceId.startsWith("wallet-")) return "其他帳戶 · 帳戶總值";
       if (row.quantity == null) return "";
       return `${formatPositionQuantity(row)} ${row.symbol ?? ""}`.trim();
     }

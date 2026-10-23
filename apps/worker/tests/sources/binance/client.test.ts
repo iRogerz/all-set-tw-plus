@@ -47,6 +47,11 @@ const path =
     url.pathname === pathname ? response() : undefined;
 
 const healthyRoutes: Route[] = [
+  (url) =>
+    url.pathname === "/sapi/v1/asset/wallet/balance" &&
+    url.searchParams.get("quoteAsset") === "USDT"
+      ? json([{ activate: true, balance: "12.5", walletName: "Trading Bots" }])
+      : undefined,
   path("/api/v3/account", () =>
     json({ balances: [{ asset: "BTC", free: "0.1", locked: "0" }] }),
   ),
@@ -98,7 +103,10 @@ describe("Binance 簽章與 HTTP client", () => {
         url.hostname.endsWith("binance.com") &&
         url.pathname !== "/api/v3/ticker/price",
     );
-    expect(signed).toHaveLength(6);
+    expect(signed).toHaveLength(7);
+    expect(snapshot.wallets).toEqual([
+      { activate: true, balance: "12.5", walletName: "Trading Bots" },
+    ]);
     for (const { url, init } of signed) {
       const query = init.method === "POST" ? String(init.body) : url.search;
       expect(query).toContain("timestamp=1700000000000");

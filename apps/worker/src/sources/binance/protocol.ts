@@ -81,6 +81,13 @@ export type BinanceFuturesAccount = {
 
 export type BinanceTickerPrice = { symbol?: string; price?: string };
 
+/** `GET /sapi/v1/asset/wallet/balance?quoteAsset=USDT` 的每個錢包總值。 */
+export type BinanceWalletBalance = {
+  activate?: boolean;
+  balance?: string;
+  walletName?: string;
+};
+
 /** 各錢包原始回應；未開通或無權限的錢包為 undefined。 */
 export type BinanceSnapshot = {
   spot: BinanceSpotAccount;
@@ -89,12 +96,39 @@ export type BinanceSnapshot = {
   locked?: BinanceLockedPosition[];
   usdm?: BinanceFuturesAccount;
   coinm?: BinanceFuturesAccount;
+  /** 無權限或端點失敗時為 undefined，只是不補上其他帳戶。 */
+  wallets?: BinanceWalletBalance[];
   tickers: BinanceTickerPrice[];
   /** MAX `usdttwd`；取不到時 client 已讓同步失敗。 */
   usdtTwd: number;
 };
 
 const USDT = "USDT";
+
+/**
+ * 已逐一串接、不可再以錢包總值重複計入的錢包（名稱只保留英文字母比較）。
+ * 例如 `USDⓈ-M Futures` 比較時為 `usdmfutures`。
+ */
+const DETAILED_WALLETS = new Set([
+  "spot",
+  "funding",
+  "earn",
+  "usdmfutures",
+  "coinmfutures",
+]);
+
+/** 其他錢包的中文名稱；未列出的沿用 Binance 原始名稱，方便發現名稱不符。 */
+const WALLET_LABELS: Record<string, string> = {
+  crossmargin: "全倉槓桿",
+  isolatedmargin: "逐倉槓桿",
+  options: "期權",
+  tradingbots: "交易機器人",
+  copytrading: "跟單",
+};
+
+export function binanceWalletKey(walletName: string) {
+  return walletName.toLowerCase().replace(/[^a-z]/g, "");
+}
 
 /** 以 Binance 現貨報價換成 USDT：直接 XUSDT → 反向 USDTX → 經 XBTC × BTCUSDT。 */
 export function createBinanceUsdtPricer(tickers: BinanceTickerPrice[]) {
@@ -202,9 +236,26 @@ export function normalizeBinanceHoldings(
       },
     ];
   };
+  // 沒有逐一串接的錢包（期權、交易機器人、跟單、槓桿等）各列一筆帳戶總值。
+  const walletEntries: CryptoValuedEntry[] = [];
+  for (const wallet of snapshot.wallets ?? []) {
+    const name = wallet.walletName?.trim() ?? "";
+    const key = binanceWalletKey(name);
+    const balanceUsdt = parseCryptoAmount(wallet.balance);
+    if (!key || DETAILED_WALLETS.has(key)) continue;
+    if (wallet.activate === false || balanceUsdt === 0) continue;
+    walletEntries.push({
+      sourceId: `wallet-${key}`,
+      name: WALLET_LABELS[key] ?? name,
+      marketValue: balanceUsdt * usdtTwd,
+      raw: { walletName: name, balanceUsdt, usdtTwd },
+    });
+  }
+
   const extraEntries = [
     ...futuresEntry("futures-usdm", "Binance U 本位合約權益", snapshot.usdm),
     ...futuresEntry("futures-coinm", "Binance 幣本位合約權益", snapshot.coinm),
+    ...walletEntries,
   ];
 
   const holdings = buildCryptoHoldings({

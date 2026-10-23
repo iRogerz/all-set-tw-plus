@@ -128,4 +128,45 @@ describe("Binance 持倉正規化", () => {
     expect(price("ABC")).toBeCloseTo(6, 10);
     expect(price("NOPE")).toBeUndefined();
   });
+
+  it("沒有逐一串接的錢包各列一筆帳戶總值，已串接的錢包不重複計入", () => {
+    const holdings = normalizeBinanceHoldings(
+      {
+        spot: { balances: [] },
+        wallets: [
+          // 已逐一串接，不可再計入
+          { activate: true, balance: "100", walletName: "Spot" },
+          { activate: true, balance: "100", walletName: "Funding" },
+          { activate: true, balance: "100", walletName: "Earn" },
+          { activate: true, balance: "100", walletName: "USDⓈ-M Futures" },
+          { activate: true, balance: "100", walletName: "COIN-M Futures" },
+          // 其他帳戶
+          { activate: true, balance: "250.5", walletName: "Trading Bots" },
+          { activate: true, balance: "10", walletName: "Options" },
+          { activate: true, balance: "3", walletName: "New Product" },
+          // 未開通、零餘額、灰塵不列出
+          { activate: false, balance: "999", walletName: "Copy Trading" },
+          { activate: true, balance: "0", walletName: "Cross Margin" },
+          { activate: true, balance: "0.2", walletName: "Isolated Margin" },
+        ],
+        tickers: [],
+        usdtTwd: 32,
+      },
+      DATE,
+    );
+    // Trading Bots 250.5 × 32 = 8016；Options 10 × 32 = 320；New Product 3 × 32 = 96；
+    // Isolated Margin 0.2 × 32 = 6.4 → 灰塵
+    expect(
+      holdings.positions.map(({ sourceId, name, marketValue }) => ({
+        sourceId,
+        name,
+        marketValue,
+      })),
+    ).toEqual([
+      { sourceId: "wallet-tradingbots", name: "交易機器人", marketValue: 8016 },
+      { sourceId: "wallet-options", name: "期權", marketValue: 320 },
+      { sourceId: "wallet-newproduct", name: "New Product", marketValue: 96 },
+    ]);
+    expect(holdings.netWorth.netWorth).toBe(8016 + 320 + 96);
+  });
 });
