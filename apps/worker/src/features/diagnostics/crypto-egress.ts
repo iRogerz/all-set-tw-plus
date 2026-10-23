@@ -47,6 +47,25 @@ export function egressHint(body: string, contentType: string | null) {
     return "cloudflare-challenge";
   if (/Sorry, you have been blocked|Attention Required/i.test(body))
     return "cloudflare-blocked";
+  // 公開端點的 JSON 錯誤（Binance `{code,msg}`、MAX `{error:{code,message}}`）不含使用者資料。
+  try {
+    const parsed = JSON.parse(body) as {
+      code?: unknown;
+      msg?: unknown;
+      error?: { code?: unknown; message?: unknown } | string;
+    };
+    const error =
+      typeof parsed.error === "object" && parsed.error ? parsed.error : null;
+    const code = error?.code ?? parsed.code;
+    const message =
+      error?.message ??
+      (typeof parsed.error === "string" ? parsed.error : parsed.msg);
+    if (code !== undefined || message !== undefined) {
+      return `json-error code=${String(code ?? "?")} message=${String(message ?? "").slice(0, 100)}`;
+    }
+  } catch {
+    // 非 JSON
+  }
   return null;
 }
 
@@ -142,7 +161,11 @@ export async function probeCryptoEgress(browserBinding: Fetcher) {
   let browserRun: Record<string, EgressProbeResult> | { error: string };
   let browser: Browser | undefined;
   try {
-    browser = await launchBrowserWithRetry(browserBinding);
+    // Browser binding 是 RPC stub，讀任何屬性都會得到非空值；包成一般物件，
+    // 避免共用 launch 誤把 `syncSignal` 當成取消 signal。
+    browser = await launchBrowserWithRetry({
+      fetch: browserBinding.fetch.bind(browserBinding),
+    });
     const results: Record<string, EgressProbeResult> = {};
     for (const { id, url } of CRYPTO_EGRESS_TARGETS) {
       results[id] = await probeWithPage(browser, url);

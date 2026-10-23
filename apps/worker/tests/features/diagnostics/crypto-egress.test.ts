@@ -31,5 +31,11 @@ describe("出口診斷線索（暫時）", () => {
       "cloudflare-challenge",
     );
     expect(egressHint("{}", "application/json")).toBeNull();
+    expect(
+      egressHint(
+        '{"success":false,"error":{"code":2017,"message":"Region restricted"}}',
+        "application/json",
+      ),
+    ).toBe("json-error code=2017 message=Region restricted");
   });
 });
