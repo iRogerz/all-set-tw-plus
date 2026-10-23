@@ -221,7 +221,7 @@ SQL 應放在使用它的 feature 附近。只有確實被多個 feature 共用�
 
 Cloudflare Worker 與 HTTP 平台層，目前包含：
 
-- Worker bindings 與 Hono binding types。兆豐 App API 的對外請求由 `MegabankEgress` 轉送，物件定義見 `platform/megabank-egress-object.ts`。台北富邦網銀的瀏覽器請求由 `FubonEgress` 代發（Browser Run 出口遭銀行重設連線），物件定義見 `platform/fubon-egress-object.ts`，CDP 攔截位於 `sources/fubon/egress.ts`。Binance 與 MAX 的 API 請求由 `CryptoEgress` 代發（Queue consumer 的機房可能落在交易所限制的地區），物件定義見 `platform/crypto-egress-object.ts`。
+- Worker bindings 與 Hono binding types。兆豐 App API 的對外請求由 `MegabankEgress` 轉送，物件定義見 `platform/megabank-egress-object.ts`。台北富邦網銀的瀏覽器請求由 `FubonEgress` 代發（Browser Run 出口遭銀行重設連線），物件定義見 `platform/fubon-egress-object.ts`，CDP 攔截位於 `sources/fubon/egress.ts`。
 - Hono factory。
 - API error response。
 - Demo 唯讀模式。
@@ -843,7 +843,7 @@ Queue consumer 以 run ID 作為 owner 取得 canonical connector lock，取得�
 成功時清空），run 也保存相同代碼。前端回到頁面後依代碼接續驗證碼、OTP 等原本由同步請求錯誤
 觸發的流程。所有來源（含電子發票與集保）首次同步成功時，若排程仍關閉便在同一筆成功更新中開啟；
 以更新前的 `last_success_at IS NULL` 判斷首次成功，不變更既有排程模式或時間。
-曾成功過的來源保留使用者的開關設定，失敗或等待驗證不會自動啟用。已結案超過 7 天的 run 由 Cron 恢復流程清除。
+曾成功過的來源保留使用者的開關設定，失敗或等待驗證不會自動啟用。catalog 標示 `manualSyncOnly` 的來源（Binance、MAX）例外：首次成功不開啟排程，`PATCH /sync-jobs` 開啟排程回 `400 SYNC_JOB_MANUAL_ONLY`，手動同步也不排入 Queue，而是在該次 HTTP 請求內以 manual lock 直接執行，讓對外連線從使用者連線的 Cloudflare 機房發出。已結案超過 7 天的 run 由 Cron 恢復流程清除。
 
 ### 集保分段同步
 

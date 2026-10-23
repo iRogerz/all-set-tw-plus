@@ -8,7 +8,6 @@ import { persistCryptoHoldings } from "../../features/sync/crypto-holdings-write
 import { NeedsUserActionError } from "../../features/sync/errors";
 import { decryptJson } from "../../platform/crypto";
 import { configEncryptionKey } from "../../platform/config";
-import { createCryptoEgressFetcher } from "../../platform/crypto-egress";
 import { fetchBinanceSnapshot } from "./client";
 import {
   BinanceCredentialError,
@@ -35,6 +34,13 @@ export async function syncBinance(
     throw new NeedsUserActionError("請先填入 Binance API Key 與 Secret Key。");
   }
 
+  if (trigger !== "manual") {
+    // 排程在機房不固定的背景執行，會被交易所依連線地區拒絕；catalog 已標示只支援手動同步。
+    throw new NeedsUserActionError(
+      "Binance 只支援手動同步，請在資料來源頁按「立即同步」。",
+    );
+  }
+
   console.log(`[sync] ${connectorId}/${scope}: starting trigger=${trigger}`);
 
   const now = new Date();
@@ -44,7 +50,6 @@ export async function syncBinance(
       apiKey: config.apiKey,
       apiSecret: config.apiSecret,
       signal: env.syncSignal,
-      fetcher: createCryptoEgressFetcher(env.CRYPTO_EGRESS, "binance"),
     });
   } catch (error) {
     if (error instanceof BinanceCredentialError) {

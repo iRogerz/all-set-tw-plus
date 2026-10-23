@@ -53,7 +53,7 @@ export class MaxAccessBlockedError extends Error {
     readonly edge?: string,
   ) {
     super(
-      `MAX 拒絕來自目前 Cloudflare 節點的連線（HTTP ${status}${cryptoEdgeSuffix(edge)}），回應不是 MAX API 的錯誤格式，通常是地區或來源網段被防火牆阻擋，與 API 金鑰無關；持續發生時目前無法在此部署同步 MAX。`,
+      `MAX 拒絕來自目前 Cloudflare 節點的連線（HTTP ${status}${cryptoEdgeSuffix(edge)}），回應不是 MAX API 的錯誤格式，通常是地區或來源網段被防火牆阻擋，與 API 金鑰無關。手動同步會從你連線的 Cloudflare 機房發出，請確認網路連到台灣的機房。`,
     );
     this.name = "MaxAccessBlockedError";
   }

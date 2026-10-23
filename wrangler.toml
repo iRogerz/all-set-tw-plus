@@ -38,10 +38,6 @@ class_name = "MegabankEgress"
 name = "FUBON_EGRESS"
 class_name = "FubonEgress"
 
-[[durable_objects.bindings]]
-name = "CRYPTO_EGRESS"
-class_name = "CryptoEgress"
-
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MegabankEgress"]
@@ -49,10 +45,6 @@ new_sqlite_classes = ["MegabankEgress"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["FubonEgress"]
-
-[[migrations]]
-tag = "v3"
-new_sqlite_classes = ["CryptoEgress"]
 
 [observability]
 enabled = true

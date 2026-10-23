@@ -219,7 +219,7 @@ promotion 放在同一 D1 batch，沿用來源的 lock 與設定版本 guard。�
 - API 型 CAPTCHA 來源（兆豐、王道、將來銀行）的自動辨識使用 `sources/captcha-retry.ts` 的 `runAutoCaptchaAttempts`，規則與台新相同：每輪取得新驗證碼、辨識並登入，最多辨識六張、最多向銀行送出三次登入。辨識結果不符格式時拋出 `CaptchaUnreadableError`，不送出登入、不扣登入額度；只有銀行明確回覆驗證碼錯誤時扣登入額度並換新驗證碼。帳密遭拒、登入結果不明或辨識服務不可用立即停止，不重送帳密；耗盡時分別提示登入送出次數或辨識上限，並標記 `needs_user_action`。人工輸入的驗證碼只使用一次。重試只記 `auto_captcha_retry` 的來源、結果分類、累計辨識與登入次數。Browser 型來源因換圖、重開頁面與時間預算各不相同，仍維持各自的重試實作。
 - 排程不得主動寄送 OTP；需要互動時標記 `needs_user_action`。
 - 若外部服務支援接管其他登入中的裝置，必須明確定義手動與排程的 `force` policy，並在介面與使用文件提示可能中斷使用者目前的工作階段。
-- 新 connector 必須透過 D1 migration 建立 `<connectorId>:all` sync job，預設停用並跟隨預設排程。所有來源首次成功同步後自動啟用；失敗或等待驗證不啟用，之後手動停用及既有自訂排程都會保留。
+- 新 connector 必須透過 D1 migration 建立 `<connectorId>:all` sync job，預設停用並跟隨預設排程。所有來源首次成功同步後自動啟用；失敗或等待驗證不啟用，之後手動停用及既有自訂排程都會保留。外部服務依連線地區拒絕 Cloudflare 背景機房時，在 catalog 標示 `manualSyncOnly: true`：首次成功不啟用、API 不允許開啟排程、設定頁顯示「僅支援手動同步」，手動同步端點改用請求內執行（見下方加密貨幣交易所）。
 
 ## 核心驗證
 
@@ -853,7 +853,7 @@ Email、Email 驗證識別或完整銀行回應，也不放入 `sync_cursor`、�
 - **灰塵門檻**：台幣估值絕對值低於 `CRYPTO_DUST_THRESHOLD_TWD`（NT$10）的列不輸出。這是固定 policy，不是公開偏好。
 - **同日快照**：唯一鍵含 `as_of_date`（台灣時區），所以每次同步在同一 D1 batch 依序執行設定版本 guard、刪除本 connector 當天的持倉、promotion 新列，當天賣出的幣種會消失；前一天以前的快照不動。設定在同步期間變更時整批回滾並要求重新同步。
 - **全部清空**：沒有任何列可輸出時寫一筆 `sourceId = 'empty'`、`name = '<交易所>（無持倉）'`、數量與市值為 0 的列，讓「最新持倉」停在今天而不是退回前一天的幣種；同步報告的資產快照加總為 0，不受影響。
-- **固定出口（CryptoEgress）**：手動同步與排程都在 Queue consumer 執行，機房不固定，實測曾被 Binance 以 HTTP 451、MAX 前端的 Cloudflare 防火牆以 HTTP 403（沒有 MAX 錯誤碼）拒絕。兩家的所有請求（含 MAX 公開報價）改由 SQLite Durable Object `CryptoEgress` 代發，物件名稱固定為 `crypto-binance`／`crypto-max`，`locationHint` 為 `apac`，只在首次建立時決定機房。只允許 `api.binance.com`、`fapi.binance.com`、`dapi.binance.com`、`max-api.maicoin.com` 的 HTTPS GET／POST。`apac` 無法指定國家；若固定的機房仍在交易所限制的地區，該來源在此部署就無法同步。取消 signal 不跨越物件邊界，由呼叫端在本地中止等待。
+- **只支援手動同步**：Binance 依連線 IP 所在地區回 HTTP 451／403，MAX 前端的 Cloudflare 防火牆對非台灣連線回 403（沒有 MAX 錯誤碼）。Queue consumer 與排程的機房不固定，實測落在受限地區；以 `locationHint: "apac"` 固定的 Durable Object 實際位於新加坡（`SIN`），兩家同樣拒絕，台北機房也不提供 Durable Object。因此兩者在 catalog 標示 `manualSyncOnly`：手動同步端點不排入 Queue，在使用者這次的 HTTP 請求內以 manual lock 直接執行，請求由使用者連線最近的機房（台灣使用者通常為 `TPE`）處理，對外連線也從該機房發出；排程不開啟，`sync.ts` 收到非手動觸發時標記 `needs_user_action` 而不送出請求。免費方案無法保證固定台灣出口，排程同步需要使用者自備台灣出口（例如 Cloudflare Tunnel 搭配 Workers VPC），目前未實作。
 - **封鎖診斷**：Binance 回 451 或沒有錯誤碼的 403 時拋出地區封鎖錯誤；MAX 回沒有 MAX 錯誤碼的 403／451 時拋出 `MaxAccessBlockedError`，與金鑰錯誤分開。兩者都在訊息附上回應標頭的邊緣節點代碼（Binance 取 CloudFront `x-amz-cf-pop` 前三碼、MAX 取 Cloudflare `cf-ray` 尾碼），只含機場代碼。錯誤訊息中的端點只保留最後兩段路徑，避免被同步錯誤的 token 脫敏規則整段遮蔽。
 - **錯誤分類**：必要的現貨帳戶端點回報金鑰錯誤時標記 `needs_user_action`。選用錢包（Binance Funding、Earn、合約；MAX M 錢包）只有明確的未開通或權限不足才視為沒有該錢包：Binance 為金鑰／權限錯誤，或 400、401、403、404 帶非暫時性錯誤碼；MAX 為 400、401、403、404。429 限流、418 IP 封鎖、暫時性錯誤碼（如 `-1003`、`-1021`）、網路錯誤、逾時與 5xx 都使整次同步失敗，避免少算資產或漏扣借款。理財分頁超過上限仍未取完時同樣失敗，不默默截斷。所有請求都傳遞同步的取消 signal。
 

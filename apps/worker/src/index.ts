@@ -31,7 +31,6 @@ import {
 
 export { MegabankEgress } from "./platform/megabank-egress-object";
 export { FubonEgress } from "./platform/fubon-egress-object";
-export { CryptoEgress } from "./platform/crypto-egress-object";
 
 export const app = honoFactory.createApp();
 export const api = honoFactory.createApp();

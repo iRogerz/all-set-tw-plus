@@ -53,7 +53,7 @@ export class BinanceRegionBlockedError extends Error {
     readonly edge?: string,
   ) {
     super(
-      `Binance 拒絕來自目前 Cloudflare 節點所在地區的連線（HTTP ${status}${cryptoEdgeSuffix(edge)}）。請求已固定由亞太節點代發，仍被拒絕代表該節點所在地區受 Binance 限制；持續發生時目前無法在此部署同步 Binance。`,
+      `Binance 拒絕來自目前 Cloudflare 節點所在地區的連線（HTTP ${status}${cryptoEdgeSuffix(edge)}）。手動同步會從你連線的 Cloudflare 機房發出；若你的網路被分配到受限地區的機房，或是由排程觸發，Binance 會拒絕連線。`,
     );
     this.name = "BinanceRegionBlockedError";
   }

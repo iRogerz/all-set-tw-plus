@@ -11,7 +11,10 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import type { SyncErrorCode } from "@taiwan-fin-hub/shared";
+import {
+  isManualSyncOnlyConnector,
+  type SyncErrorCode,
+} from "@taiwan-fin-hub/shared";
 import { createDrizzle } from "./client";
 import { sanitizeDatabaseError } from "./errors";
 import { syncJobs, connectorSettings } from "./schema";
@@ -335,7 +338,10 @@ export async function completeSyncJob(
   const result = await createDrizzle(db)
     .update(syncJobs)
     .set({
-      enabled: sql`CASE WHEN ${syncJobs.lastSuccessAt} IS NULL THEN 1 ELSE ${syncJobs.enabled} END`,
+      // 只支援手動同步的來源首次成功也不開啟排程。
+      enabled: isManualSyncOnlyConnector(job.connector_id)
+        ? syncJobs.enabled
+        : sql`CASE WHEN ${syncJobs.lastSuccessAt} IS NULL THEN 1 ELSE ${syncJobs.enabled} END`,
       lastStatus: "success",
       lastError: null,
       lastErrorCode: null,

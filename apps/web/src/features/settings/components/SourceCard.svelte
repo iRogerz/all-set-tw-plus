@@ -13,6 +13,7 @@
   } from "@/data/connectors/sync-status";
   import { formatDateTime } from "@/shared/format/financial";
   import { formatSyncSchedule } from "../model/schedule";
+  import { isManualSyncOnlyConnector } from "@taiwan-fin-hub/shared";
   let {
     id,
     title,
@@ -45,11 +46,13 @@
   const sourceStatus = $derived(getSyncSourceStatus(job));
   const needsAction = $derived(sourceStatus === "needs_action");
   const scheduleLabel = $derived(
-    !job?.enabled
-      ? "關閉"
-      : job.scheduleMode === "inherit"
-        ? "跟隨預設"
-        : formatSyncSchedule(job),
+    isManualSyncOnlyConnector(id)
+      ? "僅支援手動同步"
+      : !job?.enabled
+        ? "關閉"
+        : job.scheduleMode === "inherit"
+          ? "跟隨預設"
+          : formatSyncSchedule(job),
   );
   const SourceIcon = $derived(
     id === "einvoice"

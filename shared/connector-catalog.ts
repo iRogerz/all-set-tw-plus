@@ -35,6 +35,11 @@ export interface ConnectorCatalogEntry {
   credentialFields: readonly ConnectorCredentialField[];
   secretStateFields: readonly string[];
   resetOnCredentialChangeFields: readonly string[];
+  /**
+   * 只能由使用者手動同步：排程在 Cloudflare 機房不固定的背景執行，會被依連線
+   * 地區限制的來源拒絕。首次成功不自動開啟排程，也不允許開啟。
+   */
+  manualSyncOnly?: true;
 }
 
 /**
@@ -538,6 +543,7 @@ export const connectorCatalog = {
     ],
     secretStateFields: [],
     resetOnCredentialChangeFields: [],
+    manualSyncOnly: true,
   },
   max: {
     id: "max",
@@ -557,6 +563,7 @@ export const connectorCatalog = {
     ],
     secretStateFields: [],
     resetOnCredentialChangeFields: [],
+    manualSyncOnly: true,
   },
 } as const satisfies Record<string, ConnectorCatalogEntry>;
 
@@ -568,6 +575,13 @@ export type ConnectorFormFieldKey<TConnectorId extends ConnectorId> =
 
 /** 依 catalog 宣告順序排列的資料來源清單，供前端直接列出。 */
 export const connectorList = Object.values(connectorCatalog);
+
+/** 只支援手動同步、不提供排程的來源。 */
+export function isManualSyncOnlyConnector(connectorId: string) {
+  const entry: ConnectorCatalogEntry | undefined =
+    connectorCatalog[connectorId as ConnectorId];
+  return entry?.manualSyncOnly === true;
+}
 
 const connectorOrder = new Map<string, number>(
   connectorList.map((connector, index) => [connector.id, index]),
