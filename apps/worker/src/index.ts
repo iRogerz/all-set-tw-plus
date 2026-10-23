@@ -29,11 +29,9 @@ import {
   isDemoMode,
 } from "./platform/http";
 
-import { diagnosticsRoutes } from "./features/diagnostics/route";
-
 export { MegabankEgress } from "./platform/megabank-egress-object";
 export { FubonEgress } from "./platform/fubon-egress-object";
-export { CryptoEgressProbe } from "./features/diagnostics/crypto-egress-object";
+export { CryptoBrowserEgress } from "./platform/crypto-browser-egress-object";
 
 export const app = honoFactory.createApp();
 export const api = honoFactory.createApp();
@@ -58,7 +56,6 @@ api.route("/", connectorRoutes);
 api.route("/", syncScheduleRoutes);
 api.route("/", syncReportRoutes);
 api.route("/", syncRoutes);
-api.route("/", diagnosticsRoutes);
 
 api.onError(apiErrorResponse);
 app.route("/api", api);

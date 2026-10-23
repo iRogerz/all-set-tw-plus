@@ -30,6 +30,8 @@ import { kgibankConfigSchema } from "./kgibank/protocol";
 import { megabankConfigSchema } from "./megabank/protocol";
 import { fubonConfigSchema } from "./fubon/protocol";
 import { feibConfigSchema } from "./feib/protocol";
+import { binanceConfigSchema } from "./binance/protocol";
+import { maxConfigSchema } from "./max/protocol";
 
 export const connectorConfigSchemas = {
   einvoice: invoiceConfigSchema,
@@ -49,6 +51,8 @@ export const connectorConfigSchemas = {
   megabank: megabankConfigSchema,
   fubon: fubonConfigSchema,
   feib: feibConfigSchema,
+  binance: binanceConfigSchema,
+  max: maxConfigSchema,
 } satisfies Record<ConnectorId, z.ZodType>;
 
 export function parseConnectorConfig(
@@ -91,6 +95,8 @@ const connectorSessionDescriptors = {
   megabank: noSession,
   fubon: noSession,
   feib: noSession,
+  binance: noSession,
+  max: noSession,
 } satisfies Record<ConnectorId, SessionDescriptor>;
 
 /** 由解密後的設定判斷設定頁顯示的 session 與待驗證狀態，不回傳任何 secret。 */

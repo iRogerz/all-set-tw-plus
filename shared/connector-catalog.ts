@@ -520,6 +520,44 @@ export const connectorCatalog = {
       "captcha",
     ],
   },
+  binance: {
+    id: "binance",
+    title: "Binance",
+    description: "現貨、資金、理財與合約帳戶的加密貨幣持倉",
+    connectionMode: "api_credentials",
+    scopes: ["all"],
+    capabilities: ["investment_position", "net_worth_history"],
+    publicFields: [],
+    credentialFields: [
+      {
+        key: "apiKey",
+        label: "API Key（僅開啟讀取權限）",
+        type: "text",
+      },
+      { key: "apiSecret", label: "Secret Key", type: "password" },
+    ],
+    secretStateFields: [],
+    resetOnCredentialChangeFields: [],
+  },
+  max: {
+    id: "max",
+    title: "MAX 交易所",
+    description: "現貨與 M 錢包的加密貨幣持倉",
+    connectionMode: "api_credentials",
+    scopes: ["all"],
+    capabilities: ["investment_position", "net_worth_history"],
+    publicFields: [],
+    credentialFields: [
+      {
+        key: "accessKey",
+        label: "Access Key（僅開啟讀取權限）",
+        type: "text",
+      },
+      { key: "secretKey", label: "Secret Key", type: "password" },
+    ],
+    secretStateFields: [],
+    resetOnCredentialChangeFields: [],
+  },
 } as const satisfies Record<string, ConnectorCatalogEntry>;
 
 export type ConnectorId = keyof typeof connectorCatalog;

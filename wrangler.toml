@@ -39,8 +39,8 @@ name = "FUBON_EGRESS"
 class_name = "FubonEgress"
 
 [[durable_objects.bindings]]
-name = "CRYPTO_EGRESS_PROBE"
-class_name = "CryptoEgressProbe"
+name = "CRYPTO_BROWSER_EGRESS"
+class_name = "CryptoBrowserEgress"
 
 [[migrations]]
 tag = "v1"
@@ -50,8 +50,8 @@ new_sqlite_classes = ["MegabankEgress"]
 tag = "v2"
 new_sqlite_classes = ["FubonEgress"]
 
-# 部署 repo 專用：v3 曾建立 CryptoEgress（已部署到正式環境），撤回加密貨幣連接器時以 v4 刪除。
-# Cloudflare 已記錄 v4，這兩筆必須保留，上游沒有。
+# 部署 repo 專用：Cloudflare 已記錄 v3～v5，這幾筆必須保留，上游沒有。
+# 上游以 v3 建立 CryptoBrowserEgress；此處改由 v6 建立，並刪除暫時的診斷物件。
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["CryptoEgress"]
@@ -60,10 +60,14 @@ new_sqlite_classes = ["CryptoEgress"]
 tag = "v4"
 deleted_classes = ["CryptoEgress"]
 
-# 部署 repo 專用：暫時的出口診斷物件，確認後以新 migration 刪除。
 [[migrations]]
 tag = "v5"
 new_sqlite_classes = ["CryptoEgressProbe"]
+
+[[migrations]]
+tag = "v6"
+new_sqlite_classes = ["CryptoBrowserEgress"]
+deleted_classes = ["CryptoEgressProbe"]
 
 [observability]
 enabled = true
