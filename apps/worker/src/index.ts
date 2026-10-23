@@ -29,6 +29,8 @@ import {
   isDemoMode,
 } from "./platform/http";
 
+import { diagnosticsRoutes } from "./features/diagnostics/route";
+
 export { MegabankEgress } from "./platform/megabank-egress-object";
 export { FubonEgress } from "./platform/fubon-egress-object";
 
@@ -55,6 +57,7 @@ api.route("/", connectorRoutes);
 api.route("/", syncScheduleRoutes);
 api.route("/", syncReportRoutes);
 api.route("/", syncRoutes);
+api.route("/", diagnosticsRoutes);
 
 api.onError(apiErrorResponse);
 app.route("/api", api);

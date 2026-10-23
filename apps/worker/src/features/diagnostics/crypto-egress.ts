@@ -1,0 +1,157 @@
+import type { Browser } from "@cloudflare/puppeteer";
+import {
+  closeBrowserSession,
+  launchBrowserWithRetry,
+} from "../../sources/browser";
+
+/**
+ * 暫時診斷（部署 repo 專用）：比較 Worker fetch 與 Browser Run 兩種出口，
+ * 對 Binance、MAX 公開端點的回應。不帶任何金鑰，只回傳狀態碼與回應型態。
+ */
+export const CRYPTO_EGRESS_TARGETS = [
+  { id: "binance", url: "https://api.binance.com/api/v3/ping" },
+  {
+    id: "max",
+    url: "https://max-api.maicoin.com/api/v3/ticker?market=usdttwd",
+  },
+  { id: "cloudflare-trace", url: "https://www.cloudflare.com/cdn-cgi/trace" },
+] as const;
+
+export type EgressProbeResult = {
+  status: number | null;
+  contentType: string | null;
+  /** 回應是否為合法 JSON（Binance／MAX 正常回應都是 JSON）。 */
+  json: boolean;
+  /** 只保留可判斷封鎖來源的少量資訊，不含原始內容。 */
+  hint: string | null;
+  error: string | null;
+};
+
+const TIMEOUT_MS = 20_000;
+
+/** 從回應內容萃取固定格式的判斷線索；不回傳原始內容。 */
+export function egressHint(body: string, contentType: string | null) {
+  if (contentType?.includes("text/plain") && body.includes("colo=")) {
+    const pick = (key: string) =>
+      body.match(new RegExp(`^${key}=([A-Za-z0-9.:-]+)$`, "m"))?.[1];
+    return `colo=${pick("colo") ?? "?"} loc=${pick("loc") ?? "?"}`;
+  }
+  if (/configured to block access from your country/i.test(body))
+    return "cloudfront-geo-block";
+  if (/Request blocked/i.test(body) && /cloudfront/i.test(body))
+    return "cloudfront-request-blocked";
+  if (/restricted location/i.test(body)) return "binance-restricted-location";
+  const cfCode = body.match(/error code:?\s*(1\d{3})/i)?.[1];
+  if (cfCode) return `cloudflare-error-${cfCode}`;
+  if (/Just a moment|cf-chl|challenge-platform/i.test(body))
+    return "cloudflare-challenge";
+  if (/Sorry, you have been blocked|Attention Required/i.test(body))
+    return "cloudflare-blocked";
+  return null;
+}
+
+function isJson(body: string) {
+  try {
+    JSON.parse(body);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function errorName(error: unknown) {
+  return error instanceof Error
+    ? `${error.name}: ${error.message}`.slice(0, 160)
+    : "unknown";
+}
+
+export async function probeWithFetch(url: string): Promise<EgressProbeResult> {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const contentType = response.headers.get("content-type");
+    const body = await response.text();
+    return {
+      status: response.status,
+      contentType,
+      json: isJson(body),
+      hint: egressHint(body, contentType),
+      error: null,
+    };
+  } catch (error) {
+    return {
+      status: null,
+      contentType: null,
+      json: false,
+      hint: null,
+      error: errorName(error),
+    };
+  }
+}
+
+async function probeWithPage(
+  browser: Browser,
+  url: string,
+): Promise<EgressProbeResult> {
+  const page = await browser.newPage();
+  try {
+    const response = await page.goto(url, {
+      waitUntil: "domcontentloaded",
+      timeout: TIMEOUT_MS,
+    });
+    if (!response) {
+      return {
+        status: null,
+        contentType: null,
+        json: false,
+        hint: null,
+        error: "no response",
+      };
+    }
+    const contentType = response.headers()["content-type"] ?? null;
+    const body = await response.text().catch(() => "");
+    return {
+      status: response.status(),
+      contentType,
+      json: isJson(body),
+      hint: egressHint(body, contentType),
+      error: null,
+    };
+  } catch (error) {
+    return {
+      status: null,
+      contentType: null,
+      json: false,
+      hint: null,
+      error: errorName(error),
+    };
+  } finally {
+    await page.close().catch(() => undefined);
+  }
+}
+
+export async function probeCryptoEgress(browserBinding: Fetcher) {
+  const workerFetch = Object.fromEntries(
+    await Promise.all(
+      CRYPTO_EGRESS_TARGETS.map(
+        async ({ id, url }) => [id, await probeWithFetch(url)] as const,
+      ),
+    ),
+  );
+  let browserRun: Record<string, EgressProbeResult> | { error: string };
+  let browser: Browser | undefined;
+  try {
+    browser = await launchBrowserWithRetry(browserBinding);
+    const results: Record<string, EgressProbeResult> = {};
+    for (const { id, url } of CRYPTO_EGRESS_TARGETS) {
+      results[id] = await probeWithPage(browser, url);
+    }
+    browserRun = results;
+  } catch (error) {
+    browserRun = { error: errorName(error) };
+  } finally {
+    if (browser) await closeBrowserSession(browserBinding, browser);
+  }
+  return { checkedAt: new Date().toISOString(), workerFetch, browserRun };
+}
