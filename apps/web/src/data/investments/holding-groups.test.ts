@@ -5,7 +5,7 @@ import {
   hasCryptoPositions,
   holdingTitle,
   listedHoldingCount,
-} from "./investment-groups";
+} from "./holding-groups";
 
 function row(
   partial: Partial<InvestmentRow> &

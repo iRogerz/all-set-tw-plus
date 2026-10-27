@@ -1,5 +1,6 @@
 import { hmacSha256Hex, responseEdgeLocation } from "../crypto-holdings";
 import {
+  MAX_API_BASE_URL,
   cryptoRequestSignal,
   fetchUsdtTwdRate,
   type CryptoFetch,
@@ -23,6 +24,13 @@ import {
 const SPOT_BASE_URL = "https://api.binance.com";
 const USDM_BASE_URL = "https://fapi.binance.com";
 const COINM_BASE_URL = "https://dapi.binance.com";
+/** 一次同步會用到的 API origin（含 MAX 的 `usdttwd`），代發前先開好同源頁面。 */
+export const BINANCE_EGRESS_ORIGINS = [
+  SPOT_BASE_URL,
+  USDM_BASE_URL,
+  COINM_BASE_URL,
+  MAX_API_BASE_URL,
+];
 const RECV_WINDOW_MS = 10_000;
 const EARN_PAGE_SIZE = 100;
 const EARN_MAX_PAGES = 20;

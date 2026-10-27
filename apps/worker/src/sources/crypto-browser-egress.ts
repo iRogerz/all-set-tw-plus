@@ -92,6 +92,14 @@ export function parseCryptoEgressRequest(
   };
 }
 
+export function parseCryptoEgressOrigins(value: unknown): string[] | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { origins } = value as Record<string, unknown>;
+  if (!Array.isArray(origins) || origins.length === 0) return undefined;
+  if (origins.some((origin) => typeof origin !== "string")) return undefined;
+  return origins as string[];
+}
+
 function errorSummary(error: unknown) {
   return error instanceof Error
     ? `${error.name}: ${error.message}`.slice(0, 200)
@@ -180,6 +188,18 @@ export class CryptoBrowserSession {
       request,
       FORWARDED_RESPONSE_HEADERS,
     );
+  }
+
+  /**
+   * 先開瀏覽器並建立各 origin 的同源頁面。簽章含時間戳記（Binance recvWindow、
+   * MAX nonce），在瀏覽器就緒後才簽章，啟動較慢時請求才不會過期。
+   */
+  async prepare(origins: readonly string[]) {
+    const allowed = origins.map((origin) => cryptoEgressOrigin(origin));
+    if (allowed.some((origin) => origin === undefined)) {
+      throw new CryptoEgressForbiddenError();
+    }
+    await Promise.all(allowed.map((origin) => this.pageFor(origin!)));
   }
 
   private launch() {
@@ -274,7 +294,10 @@ export function createCryptoBrowserSession(binding: Fetcher) {
   });
 }
 
-/** Durable Object 的 HTTP 介面：`POST /request` 代發、`POST /close` 關閉瀏覽器。 */
+/**
+ * Durable Object 的 HTTP 介面：`POST /prepare` 預先開好同源頁面、`POST /request` 代發、
+ * `POST /close` 關閉瀏覽器。
+ */
 export async function handleCryptoEgressRequest(
   request: Request,
   session: () => CryptoBrowserSession,
@@ -286,18 +309,22 @@ export async function handleCryptoEgressRequest(
     await dispose();
     return new Response(null, { status: 204 });
   }
-  if (path !== "/request") return new Response(null, { status: 404 });
-  const parsed = parseCryptoEgressRequest(
-    await request.json().catch(() => undefined),
-  );
-  if (!parsed) {
+  if (path !== "/request" && path !== "/prepare") {
+    return new Response(null, { status: 404 });
+  }
+  const input = await request.json().catch(() => undefined);
+  const run =
+    path === "/prepare"
+      ? prepareRun(session, parseCryptoEgressOrigins(input))
+      : requestRun(session, parseCryptoEgressRequest(input));
+  if (!run) {
     return Response.json(
       { error: "invalid_request", message: "代發請求格式錯誤" },
       { status: 400 },
     );
   }
   try {
-    return Response.json(await session().execute(parsed));
+    return await run();
   } catch (error) {
     if (error instanceof CryptoEgressForbiddenError) {
       return Response.json(
@@ -310,13 +337,40 @@ export async function handleCryptoEgressRequest(
   }
 }
 
+function prepareRun(
+  session: () => CryptoBrowserSession,
+  origins: string[] | undefined,
+) {
+  if (!origins) return undefined;
+  return async () => {
+    await session().prepare(origins);
+    return new Response(null, { status: 204 });
+  };
+}
+
+function requestRun(
+  session: () => CryptoBrowserSession,
+  parsed: CryptoEgressRequest | undefined,
+) {
+  if (!parsed) return undefined;
+  return async () => Response.json(await session().execute(parsed));
+}
+
 // 關閉請求最多等待這麼久，避免同步卡在物件回應上。
 const CLOSE_TIMEOUT_MS = 10_000;
 
 type CryptoBrowserFetcher = {
   fetch: typeof fetch;
+  prepare: (origins: readonly string[]) => Promise<void>;
   close: () => Promise<void>;
 };
+
+function throwCryptoEgressFailure(failure: CryptoEgressFailure): never {
+  if (failure.error === "browser_capacity") {
+    throw new BrowserRunCapacityError(failure.kind, failure.retryAfterSeconds);
+  }
+  throw new Error(`交易所代發失敗：${failure.message}`);
+}
 
 async function serializeRequest(
   input: RequestInfo | URL,
@@ -361,16 +415,7 @@ export function createCryptoBrowserFetcher(
     });
     const data = (await response.json()) as
       CryptoEgressResponse | CryptoEgressFailure;
-    if (!response.ok) {
-      const failure = data as CryptoEgressFailure;
-      if (failure.error === "browser_capacity") {
-        throw new BrowserRunCapacityError(
-          failure.kind,
-          failure.retryAfterSeconds,
-        );
-      }
-      throw new Error(`交易所代發失敗：${failure.message}`);
-    }
+    if (!response.ok) throwCryptoEgressFailure(data as CryptoEgressFailure);
     const result = data as CryptoEgressResponse;
     return new Response(result.body, {
       status: result.status,
@@ -395,6 +440,19 @@ export function createCryptoBrowserFetcher(
   }) as typeof fetch;
   return {
     fetch: fetcher,
+    prepare: async (origins) => {
+      if (closed) throw new Error("交易所代發已結束，不再送出請求");
+      const response = await stub.fetch("https://crypto-egress/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ origins }),
+      });
+      if (!response.ok) {
+        throwCryptoEgressFailure(
+          (await response.json()) as CryptoEgressFailure,
+        );
+      }
+    },
     close: async () => {
       closed = true;
       await stub
@@ -451,15 +509,20 @@ export async function runWithCryptoEgressFallback<T>(
   }
 }
 
-/** 建立 fetcher、執行並在結束後關閉瀏覽器。 */
+/**
+ * 建立 fetcher、先開好 `origins` 的同源頁面再執行，結束後關閉瀏覽器。
+ * 簽章請求在瀏覽器就緒後才產生，避免啟動時間吃掉時間戳記的有效期間。
+ */
 export async function withCryptoBrowserFetcher<T>(
   namespace: DurableObjectNamespace,
   name: string,
   location: CryptoEgressLocation,
+  origins: readonly string[],
   task: (fetcher: typeof fetch) => Promise<T>,
 ): Promise<T> {
   const fetcher = createCryptoBrowserFetcher(namespace, name, location);
   try {
+    await fetcher.prepare(origins);
     return await task(fetcher.fetch);
   } finally {
     await fetcher.close();

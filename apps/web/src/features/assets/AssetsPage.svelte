@@ -18,7 +18,7 @@
   import InvestmentWorkspace from "./components/InvestmentWorkspace.svelte";
   import ManualAssets from "./ManualAssets.svelte";
   import { calculateAssetSummary } from "./model/summary";
-  import { listedHoldingCount } from "./model/investment-groups";
+  import { listedHoldingCount } from "@/data/investments/holding-groups";
   import type { InstitutionAssetGroup } from "./model/summary";
 
   type LedgerItem =

@@ -13,7 +13,7 @@ import {
   withCryptoBrowserFetcher,
 } from "../crypto-browser-egress";
 import { MaxPublicAccessBlockedError } from "../crypto-prices";
-import { fetchMaxSnapshot } from "./client";
+import { MAX_EGRESS_ORIGINS, fetchMaxSnapshot } from "./client";
 import {
   MaxAccessBlockedError,
   MaxCredentialError,
@@ -53,6 +53,7 @@ export async function syncMax(
           env.CRYPTO_BROWSER_EGRESS,
           connectorId,
           location,
+          MAX_EGRESS_ORIGINS,
           (fetcher) =>
             fetchMaxSnapshot({
               accessKey,

@@ -106,19 +106,26 @@ export type BinanceSnapshot = {
 const USDT = "USDT";
 
 /**
- * 已逐一串接、不可再以錢包總值重複計入的錢包（名稱只保留英文字母比較）。
- * 例如 `USDⓈ-M Futures` 比較時為 `usdmfutures`。
+ * 本次確實逐一取得、不可再以錢包總值重複計入的錢包（名稱只保留英文字母比較，
+ * 例如 `USDⓈ-M Futures` 比較時為 `usdmfutures`）。逐一端點未開通或無權限時，
+ * 改用 `wallet/balance` 的錢包總值補上，避免兩邊都不計入而少算資產。
+ * 理財的活期與定期共用同一個 Earn 總值，只要其中一個有取得就不再補總值。
  */
-const DETAILED_WALLETS = new Set([
-  "spot",
-  "funding",
-  "earn",
-  "usdmfutures",
-  "coinmfutures",
-]);
+function detailedWalletKeys(snapshot: BinanceSnapshot) {
+  const keys = new Set(["spot"]);
+  if (snapshot.funding) keys.add("funding");
+  if (snapshot.flexible || snapshot.locked) keys.add("earn");
+  if (snapshot.usdm) keys.add("usdmfutures");
+  if (snapshot.coinm) keys.add("coinmfutures");
+  return keys;
+}
 
 /** 其他錢包的中文名稱；未列出的沿用 Binance 原始名稱，方便發現名稱不符。 */
 const WALLET_LABELS: Record<string, string> = {
+  funding: "資金帳戶",
+  earn: "理財",
+  usdmfutures: "U 本位合約",
+  coinmfutures: "幣本位合約",
   crossmargin: "全倉槓桿",
   isolatedmargin: "逐倉槓桿",
   options: "期權",
@@ -236,13 +243,14 @@ export function normalizeBinanceHoldings(
       },
     ];
   };
-  // 沒有逐一串接的錢包（期權、交易機器人、跟單、槓桿等）各列一筆帳戶總值。
+  // 沒有逐一取得的錢包（期權、交易機器人、跟單、槓桿，以及未開通權限的錢包）各列一筆帳戶總值。
   const walletEntries: CryptoValuedEntry[] = [];
+  const detailedWallets = detailedWalletKeys(snapshot);
   for (const wallet of snapshot.wallets ?? []) {
     const name = wallet.walletName?.trim() ?? "";
     const key = binanceWalletKey(name);
     const balanceUsdt = parseCryptoAmount(wallet.balance);
-    if (!key || DETAILED_WALLETS.has(key)) continue;
+    if (!key || detailedWallets.has(key)) continue;
     if (wallet.activate === false || balanceUsdt === 0) continue;
     walletEntries.push({
       sourceId: `wallet-${key}`,

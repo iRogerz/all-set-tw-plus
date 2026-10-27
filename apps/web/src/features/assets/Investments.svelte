@@ -22,7 +22,7 @@
     CRYPTO_TRADES_NOTE,
     hasCryptoPositions,
     listedHoldingCount,
-  } from "./model/investment-groups";
+  } from "@/data/investments/holding-groups";
   let { api }: { api: ApiClient } = $props();
   const investments = createQuery(investmentsQuery(() => api));
   const trades = createQuery(investmentTransactionsQuery(() => api));

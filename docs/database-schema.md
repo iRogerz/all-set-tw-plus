@@ -11,7 +11,7 @@
 - Tables：35
 - Explicit indexes：47
 - Other objects：0
-- Migrations：64
+- Migrations：66
 
 ## Tables
 
@@ -864,8 +864,8 @@ CREATE TABLE "exchange_rates" (
 | 2 | `connector_id` | 產生此持倉的外部連接器識別碼。 | TEXT | NO | — | — | — |
 | 3 | `source_id` | 外部來源系統提供的持倉識別碼。 | TEXT | NO | — | — | — |
 | 4 | `asset_type` | 資產類型，目前限制為 stock、etf、fund 或 crypto；crypto 為加密貨幣交易所持倉，市值為同步當下換算的台幣。 | TEXT | NO | — | — | — |
-| 5 | `symbol` | 證券、基金或 ETF 的代號。 | TEXT | YES | — | — | — |
-| 6 | `name` | 投資標的名稱。 | TEXT | NO | — | — | — |
+| 5 | `symbol` | 證券、基金或 ETF 的代號；crypto 為大寫幣種代碼，合約權益與錢包總值為 NULL。 | TEXT | YES | — | — | — |
+| 6 | `name` | 投資標的名稱；crypto 的幣種列為交易所名稱，合約權益與錢包總值為帳戶名稱。 | TEXT | NO | — | — | — |
 | 7 | `quantity` | 持有數量。 | REAL | YES | — | — | — |
 | 8 | `market_value` | 持倉的市場價值。 | INTEGER | YES | — | — | — |
 | 9 | `cash_balance` | 此投資帳戶或資產項目中的現金餘額。 | INTEGER | YES | — | — | — |
@@ -1916,6 +1916,8 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0064_payment_accounts.sql`](../apps/worker/migrations/0064_payment_accounts.sql)
 - [`0065_crypto_asset_type.sql`](../apps/worker/migrations/0065_crypto_asset_type.sql)
 - [`0066_binance_max_sync_jobs.sql`](../apps/worker/migrations/0066_binance_max_sync_jobs.sql)
+- [`0067_remove_crypto_connectors.sql`](../apps/worker/migrations/0067_remove_crypto_connectors.sql)
+- [`0068_restore_crypto_sync_jobs.sql`](../apps/worker/migrations/0068_restore_crypto_sync_jobs.sql)
 
 ## 程式碼導覽
 

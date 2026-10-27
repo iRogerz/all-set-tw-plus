@@ -133,6 +133,11 @@ describe("Binance 持倉正規化", () => {
     const holdings = normalizeBinanceHoldings(
       {
         spot: { balances: [] },
+        funding: [],
+        flexible: [],
+        locked: [],
+        usdm: { assets: [] },
+        coinm: { assets: [] },
         wallets: [
           // 已逐一串接，不可再計入
           { activate: true, balance: "100", walletName: "Spot" },
@@ -168,5 +173,42 @@ describe("Binance 持倉正規化", () => {
       { sourceId: "wallet-newproduct", name: "New Product", marketValue: 96 },
     ]);
     expect(holdings.netWorth.netWorth).toBe(8016 + 320 + 96);
+  });
+
+  it("逐一端點未開通或無權限時改用錢包總值，不讓兩邊都漏掉", () => {
+    const holdings = normalizeBinanceHoldings(
+      {
+        spot: { balances: [] },
+        // 活期有取得、定期無權限：Earn 總值已含活期，仍不補，避免重複計入
+        flexible: [],
+        wallets: [
+          { activate: true, balance: "100", walletName: "Spot" },
+          { activate: true, balance: "20", walletName: "Funding" },
+          { activate: true, balance: "30", walletName: "Earn" },
+          { activate: true, balance: "40", walletName: "USDⓈ-M Futures" },
+          { activate: true, balance: "50", walletName: "COIN-M Futures" },
+        ],
+        tickers: [],
+        usdtTwd: 32,
+      },
+      DATE,
+    );
+    // Funding 20 × 32 = 640；U 本位 40 × 32 = 1280；幣本位 50 × 32 = 1600
+    expect(
+      holdings.positions.map(({ sourceId, name, marketValue }) => ({
+        sourceId,
+        name,
+        marketValue,
+      })),
+    ).toEqual([
+      { sourceId: "wallet-funding", name: "資金帳戶", marketValue: 640 },
+      { sourceId: "wallet-usdmfutures", name: "U 本位合約", marketValue: 1280 },
+      {
+        sourceId: "wallet-coinmfutures",
+        name: "幣本位合約",
+        marketValue: 1600,
+      },
+    ]);
+    expect(holdings.netWorth.netWorth).toBe(640 + 1280 + 1600);
   });
 });

@@ -13,7 +13,7 @@ import {
   withCryptoBrowserFetcher,
 } from "../crypto-browser-egress";
 import { MaxPublicAccessBlockedError } from "../crypto-prices";
-import { fetchBinanceSnapshot } from "./client";
+import { BINANCE_EGRESS_ORIGINS, fetchBinanceSnapshot } from "./client";
 import {
   BinanceCredentialError,
   BinanceRegionBlockedError,
@@ -53,6 +53,7 @@ export async function syncBinance(
           env.CRYPTO_BROWSER_EGRESS,
           connectorId,
           location,
+          BINANCE_EGRESS_ORIGINS,
           (fetcher) =>
             fetchBinanceSnapshot({
               apiKey,

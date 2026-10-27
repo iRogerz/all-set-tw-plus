@@ -8,9 +8,13 @@ import {
   handleCryptoEgressRequest,
   parseCryptoEgressRequest,
   runWithCryptoEgressFallback,
+  withCryptoBrowserFetcher,
   type CryptoEgressRequest,
 } from "../../src/sources/crypto-browser-egress";
-import { fetchBinanceSnapshot } from "../../src/sources/binance/client";
+import {
+  BINANCE_EGRESS_ORIGINS,
+  fetchBinanceSnapshot,
+} from "../../src/sources/binance/client";
 import { BinanceRegionBlockedError } from "../../src/sources/binance/protocol";
 
 type PageFetch = (request: CryptoEgressRequest) => {
@@ -139,6 +143,15 @@ describe("加密貨幣交易所 Browser Run 代發", () => {
       "https://fapi.binance.com/fapi/v1/ping",
     ]);
     expect(evaluated).toHaveLength(3);
+    // 預先開頁時已建立的 origin 不重開，只補上新的 origin
+    await session.prepare([
+      "https://api.binance.com",
+      "https://max-api.maicoin.com",
+    ]);
+    expect(pageCount()).toBe(3);
+    await expect(
+      session.prepare(["https://api.binance.com", "https://example.com"]),
+    ).rejects.toThrow("允許清單");
     await expect(
       session.execute({
         url: "https://example.com/",
@@ -171,6 +184,15 @@ describe("加密貨幣交易所 Browser Run 代發", () => {
     expect((await call("/close")).status).toBe(204);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect((await call("/request", { url: 1 })).status).toBe(400);
+    expect((await call("/prepare", { origins: [] })).status).toBe(400);
+    expect(
+      (await call("/prepare", { origins: ["https://example.com"] })).status,
+    ).toBe(403);
+    const preparing = await call("/prepare", {
+      origins: ["https://api.binance.com"],
+    });
+    expect(preparing.status).toBe(503);
+    expect(await preparing.json()).toMatchObject({ kind: "daily_quota" });
     const forbidden = await call("/request", {
       url: "https://example.com/",
       method: "GET",
@@ -250,8 +272,10 @@ describe("加密貨幣交易所 Browser Run 代發", () => {
     release();
   });
 
-  it("端到端：Binance client 的簽章標頭與 POST body 經物件送到頁面內 fetch", async () => {
-    const { session, evaluated } = sessionWith((request) => {
+  it("端到端：先開好所有同源頁面再簽章，簽章標頭與 POST body 經物件送到頁面內 fetch", async () => {
+    let pagesReadyAtFirstRequest: number | undefined;
+    const { session, evaluated, gotos } = sessionWith((request) => {
+      pagesReadyAtFirstRequest ??= gotos.length;
       const path = new URL(request.url).pathname;
       const body =
         path === "/api/v3/account"
@@ -271,15 +295,24 @@ describe("加密貨幣交易所 Browser Run 代發", () => {
         body: JSON.stringify(body),
       };
     });
-    const { namespace } = fakeNamespace(session);
-    const fetcher = createCryptoBrowserFetcher(namespace, "binance", "apac");
-    const snapshot = await fetchBinanceSnapshot({
-      apiKey: "test-api-key",
-      apiSecret: "test-api-secret",
-      fetcher: fetcher.fetch,
-      now: () => 1_700_000_000_000,
-    });
+    const { namespace, dispose } = fakeNamespace(session);
+    const snapshot = await withCryptoBrowserFetcher(
+      namespace,
+      "binance",
+      "apac",
+      BINANCE_EGRESS_ORIGINS,
+      (fetcher) =>
+        fetchBinanceSnapshot({
+          apiKey: "test-api-key",
+          apiSecret: "test-api-secret",
+          fetcher,
+          now: () => 1_700_000_000_000,
+        }),
+    );
     expect(snapshot.usdtTwd).toBe(32);
+    // api、fapi、dapi 與 MAX（usdttwd）在第一個請求前都已開好
+    expect(pagesReadyAtFirstRequest).toBe(4);
+    expect(dispose).toHaveBeenCalledTimes(1);
     const funding = evaluated.find((request) =>
       request.url.endsWith("/sapi/v1/asset/get-funding-asset"),
     );

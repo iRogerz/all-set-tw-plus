@@ -21,6 +21,9 @@ import {
   type MaxSnapshot,
 } from "./protocol";
 
+/** 一次同步會用到的 API origin，代發前先開好同源頁面。 */
+export const MAX_EGRESS_ORIGINS = [MAX_API_BASE_URL];
+
 export type MaxClientOptions = {
   accessKey: string;
   secretKey: string;

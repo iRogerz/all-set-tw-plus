@@ -13,7 +13,7 @@
     CRYPTO_TRADES_NOTE,
     hasCryptoPositions,
     listedHoldingCount,
-  } from "../model/investment-groups";
+  } from "@/data/investments/holding-groups";
 
   let {
     positions,
