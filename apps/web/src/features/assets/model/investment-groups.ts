@@ -96,6 +96,14 @@ export function groupInvestmentPositions(
     );
 }
 
+export const CRYPTO_TRADES_NOTE =
+  "加密貨幣只同步持倉，交易紀錄不包含加密貨幣。";
+
+/** 是否同步了加密貨幣（含交易所無持倉的零值列）；用來提示交易紀錄不含加密貨幣。 */
+export function hasCryptoPositions(rows: readonly InvestmentRow[]) {
+  return rows.some((row) => row.assetType === "crypto");
+}
+
 /** 實際列出的持倉筆數（不含小額與無持倉列），與分組畫面一致。 */
 export function listedHoldingCount(
   rows: readonly InvestmentRow[],

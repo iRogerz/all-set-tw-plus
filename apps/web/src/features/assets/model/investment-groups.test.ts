@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InvestmentRow } from "@/data/investments/types";
 import {
   groupInvestmentPositions,
+  hasCryptoPositions,
   holdingTitle,
   listedHoldingCount,
 } from "./investment-groups";
@@ -184,5 +185,23 @@ describe("投資持倉依機構分組", () => {
     expect(holdingTitle(rows[4]!)).toBe("U 本位");
     expect(holdingTitle(rows[5]!)).toBe("幣本位");
     expect(holdingTitle(rows[8]!)).toBe("2330 台積電");
+  });
+
+  it("只有同步了加密貨幣（含無持倉零值列）才提示交易紀錄不含加密貨幣", () => {
+    expect(hasCryptoPositions(rows)).toBe(true);
+    expect(
+      hasCryptoPositions(rows.filter((item) => item.assetType !== "crypto")),
+    ).toBe(false);
+    expect(
+      hasCryptoPositions([
+        row({
+          connectorId: "max",
+          sourceId: "empty",
+          assetType: "crypto",
+          quantity: 0,
+          marketValue: 0,
+        }),
+      ]),
+    ).toBe(true);
   });
 });

@@ -18,7 +18,11 @@
     rateMap,
   } from "@/shared/format/financial";
   import InvestmentHoldings from "./components/InvestmentHoldings.svelte";
-  import { listedHoldingCount } from "./model/investment-groups";
+  import {
+    CRYPTO_TRADES_NOTE,
+    hasCryptoPositions,
+    listedHoldingCount,
+  } from "./model/investment-groups";
   let { api }: { api: ApiClient } = $props();
   const investments = createQuery(investmentsQuery(() => api));
   const trades = createQuery(investmentTransactionsQuery(() => api));
@@ -119,7 +123,12 @@
 
     <section class="min-w-0 border-t border-ink/10 pt-5" aria-label="交易紀錄">
       <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
-        <h2 class="text-base font-semibold">交易紀錄</h2>
+        <div class="min-w-0">
+          <h2 class="text-base font-semibold">交易紀錄</h2>
+          {#if hasCryptoPositions($investments.data ?? [])}
+            <p class="mt-1 text-caption text-subtle">{CRYPTO_TRADES_NOTE}</p>
+          {/if}
+        </div>
         <Select class="w-36" bind:value={tradeType}>
           <option value="all">全部類型</option>
           <option value="stock">股票</option>
