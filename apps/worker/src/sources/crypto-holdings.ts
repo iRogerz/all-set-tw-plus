@@ -12,7 +12,7 @@ import type {
 export const CRYPTO_DUST_THRESHOLD_TWD = 10;
 
 /** 本次同步沒有任何持倉時寫入的零值列，避免「最新持倉」退回前一天。 */
-export const CRYPTO_EMPTY_SOURCE_ID = "empty";
+const CRYPTO_EMPTY_SOURCE_ID = "empty";
 
 export type CryptoPosition = Omit<InvestmentPosition, "id" | "connectorId">;
 
@@ -33,7 +33,7 @@ export type CryptoValuedEntry = {
   raw?: Record<string, unknown>;
 };
 
-export type CryptoHoldingsInput = {
+type CryptoHoldingsInput = {
   exchangeName: string;
   asOfDate: string;
   balances: CryptoWalletBalance[];

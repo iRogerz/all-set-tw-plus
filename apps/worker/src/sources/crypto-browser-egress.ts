@@ -98,7 +98,7 @@ function errorSummary(error: unknown) {
     : "unknown error";
 }
 
-export function cryptoEgressFailure(error: unknown): {
+function cryptoEgressFailure(error: unknown): {
   status: number;
   failure: CryptoEgressFailure;
 } {
@@ -122,7 +122,7 @@ type PageLike = Pick<Page, "goto" | "evaluate" | "close">;
 type BrowserLike = Pick<Browser, "newPage" | "once">;
 
 // 取得瀏覽器的時間上限，比照共用銀行流程；逾時後晚到的 session 會被關閉。
-export const CRYPTO_BROWSER_LAUNCH_TIMEOUT_MS = 15_000;
+const CRYPTO_BROWSER_LAUNCH_TIMEOUT_MS = 15_000;
 // 關閉時最多等待這麼久；啟動中的瀏覽器會在連上後自動關閉。
 const DISPOSE_WAIT_MS = 5_000;
 
@@ -133,7 +133,7 @@ export type CryptoBrowserSessionDeps = {
   launchTimeoutMs?: number;
 };
 
-export class CryptoBrowserLaunchTimeoutError extends Error {
+class CryptoBrowserLaunchTimeoutError extends Error {
   constructor() {
     super("Cloudflare 瀏覽器啟動逾時，請稍後再試。");
     this.name = "CryptoBrowserLaunchTimeoutError";
@@ -240,7 +240,7 @@ export class CryptoBrowserSession {
     return page;
   }
 
-  /** 不等待尚未完成的啟動；連上後才關閉，最多等待 5 秒。 */
+  /** 最多等待 5 秒；啟動尚未完成時，逾時後於連上時再關閉。 */
   async dispose() {
     const browser = this.browser;
     this.reset();
@@ -313,7 +313,7 @@ export async function handleCryptoEgressRequest(
 // 關閉請求最多等待這麼久，避免同步卡在物件回應上。
 const CLOSE_TIMEOUT_MS = 10_000;
 
-export type CryptoBrowserFetcher = {
+type CryptoBrowserFetcher = {
   fetch: typeof fetch;
   close: () => Promise<void>;
 };

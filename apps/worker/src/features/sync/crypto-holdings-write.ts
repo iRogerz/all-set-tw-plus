@@ -10,7 +10,7 @@ import {
 } from "./record-mapper";
 
 /** 刪除同一來源同一天的持倉快照，讓當天賣出的幣種在重新同步後消失。 */
-export function replaceSameDayInvestmentPositionsStatement(
+function replaceSameDayInvestmentPositionsStatement(
   db: D1Database,
   connectorId: ConnectorId,
   asOfDate: string,
@@ -67,7 +67,7 @@ export async function persistCryptoHoldings(
       current.updated_at !== input.settingsUpdatedAt
     ) {
       throw new NeedsUserActionError(
-        `${input.title}設定在同步期間已變更，請重新同步。`,
+        `${input.title} 設定在同步期間已變更，請重新同步。`,
       );
     }
     throw error;

@@ -85,7 +85,7 @@ export async function syncMax(
 
   const newRecords = await persistCryptoHoldings(env.DB, {
     connectorId,
-    title: "MAX ",
+    title: "MAX",
     encryptedConfig: settings.encrypted_config,
     settingsUpdatedAt: settings.updated_at,
     holdings,

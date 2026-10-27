@@ -42,7 +42,7 @@ export async function signMaxRequest(
   return { payload, signature: await hmacSha256Hex(secretKey, payload) };
 }
 
-export function createMaxClient(options: MaxClientOptions) {
+function createMaxClient(options: MaxClientOptions) {
   const fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis);
   const now = options.now ?? Date.now;
   let lastNonce = 0;
@@ -145,5 +145,13 @@ export async function fetchMaxSnapshot(
     selectMaxPriceMarkets(markets, held),
     options.signal,
   );
+  // USDT 與只有 usdt 市場的幣都依賴 usdttwd；取不到時讓同步失敗，保留前一次快照，
+  // 不以未估值的列覆蓋當天資料（與 Binance 的 fetchUsdtTwdRate 一致）。
+  const usdtTwd = Number(
+    tickers.find((ticker) => ticker.market === "usdttwd")?.last,
+  );
+  if (!Number.isFinite(usdtTwd) || usdtTwd <= 0) {
+    throw new Error("MAX usdttwd 報價無效，無法換算台幣");
+  }
   return { ...accounts, tickers };
 }

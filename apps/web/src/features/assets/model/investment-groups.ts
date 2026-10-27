@@ -2,7 +2,7 @@ import { connectorCatalog, type ConnectorId } from "@taiwan-fin-hub/shared";
 import type { InvestmentRow } from "@/data/investments/types";
 
 /** 台幣估值絕對值低於此金額的持倉不列出，但仍計入小計。 */
-export const INVESTMENT_DISPLAY_MIN_TWD = 10;
+const INVESTMENT_DISPLAY_MIN_TWD = 10;
 
 /** 加密貨幣交易所沒有任何持倉時寫入的零值列，只用來標示「今天沒有持倉」。 */
 const EMPTY_POSITION_SOURCE_ID = "empty";
@@ -13,7 +13,7 @@ export type InvestmentHolding = {
   valueTwd: number | null;
 };
 
-export type InvestmentInstitution = {
+type InvestmentInstitution = {
   key: string;
   label: string;
   /** 已排除小額與無持倉列，依台幣市值由大到小排序。 */

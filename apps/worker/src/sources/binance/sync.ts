@@ -85,7 +85,7 @@ export async function syncBinance(
 
   const newRecords = await persistCryptoHoldings(env.DB, {
     connectorId,
-    title: "Binance ",
+    title: "Binance",
     encryptedConfig: settings.encrypted_config,
     settingsUpdatedAt: settings.updated_at,
     holdings,

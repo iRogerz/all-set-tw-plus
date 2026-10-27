@@ -96,7 +96,7 @@ export type BinanceSnapshot = {
   locked?: BinanceLockedPosition[];
   usdm?: BinanceFuturesAccount;
   coinm?: BinanceFuturesAccount;
-  /** 無權限或端點失敗時為 undefined，只是不補上其他帳戶。 */
+  /** 未開通或無權限時為 undefined，只是不補上其他帳戶；其他錯誤使同步失敗。 */
   wallets?: BinanceWalletBalance[];
   tickers: BinanceTickerPrice[];
   /** MAX `usdttwd`；取不到時 client 已讓同步失敗。 */

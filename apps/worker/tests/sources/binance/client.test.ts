@@ -296,4 +296,42 @@ describe("Binance 簽章與 HTTP client", () => {
     expect(error).toBeInstanceOf(BinanceRegionBlockedError);
     expect(safeErrorMessage(error)).toContain("HTTP 451，回應節點 IAD");
   });
+
+  it("報價回應格式異常時同步失敗；理財缺少 total 時依本頁筆數繼續翻頁", async () => {
+    const broken = fakeFetch([
+      path("/api/v3/ticker/price", () => json({ code: 0 })),
+      ...healthyRoutes,
+    ]);
+    await expect(
+      fetchBinanceSnapshot({
+        apiKey: API_KEY,
+        apiSecret: API_SECRET,
+        fetcher: broken.fetcher,
+      }),
+    ).rejects.toThrow("格式異常");
+
+    const { fetcher, calls } = fakeFetch([
+      (url) =>
+        url.pathname === "/sapi/v1/simple-earn/flexible/position"
+          ? json({
+              rows: Array.from(
+                { length: url.searchParams.get("current") === "1" ? 100 : 3 },
+                () => ({ asset: "USDT", totalAmount: "1" }),
+              ),
+            })
+          : undefined,
+      ...healthyRoutes,
+    ]);
+    const snapshot = await fetchBinanceSnapshot({
+      apiKey: API_KEY,
+      apiSecret: API_SECRET,
+      fetcher,
+    });
+    expect(snapshot.flexible).toHaveLength(103);
+    expect(
+      calls.filter(
+        ({ url }) => url.pathname === "/sapi/v1/simple-earn/flexible/position",
+      ),
+    ).toHaveLength(2);
+  });
 });

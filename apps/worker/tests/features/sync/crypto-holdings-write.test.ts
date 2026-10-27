@@ -55,7 +55,7 @@ describe("加密貨幣持倉同日快照（隔離 D1）", () => {
   function write(date: string, balances: CryptoWalletBalance[]) {
     return persistCryptoHoldings(db, {
       connectorId: "binance",
-      title: "Binance ",
+      title: "Binance",
       encryptedConfig: "config",
       settingsUpdatedAt: "t",
       holdings: holdings(date, balances),

@@ -182,4 +182,39 @@ describe("MAX 簽章與 HTTP client", () => {
       "spot/accounts，HTTP 403，代碼 2006",
     );
   });
+
+  it("取不到有效的 usdttwd 時同步失敗，不以未估值的列覆蓋當天快照", async () => {
+    for (const tickers of [
+      [{ market: "btctwd", last: "2000000" }],
+      [
+        { market: "btctwd", last: "2000000" },
+        { market: "usdttwd", last: "0" },
+      ],
+    ]) {
+      const { fetcher } = fakeFetch((url) =>
+        url.pathname === "/api/v3/tickers"
+          ? json(tickers)
+          : healthy(() => json([]))(url),
+      );
+      await expect(
+        fetchMaxSnapshot({
+          accessKey: ACCESS_KEY,
+          secretKey: SECRET_KEY,
+          fetcher,
+        }),
+      ).rejects.toThrow("usdttwd");
+    }
+    const malformed = fakeFetch((url) =>
+      url.pathname === "/api/v3/markets"
+        ? json({ error: "maintenance" })
+        : healthy(() => json([]))(url),
+    );
+    await expect(
+      fetchMaxSnapshot({
+        accessKey: ACCESS_KEY,
+        secretKey: SECRET_KEY,
+        fetcher: malformed.fetcher,
+      }),
+    ).rejects.toThrow("市場清單");
+  });
 });

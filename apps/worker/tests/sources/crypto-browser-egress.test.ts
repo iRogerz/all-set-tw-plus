@@ -388,7 +388,7 @@ describe("加密貨幣交易所 Browser Run 代發", () => {
     }
   });
 
-  it("關閉時不等待尚未完成的啟動，瀏覽器連上後才關掉", async () => {
+  it("關閉時最多等待 5 秒，啟動尚未完成的瀏覽器連上後才關掉", async () => {
     vi.useFakeTimers();
     try {
       const fake = fakeBrowser(() => ({ status: 200, body: "{}" }));

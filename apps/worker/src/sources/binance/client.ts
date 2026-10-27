@@ -50,7 +50,7 @@ export async function signBinanceParams(
   return `${query}&signature=${await hmacSha256Hex(apiSecret, query)}`;
 }
 
-export function createBinanceClient(options: BinanceClientOptions) {
+function createBinanceClient(options: BinanceClientOptions) {
   const fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis);
   const now = options.now ?? Date.now;
 
@@ -151,8 +151,12 @@ export function createBinanceClient(options: BinanceClientOptions) {
       });
       const pageRows = page?.rows ?? [];
       rows.push(...pageRows);
-      const total = Number(page?.total ?? 0);
-      if (pageRows.length < EARN_PAGE_SIZE || rows.length >= total) {
+      // 缺少 total 時只依本頁筆數判斷，避免第一頁剛好 100 筆時截斷。
+      const total = Number(page?.total);
+      if (
+        pageRows.length < EARN_PAGE_SIZE ||
+        (Number.isFinite(total) && rows.length >= total)
+      ) {
         return rows;
       }
     }
@@ -217,6 +221,14 @@ export function createBinanceClient(options: BinanceClientOptions) {
   };
 }
 
+/** 報價回應格式異常時讓同步失敗，避免整批持倉寫成未估值並覆蓋當天快照。 */
+function requireArray<T>(value: T[] | unknown, endpoint: string): T[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`Binance ${endpoint} 回應格式異常，無法估值`);
+  }
+  return value as T[];
+}
+
 /**
  * 先以必要的現貨帳戶確認金鑰與地區可用，再平行取得其他錢包與報價。
  * 金鑰錯誤只在現貨帳戶判定；其他端點的權限不足視為未開通。
@@ -247,7 +259,7 @@ export async function fetchBinanceSnapshot(
     usdm,
     coinm,
     wallets: Array.isArray(wallets) ? wallets : undefined,
-    tickers: Array.isArray(tickers) ? tickers : [],
+    tickers: requireArray(tickers, "ticker/price"),
     usdtTwd,
   };
 }

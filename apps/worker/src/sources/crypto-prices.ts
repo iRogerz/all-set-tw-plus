@@ -67,7 +67,10 @@ export async function fetchMaxMarkets(
     "/api/v3/markets",
     signal,
   );
-  return Array.isArray(markets) ? (markets as MaxMarket[]) : [];
+  if (!Array.isArray(markets)) {
+    throw new Error("MAX 市場清單回應格式異常，無法估值");
+  }
+  return markets as MaxMarket[];
 }
 
 /** `markets` 中任一無效時 MAX 會整批回 400，呼叫端須先以 `/markets` 篩選。 */
@@ -85,7 +88,10 @@ export async function fetchMaxTickers(
     `/api/v3/tickers?${query}`,
     signal,
   );
-  return Array.isArray(tickers) ? (tickers as MaxTicker[]) : [];
+  if (!Array.isArray(tickers)) {
+    throw new Error("MAX 報價回應格式異常，無法估值");
+  }
+  return tickers as MaxTicker[];
 }
 
 /**
