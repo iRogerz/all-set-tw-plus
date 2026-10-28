@@ -256,7 +256,7 @@ Middleware 應只處理跨功能的 request concern，不應承擔 feature 商�
 
 實體目錄集中不改變相依邊界：`sync.ts` 可依賴 connector、protocol、client、repository 與明確的共用 service；protocol／client 不得依賴 Hono、D1、Worker `Env`、adapter 或同步流程，也不得直接寫入資料庫。來源之間不引用彼此的內部實作。
 
-`sources` 根目錄只保留跨來源使用的能力：`browser.ts` 管 browser acquisition、capacity 錯誤、登入前頁面停滯復原與有期限的 session 清理，`sync-error.ts` 定義來源錯誤宣告對外錯誤代碼的介面，`types.ts` 定義後端 `Connector`／`SyncResult`，`financial-types.ts` 定義 connector 正規化後的金融資料（`BankAccount`、`BankTransaction`、`CreditCardBill`、`Invoice` 等），`sync-window.ts`、`credit-card-status.ts` 與 `captcha-retry.ts`（API 型來源的自動驗證碼重試）提供共同 policy／判斷。`crypto-holdings.ts`、`crypto-prices.ts` 是加密貨幣交易所共用的持倉正規化、HMAC 簽章與 MAX 公開報價，`crypto-browser-egress.ts` 是 Browser Run 代發的瀏覽器端工作階段。`config-registry.ts` 直接引用各來源的純 schema、設定頁 session 狀態判斷與身分欄位重設規則，供設定 feature 使用；同步 handler 仍由 `features/sync/registry.ts` 組裝。Worker 與測試直接引用來源檔案，不建立跨來源的實作匯出入口。
+`sources` 根目錄只保留跨來源使用的能力：`browser.ts` 管 browser acquisition、capacity 錯誤、登入前頁面停滯復原與有期限的 session 清理，`sync-error.ts` 定義來源錯誤宣告對外錯誤代碼的介面，`types.ts` 定義後端 `Connector`／`SyncResult`，`financial-types.ts` 定義 connector 正規化後的金融資料（`BankAccount`、`BankTransaction`、`CreditCardBill`、`Invoice` 等），`sync-window.ts`、`credit-card-status.ts`、`captcha-retry.ts`（API 型來源的自動驗證碼重試）與 `post-login-retry.ts`（登入後頁面步驟在同一工作階段內的重試）提供共同 policy／判斷。`crypto-holdings.ts`、`crypto-prices.ts` 是加密貨幣交易所共用的持倉正規化、HMAC 簽章與 MAX 公開報價，`crypto-browser-egress.ts` 是 Browser Run 代發的瀏覽器端工作階段。`config-registry.ts` 直接引用各來源的純 schema、設定頁 session 狀態判斷與身分欄位重設規則，供設定 feature 使用；`deposit-source-registry.ts` 依 `bank:<connectorId>:<帳號或末四碼>:...` 約定解析直接存款 sourceId（王道等格式例外引用來源 protocol），供銀行顯示、帳戶比對與集保交割帳戶連結使用，直接存款銀行代碼由共用 catalog 的 `bankCode` 宣告；同步 handler 仍由 `features/sync/registry.ts` 組裝。Worker 與測試直接引用來源檔案，不建立跨來源的實作匯出入口。
 
 Browser 登入前復原最多三次嘗試，只包住頁面與驗證碼準備；OCR、送出登入與資料查詢留在來源 adapter，政策細節見 `docs/004-connector-development.md`。
 
@@ -578,7 +578,7 @@ X-Next-Cursor: <opaque-cursor>
 - 自動對應只在唯一時採用：有存款 sourceId 時精準比對；否則需同時符合銀行代碼與末四碼。對不到或不只一個候選時不帶入，由使用者手動指定。
 - 銀行完全沒提供扣款資料（`autopay_status` 為 NULL）時，以同一資料來源（同銀行）唯一的同幣別可扣款帳戶推測（`inferred`）；有多個候選時不推測。銀行明確顯示未設定，或提供的帳戶對不到時也不推測，避免誤用其他帳戶的餘額而隱藏提醒。
 - 手動設定存於 `bank_account_payment_accounts`，優先於銀行資料；`payment_account_id` 為 NULL 表示明確「不指定」。指定的帳戶已不存在或不再符合條件時，退回銀行資料。此表的兩個帳戶 ID 都不設 FK：帳戶被移除或合併時視為未設定，不阻擋同步資料清理，也不以 CASCADE 悄悄刪除使用者設定。
-- 扣款帳戶須是同幣別、非信用卡／貸款／定存／儲值的帳戶。`PUT /api/bank/accounts/:id/payment-account`（`{ paymentAccountId: string | null }`）寫入手動設定，`DELETE` 同路徑移除手動設定、改回銀行資料；對象不是有效的信用卡或貸款時回 `BANK_ACCOUNT_NOT_FOUND`（404），扣款帳戶不符合條件時回 `INVALID_PAYMENT_ACCOUNT`（400）。
+- 扣款帳戶須是非信用卡／貸款／定存／儲值的帳戶，且與款項同幣別或為台幣帳戶（外幣帳單常由台幣帳戶換匯扣繳）；銀行提供的扣款帳戶也依此比對，推測則只用同幣別帳戶。`PUT /api/bank/accounts/:id/payment-account`（`{ paymentAccountId: string | null }`）寫入手動設定，`DELETE` 同路徑移除手動設定、改回銀行資料；對象不是有效的信用卡或貸款時回 `BANK_ACCOUNT_NOT_FOUND`（404），扣款帳戶不符合條件時回 `INVALID_PAYMENT_ACCOUNT`（400）。
 - 帳戶 API（`/api/bank/accounts`、`/api/bank`）的信用卡與貸款附上 `paymentAccountId`、`paymentAccountSource`（`manual`／`bank`／`inferred`）與 `bankAutopay`；銀行資料的內部欄位不回傳。
 
 ## 讀取 API 效能
@@ -587,7 +587,7 @@ X-Next-Cursor: <opaque-cursor>
 因此優先減少每頁請求數與循序 D1 往返，再處理查詢本身。
 `wrangler.toml` 已開啟 `observability.traces`，可在 Workers trace 檢視 D1 與對外 fetch 的耗時。
 
-- 只需帳戶與餘額的頁面使用 `GET /api/bank/accounts`，不載入交易、轉帳配對與分類。信用卡帳戶另附 `recentCards`：以一次 GROUP BY 取近 90 天交易出現過的卡號末四碼與卡名（同一末四碼採最近一次有卡名的名稱），依最近使用排序；只供顯示，不是完整卡片清單。
+- 只需帳戶與餘額的頁面使用 `GET /api/bank/accounts`，不載入交易、轉帳配對與分類。
 - 資料來源卡片的設定狀態沿用 `/api/sync-jobs` 的 `configured`；開啟連接器詳情時才讀取 `/api/connectors/:connectorId/settings`。
 - `GET /api/activity/invoice-mappings` 接受與其他區間 API 相同的 `from`／`to` 月份。發票與交易必須同一個台北日才能連結，因此頁面只讀取區間內發票的決定；未帶區間時回傳全部。
 - 銀行交易分類時，分類規則與第一輪查詢並行，當頁交易的分類覆寫、轉帳候選與退費原消費候選並行；只有頁面外的候選需要再查一次覆寫。退費候選依信用卡帳戶走 `idx_bank_transactions_account_posted_date`，只在當頁有信用卡正數交易時查詢。
@@ -641,9 +641,11 @@ sources/
 ├── browser.ts
 ├── types.ts
 ├── config-registry.ts
+├── deposit-source-registry.ts # 直接存款來源的 sourceId 解析
 ├── sync-error.ts              # 來源錯誤的對外錯誤代碼介面
 ├── sync-window.ts
 ├── captcha-retry.ts
+├── post-login-retry.ts        # 登入後頁面步驟的同 session 重試 policy
 ├── credit-card-status.ts
 ├── esun/
 │   ├── sync.ts                # 玉山同步 use case
@@ -686,23 +688,23 @@ sources/
 
 根目錄共用檔案的責任如下：
 
-| 檔案                                             | 責任                                                                                                                                                                                                   |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `route.ts`                                       | 手動同步 API 與 request validation；同步錯誤回應交由 `error-response.ts`。                                                                                                                             |
-| `error-response.ts`                              | 將同步錯誤分類為 HTTP status、錯誤代碼、脫敏訊息與 `Retry-After`；來源錯誤讀取其 `toSyncError()`，HTTP 回應與背景 run 結果共用同一份分類。                                                             |
-| `manual-sync.ts`                                 | 一般銀行手動同步的 lock、狀態更新與已結案排程報告修復協調；也負責背景手動同步的排入與 Queue 執行。                                                                                                     |
-| `manual-run-repository.ts`                       | `manual_sync_runs` 的建立／取得 active run 與條件式狀態轉換；轉為 running 前必須持有 canonical connector lock。                                                                                        |
-| `registry.ts`                                    | 從共用 catalog 驗證 scope，dispatch 單次同步與 challenge handler，並提供有 challenge 的來源清單與驗證碼失敗代碼供 route 註冊；電子發票與集保的 `run` 明確拒絕單次同步，入口必須使用各自的 Queue 流程。 |
-| `types.ts`                                       | 同步 scope、scope 常數與 outcome 型別。                                                                                                                                                                |
-| `config.ts`、`connector-state.ts`                | 取得設定、加密敏感欄位，區分公開偏好、敏感 session 與安全 cursor。                                                                                                                                     |
-| `connector-repository.ts`                        | 共用設定／cursor 寫入、設定版本 guard 與跨來源帳戶關聯；銀行專用修復放在來源目錄。                                                                                                                     |
-| `lock.ts`、`errors.ts`                           | 共用 lease／heartbeat、使用者操作判定與錯誤訊息／log 脫敏。                                                                                                                                            |
-| `execution.ts`、`run-state.ts`                   | 每次同步的期限、失鎖取消、D1 owner guard，以及 durable run 的停滯／重試狀態。                                                                                                                          |
-| `record-mapper.ts`、`persistence.ts`             | 將 connector result 轉成 write record，透過 staging table 與 D1 batch 寫入正式資料表。                                                                                                                 |
-| `card-authorization-matching.ts`                 | 依正規化的帳戶、卡片、消費日、幣別與正負金額，按穩定順序逐一配對授權與明細；不依賴 D1 或來源協定。                                                                                                     |
-| `card-authorization-write.ts`                    | 共用配對保存、可靠時刻與分類／排除／發票移轉；合併歷史候選、排除既有關係，晚到的舊識別更新已建立的目標。                                                                                               |
-| `transaction-merge.ts`、`card-reconciliation.ts` | 共用舊交易合併與單卡摘要帳戶修復；保留使用者偏好、分類與發票關聯。                                                                                                                                     |
-| `crypto-holdings-write.ts`                       | 加密貨幣交易所的當天完整持倉快照：設定版本 guard、刪除同 connector 當天持倉、promotion 新列與淨資產歷史在同一 batch。                                                                                  |
+| 檔案                                             | 責任                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `route.ts`                                       | 手動同步 API 與 request validation：一般來源依 registry 的 `manualSyncConnectorIds` 迴圈註冊 `POST /connectors/:id/sync`，以來源宣告的 `syncBody` 驗證接續參數；電子發票與集保保留各自的 Queue 路由。同步錯誤回應交由 `error-response.ts`。                                        |
+| `error-response.ts`                              | 將同步錯誤分類為 HTTP status、錯誤代碼、脫敏訊息與 `Retry-After`；來源錯誤讀取其 `toSyncError()`，HTTP 回應與背景 run 結果共用同一份分類。                                                                                                                                         |
+| `manual-sync.ts`                                 | 一般銀行手動同步的 lock、狀態更新與已結案排程報告修復協調；也負責背景手動同步的排入與 Queue 執行。                                                                                                                                                                                 |
+| `manual-run-repository.ts`                       | `manual_sync_runs` 的建立／取得 active run 與條件式狀態轉換；轉為 running 前必須持有 canonical connector lock。                                                                                                                                                                    |
+| `registry.ts`                                    | 從共用 catalog 驗證 scope，dispatch 單次同步與 challenge handler，並提供一般手動同步來源、接續參數 schema（`syncBody`）、有 challenge 的來源清單與驗證碼失敗代碼供 route 註冊；電子發票與集保標記 `dedicatedSyncRoute`，其 `run` 明確拒絕單次同步，入口必須使用各自的 Queue 流程。 |
+| `types.ts`                                       | 同步 scope、scope 常數與 outcome 型別。                                                                                                                                                                                                                                            |
+| `config.ts`、`connector-state.ts`                | 取得設定、加密敏感欄位，區分公開偏好、敏感 session 與安全 cursor。                                                                                                                                                                                                                 |
+| `connector-repository.ts`                        | 共用設定／cursor 寫入、設定版本 guard 與跨來源帳戶關聯；銀行專用修復放在來源目錄。                                                                                                                                                                                                 |
+| `lock.ts`、`errors.ts`                           | 共用 lease／heartbeat、使用者操作判定與錯誤訊息／log 脫敏。                                                                                                                                                                                                                        |
+| `execution.ts`、`run-state.ts`                   | 每次同步的期限、失鎖取消、D1 owner guard，以及 durable run 的停滯／重試狀態。                                                                                                                                                                                                      |
+| `record-mapper.ts`、`persistence.ts`             | 將 connector result 轉成 write record，透過 staging table 與 D1 batch 寫入正式資料表。                                                                                                                                                                                             |
+| `card-authorization-matching.ts`                 | 依正規化的帳戶、卡片、消費日、幣別與正負金額，按穩定順序逐一配對授權與明細；不依賴 D1 或來源協定。                                                                                                                                                                                 |
+| `card-authorization-write.ts`                    | 共用配對保存、可靠時刻與分類／排除／發票移轉；合併歷史候選、排除既有關係，晚到的舊識別更新已建立的目標。                                                                                                                                                                           |
+| `transaction-merge.ts`、`card-reconciliation.ts` | 共用舊交易合併與單卡摘要帳戶修復；保留使用者偏好、分類與發票關聯。                                                                                                                                                                                                                 |
+| `crypto-holdings-write.ts`                       | 加密貨幣交易所的當天完整持倉快照：設定版本 guard、刪除同 connector 當天持倉、promotion 新列與淨資產歷史在同一 batch。                                                                                                                                                              |
 
 Worker 的 `sources/<connectorId>/sync.ts` 負責設定解密、connector 呼叫與同步資料寫入；單次銀行流程也處理互動式 challenge，override 型別與來源 colocate。`ctbc/authorizations.ts` 管信用卡授權合併，`hncb/repository.ts` 管華南舊交易／帳戶修復，`nextbank/deposits.ts` 與 `obank/time-deposits.ts` 管存款生命週期。共用同步管理留在 `features/sync`，來源之間共用的外部取資料工具留在 `sources` 根目錄（例如加密貨幣來源共用的 `crypto-holdings.ts` 正規化、`crypto-prices.ts` MAX 公開報價與 `crypto-browser-egress.ts` Browser Run 代發的瀏覽器端；Durable Object 介面在 `platform/crypto-browser-egress.ts`）。
 
@@ -881,8 +883,9 @@ connector lock 保留到報告結果寫入及 run 成功結案；失敗的 run t
 
 - `route.ts`：推播設定、裝置 subscription、偏好與測試通知 API。
 - `service.ts`：VAPID 設定、subscription 加密、通知派送與失效 endpoint 清理。
-- `repository.ts`：`push_subscriptions` 與 `notification_preferences` 的 D1 存取。
-- `payload.ts`：將 sync status 與繳款提醒轉成不含金額等金融明細的安全通知內容，並決定預設排程摘要是否送出。
+- `repository.ts`：`push_subscriptions`、`notification_preferences` 的 D1 存取，以及查詢指定日期到期的定存。
+- `deposit-maturity.ts`：判斷今天到期的定存，並依機構彙整筆數。
+- `payload.ts`：將 sync status、繳款與定存到期提醒轉成不含金額等金融明細的安全通知內容，並決定預設排程摘要是否送出。
 
 排程同步與背景手動同步更新 `sync_jobs` 後才呼叫通知 service；request 內的接續同步由畫面直接顯示結果，不另行推播。通知是 best-effort；發送失敗只記錄 log，不得將成功同步改成失敗。瀏覽器 subscription payload 使用既有設定加密金鑰保存。
 
@@ -891,6 +894,9 @@ connector lock 保留到報告結果寫入及 run 成功結案；失敗的 run t
 - 內容只寫機構、帳戶類型與天數（例如「國泰世華信用卡明天到期」），最多列兩筆，不含金額；狀態未確定或已過期限時加註「請確認是否已繳」，貸款加註「請確認餘額」，與總覽一致。扣款帳戶餘額不足時寫「台新銀行帳戶餘額可能不足以扣繳國泰世華信用卡」，只寫機構名稱，不含帳號末碼與差額；夠扣而隱藏的提醒不列入。成功摘要改為「同步完成，N 筆繳款即將到期」並導向總覽；有失敗或需處理時沿用原標題，於內文附上繳款提醒。
 - 同步狀態本來就會推播時附上所有提醒；該狀態的通知關閉時，只有今天或明天到期、扣款未完成、扣款帳戶餘額不足或已過期限的提醒會讓推播照樣送出。此時同步成功沿用「同步完成，N 筆繳款即將到期」；同步失敗或需處理則只送繳款內容，不帶出使用者已關閉的同步狀態。是否送出只依當下資料判斷，不另外記錄已提醒的帳單。
 - 手動同步與自訂排程的逐工作推播不附繳款提醒，避免同一天重複。
+- 批次成員都被略過而沒有同步結果時，只有緊急的繳款或定存提醒會送出，內容只含提醒，不寫成同步完成。
+
+同一則摘要也附上台北時間今天到期的定存（同樣受 `paymentDue` 控制），不提前提醒；內容只寫機構與筆數（例如「王道銀行 2 筆定存今天到期」），不含金額與帳號。定存提醒一律視為緊急，同步成功通知關閉時也會送出。到期當天銀行可能已解約入帳，同步會先將帳戶標為 `inactive_at`，因此到期當天才失效的定存仍列入，到期前就失效（提前解約）則不列入；自動續存且到期當天已換成下一期到期日的定存不會提醒。只有提供 `maturity_date` 的來源（目前為王道、將來、聯邦）會產生定存提醒；讀取失敗只記錄 log。
 
 使用預設排程（`schedule_mode = inherit`）的工作採「一輪一批次」。沒有進行中的批次且至少一個繼承工作到期時，scheduler 會以單一 D1 batch transaction 建立 header，並固定快照當下所有啟用且不需使用者處理的繼承工作。批次進行期間，每次 Queue consumer invocation 只從尚未完成的固定成員中挑選一個目前未鎖定且不需使用者處理的工作；已完成的成員不會在同一輪再次執行，新啟用的工作則等下一輪。排程結果會在釋放 connector lock 前直接寫入成員，避免重複 Queue 訊息遺漏結果；停用、改為自訂排程或進入 `needs_user_action` 的非執行中成員會被略過。只有所有固定成員都有結果或被略過時，scheduler 才以條件式更新取得一次推播發送權並關閉批次，下一輪才能建立。建立新輪次時會清理超過 30 天的已結案批次。手動同步不完成或改寫進行中的批次成員；自訂排程維持逐工作推播。
 

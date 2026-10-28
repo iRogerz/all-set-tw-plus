@@ -8,6 +8,7 @@
     RefreshCw,
   } from "@lucide/svelte";
   import { createQuery } from "@tanstack/svelte-query";
+  import { onMount } from "svelte";
   import Button from "@/shared/ui/Button.svelte";
   import EmptyState from "@/shared/ui/EmptyState.svelte";
   import type { ApiClient } from "@/shared/api/client";
@@ -16,6 +17,7 @@
     manualAssetsQuery,
     netWorthHistoryQuery,
   } from "@/data/assets/queries";
+  import { depositAccountCount } from "@/data/bank/account-groups";
   import { bankRangeQuery, creditCardBillsQuery } from "@/data/bank/queries";
   import { syncJobsQuery } from "@/data/connectors/queries";
   import type { ConnectorId } from "@/data/connectors/types";
@@ -26,7 +28,10 @@
     getHealthySyncJobs,
     getPendingSyncJobs,
   } from "@/data/connectors/sync-status";
-  import { listedHoldingCount } from "@/data/investments/holding-groups";
+  import {
+    isCryptoPosition,
+    listedHoldingCount,
+  } from "@/data/investments/holding-groups";
   import { investmentsQuery } from "@/data/investments/queries";
   import {
     invoiceTransactionMappingsQuery,
@@ -49,6 +54,7 @@
   import {
     PAYMENT_REMINDER_DAYS,
     collectPaymentReminders,
+    currentActivityMonthKey,
     describeDueDay,
   } from "@taiwan-fin-hub/shared";
   import type { PaymentReminder } from "@taiwan-fin-hub/shared";
@@ -79,30 +85,45 @@
     navigate: (view: View, connectorId?: ConnectorId) => void;
   } = $props();
 
-  const monthKey = new Date().toISOString().slice(0, 7);
-  const currentMonthRange = { from: monthKey, to: monthKey };
-  const monthlyBank = createQuery(bankRangeQuery(() => api, currentMonthRange));
-  const investments = createQuery(investmentsQuery(() => api));
-  const monthlyInvoices = createQuery(
+  // 「本月」一律是 Asia/Taipei 的月份（與活動頁相同）；toISOString 是 UTC，
+  // 台灣每月 1 日 00:00–08:00 會被算成上個月。App 開著跨月時，回到前景就重新取值。
+  let monthKey = $state(currentActivityMonthKey());
+  const currentMonthRange = $derived({ from: monthKey, to: monthKey });
+  onMount(() => {
+    const refreshMonthKey = () => {
+      monthKey = currentActivityMonthKey();
+    };
+    document.addEventListener("visibilitychange", refreshMonthKey);
+    window.addEventListener("focus", refreshMonthKey);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshMonthKey);
+      window.removeEventListener("focus", refreshMonthKey);
+    };
+  });
+  const monthlyBank = createQuery(() =>
+    bankRangeQuery(() => api, currentMonthRange),
+  );
+  const investments = createQuery(() => investmentsQuery(() => api));
+  const monthlyInvoices = createQuery(() =>
     invoicesRangeQuery(() => api, currentMonthRange),
   );
-  const invoiceMappings = createQuery(
+  const invoiceMappings = createQuery(() =>
     invoiceTransactionMappingsQuery(() => api, currentMonthRange),
   );
-  const manualAssets = createQuery(manualAssetsQuery(() => api));
-  const rates = createQuery(exchangeRatesQuery(() => api));
-  const jobs = createQuery(syncJobsQuery(() => api));
-  const latestSyncReport = createQuery(latestSyncReportQuery(() => api));
-  const history = createQuery(netWorthHistoryQuery(() => api));
+  const manualAssets = createQuery(() => manualAssetsQuery(() => api));
+  const rates = createQuery(() => exchangeRatesQuery(() => api));
+  const jobs = createQuery(() => syncJobsQuery(() => api));
+  const latestSyncReport = createQuery(() => latestSyncReportQuery(() => api));
+  const history = createQuery(() => netWorthHistoryQuery(() => api));
   // 本月到期的帳單通常屬於上一或上上期別。
-  const reminderBills = createQuery(
+  const reminderBills = createQuery(() =>
     creditCardBillsQuery(() => api, recentMonthRange(3)),
   );
 
   const bankData = $derived(
-    $monthlyBank.data ?? { accounts: [], transactions: [] },
+    monthlyBank.data ?? { accounts: [], transactions: [] },
   );
-  const rateValues = $derived(rateMap($rates.data));
+  const rateValues = $derived(rateMap(rates.data));
   const toTwd = (value: number, currency: string) =>
     currency === "TWD" ? value : value * (rateValues[currency] ?? 0);
   const deposits = $derived(
@@ -135,33 +156,52 @@
       0,
     ),
   );
-  const investmentTotal = $derived(
-    ($investments.data ?? []).reduce(
+  // 加密貨幣與證券投資分開呈現，與資產頁和淨資產走勢一致。
+  const securityPositions = $derived(
+    (investments.data ?? []).filter((item) => !isCryptoPosition(item)),
+  );
+  const cryptoPositions = $derived(
+    (investments.data ?? []).filter(isCryptoPosition),
+  );
+  const positionTotal = (rows: typeof securityPositions) =>
+    rows.reduce(
       (sum, item) =>
         sum +
         toTwd((item.marketValue ?? 0) + (item.cashBalance ?? 0), item.currency),
       0,
-    ),
-  );
+    );
+  const investmentTotal = $derived(positionTotal(securityPositions));
+  const cryptoTotal = $derived(positionTotal(cryptoPositions));
   const manualTotal = $derived(
-    ($manualAssets.data ?? []).reduce(
+    (manualAssets.data ?? []).reduce(
       (sum, item) => sum + toTwd(item.value ?? 0, item.currency),
       0,
     ),
   );
-  const gross = $derived(depositTotal + investmentTotal + manualTotal);
+  const gross = $derived(
+    depositTotal + investmentTotal + cryptoTotal + manualTotal,
+  );
   const netWorth = $derived(gross - cardDebt - loanDebt);
   const allocation = $derived([
     {
       label: "銀行與現金",
       value: depositTotal,
-      detail: `${deposits.length} 個帳戶`,
+      detail: `${depositAccountCount(deposits)} 個帳戶`,
     },
     {
       label: "投資",
       value: investmentTotal,
-      detail: `${listedHoldingCount($investments.data ?? [], rateValues)} 個持倉`,
+      detail: `${listedHoldingCount(securityPositions, rateValues)} 個持倉`,
     },
+    ...(cryptoPositions.length > 0
+      ? [
+          {
+            label: "加密貨幣",
+            value: cryptoTotal,
+            detail: `${listedHoldingCount(cryptoPositions, rateValues)} 個持倉`,
+          },
+        ]
+      : []),
     {
       label: "其他資產",
       value: manualTotal,
@@ -170,17 +210,17 @@
   ]);
   const monthlyTotals = $derived(
     calculateMonthlyActivityTotals(
-      $monthlyBank.data ?? { accounts: [], transactions: [] },
-      $monthlyInvoices.data ?? [],
-      $invoiceMappings.data ?? [],
+      monthlyBank.data ?? { accounts: [], transactions: [] },
+      monthlyInvoices.data ?? [],
+      invoiceMappings.data ?? [],
       rateValues,
     ),
   );
   const monthlyIncome = $derived(monthlyTotals.income);
   const monthlyExpense = $derived(monthlyTotals.expense);
   const monthlyNet = $derived(monthlyIncome - monthlyExpense);
-  const syncJobsReady = $derived($jobs.isSuccess);
-  const syncJobRows = $derived($jobs.data ?? []);
+  const syncJobsReady = $derived(jobs.isSuccess);
+  const syncJobRows = $derived(jobs.data ?? []);
   const unhealthy = $derived(getActionableSyncJobs(syncJobRows));
   const pendingSyncJobs = $derived(getPendingSyncJobs(syncJobRows));
   const configuredSyncJobs = $derived(getConfiguredSyncJobs(syncJobRows));
@@ -201,9 +241,14 @@
   const sourceCount = $derived(configuredSyncJobs.length);
   const healthyCount = $derived(healthySyncJobs.length);
   const paymentSummary = $derived(
-    $reminderBills.isPending
+    reminderBills.isPending
       ? { reminders: [], covered: [] }
-      : collectPaymentReminders(bankData.accounts, $reminderBills.data ?? []),
+      : collectPaymentReminders(
+          bankData.accounts,
+          reminderBills.data ?? [],
+          new Date(),
+          rateValues,
+        ),
   );
   const paymentReminders = $derived(paymentSummary.reminders);
   const coveredPayments = $derived(paymentSummary.covered.length);
@@ -279,7 +324,10 @@
   function insufficientText(reminder: PaymentReminder) {
     const shortfall =
       reminder.shortfall != null
-        ? `，差 ${formatCurrency(reminder.shortfall, reminder.currency)}`
+        ? `，差 ${formatCurrency(
+            reminder.shortfall,
+            reminder.paymentAccount?.currency ?? reminder.currency,
+          )}`
         : "";
     return `${reminder.paymentAccount?.name ?? "扣款帳戶"} 餘額可能不足${shortfall}`;
   }
@@ -350,11 +398,11 @@
     if (!syncJobsReady) {
       items.push({
         id: "sync-status-unavailable",
-        title: $jobs.isError ? "無法載入同步狀態" : "正在載入同步狀態",
-        detail: $jobs.isError
+        title: jobs.isError ? "無法載入同步狀態" : "正在載入同步狀態",
+        detail: jobs.isError
           ? "目前無法確認資料來源狀態，請稍後再試"
           : "正在讀取資料來源狀態",
-        tone: $jobs.isError ? "coral" : "steel",
+        tone: jobs.isError ? "coral" : "steel",
         icon: "sync",
         view: "data-sources",
       });
@@ -446,7 +494,7 @@
     return items.slice(0, 2);
   });
   const missingRates = $derived(
-    $rates.isSuccess
+    rates.isSuccess
       ? missingExchangeRateCurrencies(
           [
             ...deposits.map((account) => ({
@@ -461,11 +509,11 @@
               currency: account.currency,
               amount: Math.abs(account.balance ?? 0),
             })),
-            ...($investments.data ?? []).map((item) => ({
+            ...(investments.data ?? []).map((item) => ({
               currency: item.currency,
               amount: (item.marketValue ?? 0) + (item.cashBalance ?? 0),
             })),
-            ...($manualAssets.data ?? []).map((item) => ({
+            ...(manualAssets.data ?? []).map((item) => ({
               currency: item.currency,
               amount: item.value ?? 0,
             })),
@@ -475,18 +523,18 @@
       : [],
   );
   const loading = $derived(
-    $monthlyBank.isPending ||
-      $monthlyInvoices.isPending ||
-      $invoiceMappings.isPending ||
-      $investments.isPending ||
-      $manualAssets.isPending,
+    monthlyBank.isPending ||
+      monthlyInvoices.isPending ||
+      invoiceMappings.isPending ||
+      investments.isPending ||
+      manualAssets.isPending,
   );
   const failed = $derived(
-    $monthlyBank.isError ||
-      $monthlyInvoices.isError ||
-      $invoiceMappings.isError ||
-      $investments.isError ||
-      $manualAssets.isError,
+    monthlyBank.isError ||
+      monthlyInvoices.isError ||
+      invoiceMappings.isError ||
+      investments.isError ||
+      manualAssets.isError,
   );
 </script>
 
@@ -562,7 +610,9 @@
         </p>
         <p>已扣除 {formatCurrency(loanDebt)} 貸款負債</p>
       </div>
-      <div class="mt-6 grid grid-cols-3 gap-3 md:gap-6">
+      <div
+        class={`mt-6 grid gap-3 md:gap-6 ${allocation.length > 3 ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}
+      >
         {#each allocation as item (item.label)}
           <div class="min-w-0">
             <p class="text-caption text-subtle">
@@ -588,8 +638,8 @@
 
     <div class="min-w-0 border-t border-ink/10 pt-6">
       <NetWorthHistoryChart
-        data={$history.data ?? []}
-        loading={$history.isPending}
+        data={history.data ?? []}
+        loading={history.isPending}
       />
     </div>
 
@@ -722,8 +772,8 @@
 
     <LatestSyncReportCard
       {api}
-      report={$latestSyncReport.data}
-      loading={$latestSyncReport.isPending}
+      report={latestSyncReport.data}
+      loading={latestSyncReport.isPending}
     />
   </div>
 {/if}

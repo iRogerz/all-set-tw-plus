@@ -30,6 +30,7 @@ import { kgibankConfigSchema } from "./kgibank/protocol";
 import { megabankConfigSchema } from "./megabank/protocol";
 import { fubonConfigSchema } from "./fubon/protocol";
 import { feibConfigSchema } from "./feib/protocol";
+import { ubotConfigSchema } from "./ubot/protocol";
 import { binanceConfigSchema } from "./binance/protocol";
 import { maxConfigSchema } from "./max/protocol";
 
@@ -51,6 +52,7 @@ export const connectorConfigSchemas = {
   megabank: megabankConfigSchema,
   fubon: fubonConfigSchema,
   feib: feibConfigSchema,
+  ubot: ubotConfigSchema,
   binance: binanceConfigSchema,
   max: maxConfigSchema,
 } satisfies Record<ConnectorId, z.ZodType>;
@@ -95,6 +97,7 @@ const connectorSessionDescriptors = {
   megabank: noSession,
   fubon: noSession,
   feib: noSession,
+  ubot: noSession,
   binance: noSession,
   max: noSession,
 } satisfies Record<ConnectorId, SessionDescriptor>;
