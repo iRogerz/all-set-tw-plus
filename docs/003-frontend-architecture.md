@@ -25,6 +25,8 @@ apps/web/src/
 - 前後端都使用且穩定的 API contract 應逐步移到根目錄的 `shared/`；只用於前端組合畫面的 view model 可留在 `apps/web/src/data`。
 - 根目錄的 `shared/` 是唯一跨前後端共用的 workspace 套件；資料庫與連接器由 `apps/worker` 管理，前端不得引用 Worker 內部模組。
 
+其中 `data`、`shared` 不引用 `features`，以及前端不引用 Worker 內部模組，由根目錄 `.oxlintrc.json` 以 oxlint 檢查（`npm run lint`，涵蓋 `.svelte` 的 `<script>` 與動態 `import()`）；feature 之間的內部元件引用仍靠 review。
+
 銀行與信用卡帳單 API 的 response 契約定義於 `shared/api/bank.ts`，前端 `data/bank/types.ts` 僅提供既有名稱的 type re-export。Worker 在銀行 route 的 JSON 回傳處以 `satisfies` 檢查相同契約；欄位保留現有回應的 `null` 與帳單數值 flag，不將 connector 正規化資料或 ORM row 當作 API response 型別。資料來源 ID 保持現有回應的 string，catalog 的 `ConnectorId` 用於已驗證的 connector 註冊與操作。
 
 同步排程、連接器設定狀態與分類規則的 response 契約分別定義於 `shared/api/` 的 `sync.ts`、`connectors.ts` 與 `classification.ts`，`data/connectors/types.ts` 與 `data/classification/types.ts` 同樣以既有名稱 re-export；發票配對偏好 `InvoiceTransactionPreference` 由 `data/invoices/types.ts` re-export。
@@ -76,7 +78,7 @@ Commit 顯示前七碼，複製內容包含來源專案、完整上游 SHA 與�
 各組維持 catalog 順序；分組規則集中在 `features/settings/model/sources.ts`。
 來源的副標題是由 catalog `capabilities` 產生的支援範圍標籤（例如「存款・信用卡・貸款」），不另維護手寫說明；
 交易明細、餘額快照與淨值歷史為共有資料，不列標籤。
-尚未設定的來源只出現在「新增資料來源」選擇器（`AddSourceDialog`），依發票與投資、銀行分組並可搜尋；
+尚未設定的來源只出現在「新增資料來源」選擇器（`AddSourceDialog`），依發票與證券、銀行、加密貨幣分組並可搜尋；
 選擇後沿用 `ConnectorPanel` 的設定流程，首次儲存設定後才移入已連接清單。
 桌面版為左側清單、右側詳情；手機版點選來源後以詳情取代清單，並提供返回清單的按鈕。
 設定總覽與手機「更多」頁不列出全部來源，只顯示需要處理的來源與已連接數量。
@@ -114,6 +116,11 @@ npm run verify:web
 不以待入帳授權金額替代外幣入帳金額。缺少匯率時顯示無法換算，月份總額與分類圖表
 提示尚未包含的幣別並提供重試。零金額不需匯率即可計為 0，也不觸發缺少匯率提示。
 隱藏金額同時遮蔽台幣與原幣。
+
+未配對到銀行或信用卡交易的純發票活動，與銀行交易一樣可在明細勾選「排除統計計算」，
+供現金消費等已在提款時計入支出的發票避免重複計算。設定存於 `invoices.excluded_from_calculation`，
+由 `PATCH /api/invoices/:invoiceId/calculation` 直接切換，不經分類與規則確認；
+月份總額、分類圖表、現金流趨勢與總覽收支都略過已排除的純發票。發票配對到交易後改以交易的計算設定為準。
 
 後端標記 `refund` 的信用卡退費屬於支出側：月份總額、分類圖表與現金流趨勢都從該分類支出扣除，
 不計入收入；活動篩選選「支出」時也會列出。分類圖表只畫淨支出為正的分類，

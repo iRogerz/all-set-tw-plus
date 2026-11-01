@@ -78,7 +78,7 @@ shared/
 └── activity/              # 活動配對、去重、排序與資料組裝的純邏輯
     ├── types.ts
     ├── list.ts
-    ├── flow.ts
+    ├── flow.ts            # 收支方向、台幣換算與分類加總（活動頁與 MCP 共用）
     ├── filter.ts
     ├── items.ts
     └── matching.ts
@@ -141,6 +141,18 @@ flowchart TD
 - 跨 feature 的 service 呼叫應保持明確，避免形成循環相依。
 - 不為了符合形式而建立空的 Service 或 Repository。
 - 不建立通用 `BaseRepository` 或過度抽象的資料存取層。
+
+可由 import 路徑判斷的邊界由根目錄 `.oxlintrc.json` 以 oxlint `no-restricted-imports` 檢查，並在 CI 執行 `npm run lint`：
+
+- `platform` 不引用 `features`。
+- feature 不引用其他 feature 的 `route.ts`。
+- `sources/<connectorId>/` 不引用其他來源目錄；`connector.ts` 不引用 DB、Drizzle、feature，或同一來源的 `sync.ts` 與 repository。
+- 來源的 `*protocol.ts`、`*client.ts` 不引用 Hono、Drizzle、Puppeteer、DB、`platform`（含 Worker `Env`）、feature、browser adapter，或同一來源的 `connector.ts`、`sync.ts` 與 repository。
+- 根目錄 `shared/` 不引用 Hono、Drizzle、`@cloudflare/*`、Zod 或 `apps/`。
+
+循環相依、repository 是否處理 Hono `Context` 等無法由 import 路徑判斷的約定仍靠 review。oxlint 遇到同一檔案符合多個 override 時，後者會取代前者的同名規則；新增較細的區塊須帶上外層限制。
+
+同一份設定也以 error 啟用 oxlint 的 `correctness` 類規則，並透過 `oxlint-tsgolint` 執行需要型別資訊的 type-aware 規則（例如 `no-floating-promises`）。型別資訊取自各檔案最近的 `tsconfig.json`，涵蓋 Worker、根目錄 `shared/` 與前端 `.ts`；`.svelte` 檔只套用不需型別資訊的規則。與既有刻意寫法衝突的 `no-control-regex`、`no-base-to-string`、`unbound-method` 已關閉；`no-floating-promises` 允許 `node:test` 的頂層 `test()`。個別刻意寫法以 `// oxlint-disable-next-line <rule> -- 原因` 標註，不放寬整條規則。
 
 ## Feature 內部結構
 
@@ -410,6 +422,30 @@ Request
 ```
 
 非 `/api` 路徑交由 `ASSETS` binding 提供前端靜態檔案。
+
+`/mcp` 是 MCP（Model Context Protocol）端點，掛在 Composition Root、不經過 `/api` 的 Demo 唯讀 middleware：
+
+```text
+Request
+  → Cloudflare Access middleware（與 /api 共用同一個 Access Application 與 JWT 驗證）
+  → features/mcp/route.ts（Demo 模式回 404、檢查 Origin）
+  → 無狀態 MCP handler（每個 request 建立新的 McpServer）
+```
+
+MCP 只註冊唯讀工具；Access 只驗證身分、不區分權限，因此不得在 MCP 註冊寫入工具；Managed OAuth 設定與客戶端連線步驟見 [AI 助理連線（MCP）](006-mcp.md)。工具的資料讀取放在 `features/mcp/service.ts`，沿用其他 feature 的 service 與 `shared/` 計算，不另寫查詢或金額邏輯：
+
+| 工具                       | 沿用的計算                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `get_financial_overview`   | `sync/reports` 的 `calculateCurrentFinancialSnapshot`，淨資產公式與總覽頁相同   |
+| `list_accounts`            | `bank` 的 `getBankAccounts` 與 `manual-assets`                                  |
+| `list_investment_holdings` | `investments` 的最新持倉                                                        |
+| `get_monthly_cash_flow`    | `activity` 的 `getActivityItemsInRange` 與 `shared/activity/flow.ts` 的收支加總 |
+| `search_activity`          | `activity` 的 `searchActivity`                                                  |
+| `get_upcoming_payments`    | `notifications` 的 `loadPaymentReminders`                                       |
+
+- `get_monthly_cash_flow` 前後各多讀一個月再以活動日期篩選，讓跨月的發票與刷卡配對結果與活動頁一致。
+- 回傳內容會送到使用者選用的 AI 服務：帳號只留末四碼，不回傳內部 ID、`raw_payload` 與來源設定。活動的標題與說明和 App 畫面相同，銀行未提供摘要時可能是交易備註；這是搜尋與分類所需的內容，帳號遮蔽由各來源在正規化時負責。
+- 工具錯誤只回通用訊息，細節經 `sanitizeDatabaseError` 消毒後寫入 log；讀取失敗不得以空結果代替，避免 AI 誤判為「沒有資料」。
 
 ## Request 驗證
 
@@ -759,6 +795,9 @@ API 驗證星期不可重複、至少一天，並按 0 至 6 排序；舊版單�
 `nextSyncRunAt` 從勾選星期找出嚴格晚於目前時間的最近執行時間，
 一般同步及電子發票／集保結案皆使用相同計算。更新預設排程只重算繼承來源；
 Cron、Queue 與預設批次的執行方式維持既有流程。
+繼承來源（`schedule_mode = inherit`）的頻率、時間與星期在 `syncJobSelection` 一律讀取
+`sync_schedule_settings`，工作列上保存的排程欄位只作為切回自訂排程的初始值；
+因此新 connector migration 使用欄位預設值建立 job、首次成功後自動啟用時，也不會偏離預設排程。
 
 同一個 connector 的不同同步 scope 共用 canonical connector lock，避免以下工作重疊：
 
@@ -1033,6 +1072,7 @@ Connector 回傳的 `raw` 資料只供診斷與未來 migration 使用，不得�
 
 ```bash
 npm run format:check
+npm run lint
 npm run typecheck
 npm run test:backend
 npm run test:unit
