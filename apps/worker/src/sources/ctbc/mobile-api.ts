@@ -20,10 +20,10 @@ import { isNoCreditCardMessage } from "../credit-card-status";
 const CTBC_IMP_ORIGIN = "https://eb.ctbcbank.com/IMP";
 const CTBC_APPLICATION = "EBMW_Adapter";
 const CTBC_RESOURCE_ENDPOINT = `${CTBC_IMP_ORIGIN}/api/adapters/${CTBC_APPLICATION}/resource/ebmwResource`;
-// Google Play Taiwan latest version, verified on 2026-11-02.
-const CTBC_APP_VERSION = "5.2.28";
-// UtilsService.getWebVersion() in the public Android 5.2.28 package.
-const CTBC_WEB_VERSION = "(1020)";
+// Google Play Taiwan latest version, verified on 2026-11-28.
+const CTBC_APP_VERSION = "5.2.30";
+// UtilsService.getWebVersion() in the public Android 5.2.30 package.
+const CTBC_WEB_VERSION = "(1117)";
 const CTBC_USER_AGENT =
   "Mozilla/5.0 (Linux; Android 15; Pixel 8 Build/AP3A.241005.015; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.58 Mobile Safari/537.36";
 // MobileFirst client-credential value shipped in the public Android package.
@@ -245,7 +245,7 @@ export function createCtbcConnector(
       config: CtbcConfig,
       _cursor?: string,
       overrides: CtbcSyncOverrides = {},
-    ): Promise<SyncResult<never>> {
+    ): Promise<SyncResult<never> & { passwordChangeRecommended: boolean }> {
       return withSession(config, overrides, async (session) => {
         reportSyncProgress("fetching");
 
@@ -257,36 +257,39 @@ export function createCtbcConnector(
           session,
           depositOverview,
         );
-        let creditCards = await session.resource(
-          CREDIT_CARD_BILLS_RESOURCE,
-          {},
-        );
-        const noCreditCard = hasNoCtbcCreditCard(creditCards);
-        if (!noCreditCard)
-          creditCards = await fetchCtbcCardStatements(
-            (resource, data) => session.resource(resource, data),
-            creditCards,
-          );
+        // Like the official App, skip every card query when login haveCC is
+        // "0". creditCards stays undefined for users without a credit card.
+        const creditCardBills =
+          session.haveCC === "0"
+            ? undefined
+            : await session.resource(CREDIT_CARD_BILLS_RESOURCE, {});
+        const creditCards =
+          creditCardBills && !hasNoCtbcCreditCard(creditCardBills)
+            ? await fetchCtbcCardStatements(
+                (resource, data) => session.resource(resource, data),
+                creditCardBills,
+              )
+            : undefined;
         // The summary call refreshes the same session data used by the official
         // App (available credit and billed/unbilled totals). Its raw response is
         // intentionally not persisted until those fields have a stable mapping.
-        if (!noCreditCard)
+        if (creditCards)
           await session.resource(CREDIT_CARD_SUMMARY_RESOURCE, {});
-        const unbilled = noCreditCard
-          ? undefined
-          : await fetchUnbilledTransactions(session);
-        const realtime = noCreditCard
-          ? undefined
-          : await fetchPagedCardItems(
+        const unbilled = creditCards
+          ? await fetchUnbilledTransactions(session)
+          : undefined;
+        const realtime = creditCards
+          ? await fetchPagedCardItems(
               session,
               REALTIME_RESOURCE,
               REALTIME_PAGE_RESOURCE,
               {},
-            );
+            )
+          : undefined;
         const payloads: CtbcPayloads = {
           depositOverview,
           depositTransactions,
-          creditCards: noCreditCard ? undefined : creditCards,
+          creditCards,
           unbilled,
           realtime,
         };
@@ -330,6 +333,7 @@ export function createCtbcConnector(
           records: [],
           ...parsed,
           cursor: JSON.stringify({ syncedAt: new Date().toISOString() }),
+          passwordChangeRecommended: session.passwordChangeRecommended,
         };
       });
     },
@@ -347,6 +351,9 @@ class CtbcMobileSession {
   private httpStatus: number | null = null;
   private loginAttempt = 0;
   private loginConfirmationType: "initial" | "duplicate" = "initial";
+  // Login rsData.haveCC: "1" holds a credit card, "0" holds none, "" unknown.
+  private loginHaveCC = "";
+  private loginPasswordChangeReminder = false;
 
   constructor(
     private readonly fetcher: CtbcFetch,
@@ -360,6 +367,14 @@ class CtbcMobileSession {
 
   get isLoggedIn() {
     return this.loggedIn;
+  }
+
+  get haveCC() {
+    return this.loginHaveCC;
+  }
+
+  get passwordChangeRecommended() {
+    return this.loginPasswordChangeReminder;
   }
 
   async bootstrap() {
@@ -463,6 +478,14 @@ class CtbcMobileSession {
     }
 
     const data = responseData(response);
+    if (data.forcePwdChange != null || data.remindPwdChange != null) {
+      console.log(
+        JSON.stringify({
+          event: "ctbc_login_password_change",
+          ...passwordChangeFlags(data),
+        }),
+      );
+    }
     if (data.forcePwdChange != null) {
       // The bank has authenticated this session but requires a password change
       // before using it. Stop account queries and close it in finally.
@@ -510,6 +533,9 @@ class CtbcMobileSession {
       );
     }
     this.loggedIn = true;
+    this.loginHaveCC = stringValue(data.haveCC);
+    // Like the official App, only "Y" shows the skippable change reminder.
+    this.loginPasswordChangeReminder = data.remindPwdChange === "Y";
     await this.options.onPendingSession?.(undefined);
   }
 
@@ -770,6 +796,14 @@ class CtbcMobileSession {
       isNoCreditCardMessage(response.message)
     )
       return;
+    // The official App treats card SVC 9902 as no credit card. When login
+    // reported haveCC "1", keep it a failure so card data is never dropped.
+    if (
+      resource === CREDIT_CARD_BILLS_RESOURCE &&
+      isNoCreditCardCode(response) &&
+      this.loginHaveCC !== "1"
+    )
+      return;
     // 只有信用卡、沒有臺幣存款帳戶的使用者，存款總覽回 SVC 9993。
     // 視為無存款並繼續同步信用卡；只記錄固定事件，不記錄銀行訊息。
     if (
@@ -849,19 +883,28 @@ class CtbcMobileSession {
           containsVerificationFlag(data, /twostage/i),
         verificationRequired: isVerificationResponse(response),
       },
+      passwordChange: passwordChangeFlags(data),
     };
   }
 }
 
 function hasNoCtbcCreditCard(response: JsonRecord) {
   if (isVerificationResponse(response)) return false;
-  if (isNoCreditCardMessage(response.message)) return true;
+  if (isNoCreditCardMessage(response.message) || isNoCreditCardCode(response))
+    return true;
   const data = responseData(response);
   return (
     Array.isArray(data.cardDataList) &&
     data.cardDataList.length === 0 &&
     isRecord(data.billData) &&
     Object.keys(data.billData).length === 0
+  );
+}
+
+function isNoCreditCardCode(response: JsonRecord) {
+  return (
+    stringValue(response.sys || response.systemId) === "SVC" &&
+    stringValue(response.code) === "9902"
   );
 }
 
@@ -1149,6 +1192,21 @@ function hasContactVerification(data: JsonRecord) {
   // OT044 interrupts login for EMAIL_VERIFY (11) and MOBILE_VERIFY (21).
   const verification = recordValue(data.verifyData).verify;
   return verification === "11" || verification === "21";
+}
+
+// The official App routes on short codes such as "Y" and "S". Log only such
+// codes; any other value is reduced to its type so bank text never reaches logs.
+function passwordChangeFlags(data: JsonRecord) {
+  const code = (value: unknown) => {
+    if (value == null) return null;
+    return typeof value === "string" && /^[A-Za-z0-9]{0,2}$/.test(value)
+      ? value
+      : typeof value;
+  };
+  return {
+    forcePwdChange: code(data.forcePwdChange),
+    remindPwdChange: code(data.remindPwdChange),
+  };
 }
 
 function verificationExpiresAt(data: JsonRecord) {

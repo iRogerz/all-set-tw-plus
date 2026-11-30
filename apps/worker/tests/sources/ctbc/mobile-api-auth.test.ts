@@ -100,7 +100,7 @@ function expectPrivateValuesAbsent(logged: string) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("中信登入診斷的憑證保護", () => {
-  it("依公開 App 5.2.28 協定送出加密登入，無待驗證訊號時完成同步", async () => {
+  it("依公開 App 5.2.30 協定送出加密登入，無待驗證訊號時完成同步", async () => {
     const fetcher = bankApi([
       loginResponse({ code: "0000", rsData: { isTwoStageLogin: false } }),
       Response.json({
@@ -127,11 +127,11 @@ describe("中信登入診斷的憑證保護", () => {
     const request = JSON.parse(String(loginInit?.body));
     expect(request).toMatchObject({
       resource: "/twrbm-general/ot001/010",
-      appVer: "5.2.28",
-      webVer: "(1020)",
+      appVer: "5.2.30",
+      webVer: "(1117)",
       rqData: {
         loginType: "PW",
-        version: "5.2.28",
+        version: "5.2.30",
         twoStageVerify: true,
         userAgent: expect.stringContaining("Android 15; Pixel 8"),
         checkDeviceShare: "Y",
@@ -209,6 +209,7 @@ describe("中信登入診斷的憑證保護", () => {
         twoStage: false,
         verificationRequired: false,
       },
+      passwordChange: { forcePwdChange: null, remindPwdChange: null },
     });
     expect(logged).not.toContain("<p>");
     expect(logged).not.toContain("更新至最新版本");
@@ -248,7 +249,7 @@ describe("中信登入診斷的憑證保護", () => {
         .mock.calls.slice(3)
         .map(([, init]) => JSON.parse(String(init?.body)));
       expect(initial.rqData).toMatchObject({
-        version: "5.2.28",
+        version: "5.2.30",
         twoStageVerify: true,
         checkDeviceShare: "Y",
       });
@@ -578,10 +579,15 @@ describe("中信登入診斷的憑證保護", () => {
   );
 
   it("要求換密碼時不查帳，結束登入並回傳安全的人工處理提示", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const fetcher = bankApi([
       loginResponse({
         code: "0000",
-        rsData: { ...privateFields, forcePwdChange: "Y" },
+        rsData: {
+          ...privateFields,
+          forcePwdChange: "Y",
+          remindPwdChange: privateValue,
+        },
       }),
       Response.json({ code: "0000" }),
     ]);
@@ -601,6 +607,13 @@ describe("中信登入診斷的憑證保護", () => {
       "/twrbm-general/ot002/010",
     ]);
     expectPrivateValuesAbsent(String(failure));
+    const logged = log.mock.calls.flat().join("\n");
+    expect(JSON.parse(logged)).toEqual({
+      event: "ctbc_login_password_change",
+      forcePwdChange: "Y",
+      remindPwdChange: "string",
+    });
+    expectPrivateValuesAbsent(logged);
   });
 
   it.each([
@@ -794,6 +807,84 @@ describe("只有信用卡的使用者", () => {
       .mock.calls.slice(3)
       .map(([, init]) => JSON.parse(String(init?.body)).resource);
     expect(resources).not.toContain("/twrbm-card/qu002/010");
+  });
+});
+
+describe("沒有信用卡的使用者", () => {
+  function depositResponses() {
+    return [
+      Response.json({
+        code: "0000",
+        rsData: {
+          twdAcctSummaryResponse: {
+            demDepBalSummaryResponse: {
+              infoList: [{ accountId: "123456789012", balance: 100.25 }],
+            },
+          },
+        },
+      }),
+      Response.json({ code: "0000", rsData: {} }),
+      ...Array.from({ length: 3 }, () =>
+        Response.json({ code: "0000", rsData: { detailList: [] } }),
+      ),
+    ];
+  }
+
+  function cardResources(fetcher: CtbcFetch) {
+    return vi
+      .mocked(fetcher)
+      .mock.calls.slice(3)
+      .map(([, init]) => JSON.parse(String(init?.body)).resource)
+      .filter((resource) => String(resource).startsWith("/twrbm-card/"));
+  }
+
+  it("登入回應 haveCC 為 0 時不查詢信用卡，照常回傳存款", async () => {
+    const fetcher = bankApi([
+      loginResponse({
+        code: "0000",
+        rsData: { isTwoStageLogin: false, haveCC: "0" },
+      }),
+      ...depositResponses(),
+      Response.json({ code: "0000" }),
+    ]);
+
+    const result = await createCtbcConnector(fetcher).sync(credentials);
+
+    expect(result.bankAccounts).toHaveLength(1);
+    expect(cardResources(fetcher)).toEqual([]);
+  });
+
+  it("帳單查詢回 SVC 9902 時視為無卡，略過其餘信用卡查詢並回傳存款", async () => {
+    const fetcher = bankApi([
+      loginResponse({ code: "0000", rsData: { isTwoStageLogin: false } }),
+      ...depositResponses(),
+      Response.json({ sys: "SVC", code: "9902", message: privateValue }),
+      Response.json({ code: "0000" }),
+    ]);
+
+    const result = await createCtbcConnector(fetcher).sync(credentials);
+
+    expect(result.bankAccounts).toHaveLength(1);
+    expect(cardResources(fetcher)).toEqual(["/twrbm-card/qu002/010"]);
+  });
+
+  it("登入回應 haveCC 為 1 時，帳單查詢回 SVC 9902 仍視為失敗", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const fetcher = bankApi([
+      loginResponse({
+        code: "0000",
+        rsData: { isTwoStageLogin: false, haveCC: "1" },
+      }),
+      ...depositResponses(),
+      Response.json({ sys: "SVC", code: "9902", message: privateValue }),
+      Response.json({ code: "0000" }),
+    ]);
+
+    await expect(
+      createCtbcConnector(fetcher).sync(credentials),
+    ).rejects.toMatchObject({ message: "中國信託資料同步暫時無法完成。" });
+    expect(cardResources(fetcher)).toEqual(["/twrbm-card/qu002/010"]);
   });
 });
 
