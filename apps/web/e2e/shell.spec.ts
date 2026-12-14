@@ -158,7 +158,20 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await expect(page.getByRole("region", { name: "現金流趨勢" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "主要導覽" });
   await nav.getByRole("button", { name: "明細", exact: true }).click();
+  await expect(
+    page.getByRole("complementary", { name: "收支分類" }),
+  ).toBeVisible();
+  const filter = page.getByRole("group", { name: "收支篩選" });
+  await filter.getByRole("button", { name: /收入/ }).click();
+  await page
+    .getByRole("group", { name: "收支表顯示方式" })
+    .getByRole("button", { name: "明細" })
+    .click();
+  await expect(list.getByText("下月薪資", { exact: true })).toBeVisible();
+  await expect(list.getByText("下月消費", { exact: true })).toHaveCount(0);
+  await filter.getByRole("button", { name: /支出/ }).click();
   await expect(list.getByText("下月消費", { exact: true })).toBeVisible();
+  await expect(list.getByText("下月薪資", { exact: true })).toHaveCount(0);
   await nav.getByRole("button", { name: "分析", exact: true }).click();
   await expect(page.getByRole("region", { name: "現金流趨勢" })).toBeVisible();
   await page.goBack();

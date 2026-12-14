@@ -112,7 +112,6 @@
   import { getActivityDataStatus } from "./model/load-status";
   import { createCategorySheet } from "./model/category-sheet.svelte";
   import {
-    flowAmountSign,
     formatCurrency,
     formatDate,
     formatNumber,
@@ -188,7 +187,25 @@
   let excludedOnly = $state(false);
   let source = $state<ActivitySourceFilter>("all");
   let search = $state("");
-  const analysisFlows = ["expense", "income"] as const;
+  type ReportFlow = "income" | "expense";
+  const flows = ["income", "expense"] as const;
+  let reportFlow = $state<ReportFlow>(
+    entry === "income" ? "income" : "expense",
+  );
+  let byCategory = $state(entry === "list");
+  let searchOpen = $state(false);
+  let searchForm = $state<HTMLFormElement>();
+  export function toggleSearch() {
+    if (searching) {
+      clearSearch();
+      searchOpen = false;
+      return;
+    }
+    searchOpen = !searchOpen;
+    if (searchOpen)
+      void tick().then(() => searchForm?.querySelector("input")?.focus());
+  }
+
   let monthlySummary = $state<HTMLElement>();
   let submittedSearch = $state("");
   let searchTime = $state("all");
@@ -196,6 +213,9 @@
   let searchTo = $state("");
   let searchCategory = $state("");
   const searching = $derived(Boolean(submittedSearch));
+  const reportCategories = $derived(
+    !searching && activityView === "list" && byCategory,
+  );
   const searchDates = $derived.by(() => {
     if (searchTime === "month") {
       const [year, month] = selectedMonth.split("-").map(Number);
@@ -994,6 +1014,8 @@
       };
   }
   function chooseCategory(flow: "income" | "expense", category: string) {
+    byCategory = false;
+    source = "all";
     switchActivityView("list");
     if (
       selectedCategory?.flow === flow &&
@@ -1009,6 +1031,7 @@
     chooseFlow("all");
   }
   function chooseFlow(nextFlow: ActivityFlowFilter, clearCategory = true) {
+    if (nextFlow !== "all") reportFlow = nextFlow;
     flow = nextFlow;
     excludedOnly = false;
     if (clearCategory) selectedCategory = null;
@@ -1018,6 +1041,7 @@
   }
   export function selectPanel(panel: "list" | "analysis") {
     if (searching) clearSearch();
+    if (panel === "list" && activityView === "analysis") changeGrouping(true);
     switchActivityView(panel);
   }
   function switchActivityView(view: "list" | "analysis") {
@@ -1026,6 +1050,7 @@
     monthlySummary?.scrollIntoView({ block: "nearest" });
   }
   function showExcludedActivities() {
+    byCategory = false;
     activityView = "list";
     chooseFlow("all");
     excludedOnly = true;
@@ -1033,9 +1058,23 @@
       activityListEl?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
   }
-  function chooseChartFlow(nextFlow: Exclude<ActivityFlowFilter, "all">) {
-    chooseFlow(flow === nextFlow && !selectedCategory ? "all" : nextFlow);
+  function showTransactions(kind: ReportFlow) {
+    byCategory = false;
+    source = "all";
+    chooseFlow(kind);
     switchActivityView("list");
+  }
+  function selectFlow(kind: ReportFlow) {
+    reportFlow = kind;
+    if (!byCategory && activityView === "list") {
+      chooseFlow(flow === kind && !selectedCategory ? "all" : kind);
+    } else chooseFlow(kind);
+  }
+  function changeGrouping(categories: boolean) {
+    if (activityView === "list" && byCategory === categories) return;
+    byCategory = categories;
+    source = "all";
+    chooseFlow(reportFlow);
   }
   function chooseMonth(month: string) {
     if (month === initialSelectedMonth) {
@@ -1054,7 +1093,7 @@
       }
     }
     selectedMonth = month;
-    chooseFlow("all");
+    chooseFlow(flow);
   }
   function retryActivityData() {
     if (searching && searchResults.isError) void searchResults.refetch();
@@ -1291,8 +1330,9 @@
 
 <div class="grid min-w-0 max-w-full grid-cols-1 gap-3 pt-3 md:gap-5 md:pt-2">
   <form
+    bind:this={searchForm}
     data-block-auto-reload={search.trim() ? "" : undefined}
-    class="flex min-w-0 gap-2"
+    class="min-w-0 gap-2 md:flex {searchOpen || searching ? 'flex' : 'hidden'}"
     role="search"
     onsubmit={(event) => {
       event.preventDefault();
@@ -1386,7 +1426,7 @@
   {#if !searching}
     <section
       bind:this={monthlySummary}
-      class="finance-panel scroll-mt-[calc(4.5rem+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
+      class="min-w-0 scroll-mt-[calc(4.5rem+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
       aria-label={`${selectedMonthLabel}收支`}
     >
       <div class="flex items-center justify-center gap-1 md:justify-between">
@@ -1407,46 +1447,67 @@
       {#if activityDataStatus.hasFailure}<p class="text-caption text-coral">
           資料尚未完整載入
         </p>{/if}
-      <div class="mt-3 flex flex-wrap gap-x-3 gap-y-2 md:mt-5 md:gap-6">
-        <button
-          class="flex-auto rounded-lg py-1 text-left hover:bg-ink/5 aria-pressed:bg-accent md:flex-1"
-          aria-pressed={flow === "income" && !selectedCategory}
-          onclick={() => chooseChartFlow("income")}
-        >
-          <p class="text-sm font-medium text-ink">收入</p>
-          <p
-            class="mt-1 whitespace-nowrap text-sm font-semibold sm:text-lg tracking-tight text-moss tabular-nums md:text-2xl"
+      {#if activityView === "analysis"}
+        <h2 class="mt-2 font-semibold">
+          {selectedMonth === initialSelectedMonth
+            ? "本月"
+            : selectedMonthLabel}總收支
+        </h2>
+        <p class="mb-2 text-xs text-subtle">點選收入或支出查看明細</p>
+        <div class="finance-panel divide-y divide-ink/10 !py-0">
+          <div
+            class="flex min-h-14 items-center justify-between gap-2 font-semibold"
           >
-            {activitySummaryIncomplete
-              ? "—"
-              : `${flowAmountSign("income", incomeTotal)}${formatCurrency(Math.abs(incomeTotal))}`}
-          </p>
-        </button>
-        <button
-          class="flex-auto rounded-lg py-1 text-left hover:bg-ink/5 aria-pressed:bg-accent md:flex-1"
-          aria-pressed={flow === "expense" && !selectedCategory}
-          onclick={() => chooseChartFlow("expense")}
-        >
-          <p class="text-sm font-medium text-ink">支出</p>
-          <p
-            class="mt-1 whitespace-nowrap text-sm font-semibold sm:text-lg tracking-tight text-coral tabular-nums md:text-2xl"
-          >
-            {activitySummaryIncomplete
-              ? "—"
-              : `${flowAmountSign("expense", expenseTotal)}${formatCurrency(Math.abs(expenseTotal))}`}
-          </p>
-        </button>
-        <div class="flex-auto md:flex-1">
-          <p class="text-sm font-medium text-ink">淨流入</p>
-          <p
-            class={`mt-1 whitespace-nowrap text-sm font-semibold sm:text-lg tracking-tight tabular-nums md:text-2xl ${incomeTotal >= expenseTotal ? "text-moss" : "text-coral"}`}
-          >
-            {activitySummaryIncomplete
-              ? "—"
-              : formatCurrency(incomeTotal - expenseTotal)}
-          </p>
+            <span>結餘</span><span class="break-all text-xl tabular-nums"
+              >{activitySummaryIncomplete
+                ? "—"
+                : formatCurrency(incomeTotal - expenseTotal)}</span
+            >
+          </div>
+          {#each flows as kind (kind)}
+            {@const amount = kind === "income" ? incomeTotal : expenseTotal}
+            <button
+              class="flex min-h-12 w-full items-center justify-between gap-2 text-sm hover:bg-ink/5"
+              onclick={() => showTransactions(kind)}
+            >
+              {kind === "income" ? "收入" : "支出"}
+              <span
+                class="break-all text-base font-semibold tabular-nums {kind ===
+                'income'
+                  ? 'text-moss'
+                  : 'text-ink'}"
+                >{activitySummaryIncomplete
+                  ? "—"
+                  : formatCurrency(kind === "income" ? amount : -amount)}</span
+              >
+            </button>
+          {/each}
         </div>
-      </div>
+      {:else}
+        <div
+          class="mt-1 grid grid-cols-2 gap-1"
+          role="group"
+          aria-label="收支篩選"
+        >
+          {#each flows as kind (kind)}
+            {@const amount = kind === "income" ? incomeTotal : expenseTotal}
+            <button
+              class="min-w-0 rounded-lg p-2 text-center text-subtle aria-pressed:bg-card aria-pressed:text-ink aria-pressed:shadow-xs"
+              aria-pressed={byCategory ? reportFlow === kind : flow === kind}
+              onclick={() => selectFlow(kind)}
+            >
+              <span class="block text-xs"
+                >{kind === "income" ? "收入" : "支出"}</span
+              >
+              <span class="block break-all text-lg font-semibold tabular-nums"
+                >{activitySummaryIncomplete
+                  ? "—"
+                  : formatCurrency(amount)}</span
+              >
+            </button>
+          {/each}
+        </div>
+      {/if}
       {#if !activitySummaryIncomplete && excludedMonthlyCount > 0}<div
           class="mt-4 flex min-w-0 items-center justify-between gap-3 border-t border-ink/8 pt-3"
         >
@@ -1481,7 +1542,18 @@
           onclick={() => switchActivityView("analysis")}>分析</TabsTrigger
         >
       </TabsList>
-      {#if activityView === "list"}{@render sources()}{/if}
+      {#if activityView === "list"}
+        <div class="segments md:w-56" role="group" aria-label="收支表顯示方式">
+          <button aria-pressed={byCategory} onclick={() => changeGrouping(true)}
+            >分類</button
+          >
+          <button
+            aria-pressed={!byCategory}
+            onclick={() => changeGrouping(false)}>明細</button
+          >
+        </div>
+        {#if !byCategory}{@render sources()}{/if}
+      {/if}
     </div>
   {/if}
   {#if monthlyLoading}
@@ -1489,7 +1561,7 @@
   {:else}
     <section
       class="finance-panel max-w-full scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
-      hidden={!searching && activityView === "analysis"}
+      hidden={reportCategories || (!searching && activityView === "analysis")}
       aria-label="活動列表"
       bind:this={activityListEl}
     >
@@ -1819,38 +1891,63 @@
         {/if}
       </div>
     </section>
-    {#if !searching && activityView === "analysis"}
-      <aside aria-label="收支分析" class="isolate grid min-w-0 gap-3">
-        <div class="finance-panel order-2 md:order-none">
-          <CashFlowTrend
-            points={cashFlow}
-            {selectedMonth}
-            {firstYear}
-            currentMonth={initialSelectedMonth}
-            onSelect={chooseMonth}
-            dataIncomplete={activitySummaryIncomplete}
-          />
-        </div>
-        <div class="grid min-w-0 gap-3 md:grid-cols-2">
-          {#each analysisFlows as kind (kind)}
+    {#if !searching && (activityView === "analysis" || byCategory)}
+      <aside
+        aria-label={byCategory && activityView === "list"
+          ? "收支分類"
+          : "收支分析"}
+        class="grid min-w-0 items-start gap-3 {activityView === 'analysis'
+          ? 'lg:grid-cols-2'
+          : ''}"
+      >
+        <div class="min-w-0">
+          {#if activityView === "analysis"}<h2 class="font-semibold">
+              {selectedMonth === initialSelectedMonth
+                ? "本月"
+                : selectedMonthLabel}分類
+            </h2>
+            <p class="mb-2 text-xs text-subtle">點選分類查看交易與趨勢</p>{/if}
+          <div class="finance-panel">
+            {#if activityView === "analysis"}
+              <div class="segments" role="group" aria-label="分類收支切換">
+                {#each flows as kind (kind)}
+                  <button
+                    aria-pressed={reportFlow === kind}
+                    onclick={() => selectFlow(kind)}
+                    >{kind === "income" ? "收入" : "支出"}</button
+                  >
+                {/each}
+              </div>
+            {/if}
             <ActivityCategoryChart
-              flow={kind}
-              slices={kind === "expense" ? expenseSlices : incomeSlices}
-              total={kind === "expense" ? expenseTotal : incomeTotal}
-              selectedCategory={selectedCategory?.flow === kind
-                ? selectedCategory.category
-                : undefined}
-              flowSelected={flow === kind && !selectedCategory}
+              flow={reportFlow}
+              slices={reportFlow === "expense" ? expenseSlices : incomeSlices}
+              total={reportFlow === "expense" ? expenseTotal : incomeTotal}
+              items={monthlyCalculatedItems}
+              rates={rateValues}
+              ring={activityView === "analysis"}
               dataIncomplete={activitySummaryIncomplete}
               onSelect={(category) =>
-                categorySheet.handleCategorySelect(kind, category)}
-              onSelectFlow={() => chooseChartFlow(kind)}
+                categorySheet.handleCategorySelect(reportFlow, category)}
+              onSelectFlow={() => showTransactions(reportFlow)}
             />
-          {/each}
+          </div>
+          <p class="mt-2 text-xs text-subtle">
+            未配對發票列為支出，已配對發票不重複計算
+          </p>
         </div>
-        <p class="order-3 text-caption text-subtle">
-          未配對發票列為支出，已配對發票不重複計算
-        </p>
+        {#if activityView === "analysis"}
+          <div class="finance-panel lg:mt-8">
+            <CashFlowTrend
+              points={cashFlow}
+              {selectedMonth}
+              {firstYear}
+              currentMonth={initialSelectedMonth}
+              onSelect={chooseMonth}
+              dataIncomplete={activitySummaryIncomplete}
+            />
+          </div>
+        {/if}
       </aside>
     {/if}
     {#if searching && searchResults.hasNextPage && !invalidSearchDates}
@@ -2573,3 +2670,24 @@
       </div>{/if}
   {/if}
 </div>
+
+<style>
+  .segments {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--color-ink) 8%, var(--color-card));
+  }
+  .segments button {
+    min-height: 36px;
+    border-radius: 7px;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .segments button[aria-pressed="true"] {
+    background: var(--color-card);
+    box-shadow: 0 1px 4px #0002;
+    font-weight: 650;
+  }
+</style>

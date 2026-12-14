@@ -33,6 +33,11 @@
   const label = $derived(
     `${selectedMonth.slice(0, 4)} 年 ${Number(selectedMonth.slice(5))} 月`,
   );
+  const monthRange = $derived.by(() => {
+    const [year, month] = selectedMonth.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(year!, month!, 0)).getUTCDate();
+    return `${year}/${month}/1 – ${year}/${month}/${lastDay}`;
+  });
   const triggerClass =
     "inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-lg font-semibold tabular-nums hover:bg-ink/5 focus-visible:outline-steel";
 
@@ -43,7 +48,11 @@
 </script>
 
 {#snippet trigger()}
-  <span aria-live="polite">{label}</span>
+  <span
+    aria-live="polite"
+    class={desktop ? "" : "text-sm font-semibold text-steel"}
+    >{desktop ? label : monthRange}</span
+  >
   <ChevronDown
     class={`size-4 text-subtle transition-transform ${open ? "rotate-180" : ""}`}
   />

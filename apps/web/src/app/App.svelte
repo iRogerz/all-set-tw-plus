@@ -1,7 +1,15 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
-  import { Plus, Eye, EyeOff, RefreshCw, Smartphone, X } from "@lucide/svelte";
+  import {
+    Search,
+    Plus,
+    Eye,
+    EyeOff,
+    RefreshCw,
+    Smartphone,
+    X,
+  } from "@lucide/svelte";
   import {
     createQuery,
     QueryClientProvider,
@@ -149,6 +157,7 @@
   const primaryView = $derived(primaryViewOf(view));
 
   let activityPage = $state<{
+    toggleSearch: () => void;
     currentPanel: () => "list" | "analysis";
     selectPanel: (panel: "list" | "analysis") => void;
   }>();
@@ -491,6 +500,7 @@
       ? connectorList.find((source) => source.id === headerConnector)?.title
       : undefined}
   <header
+    class:report-header={headerView === "activity"}
     class:brand-header={headerView === "overview" || headerView === "more"}
     class="sticky top-0 z-20 border-b border-ink/10 bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm xl:static xl:bg-transparent xl:pt-0 xl:backdrop-blur-0"
   >
@@ -534,7 +544,7 @@
                     : headerPrimary === "activity"
                       ? mobileDestination === "analysis"
                         ? "收支分析"
-                        : "收支明細"
+                        : "收支表"
                       : headerPrimary === "assets"
                         ? "我的帳戶"
                         : (headerNav.pageTitle ?? headerNav.label)}</span
@@ -549,6 +559,14 @@
         </div>
         {#if headerView !== "about" && headerView !== "ai-assistant"}
           <div class="flex shrink-0 items-center gap-2">
+            {#if headerView === "activity"}
+              <button
+                aria-label="切換搜尋列"
+                class="grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10 md:hidden"
+                onclick={() => activityPage?.toggleSearch()}
+                ><Search class="size-5" /></button
+              >
+            {/if}
             {#if headerView === "assets"}
               <button
                 class="grid size-10 place-items-center rounded-full bg-steel/10 text-steel md:hidden"
@@ -931,6 +949,18 @@
 
 <style>
   @media (max-width: 767px) {
+    .report-header {
+      background: var(--color-paper);
+      border-color: transparent;
+    }
+    .report-header h1 {
+      position: absolute;
+      top: calc(env(safe-area-inset-top) + 36px);
+      left: 50%;
+      transform: translate(-50%, -50%);
+      max-width: calc(100% - 212px);
+      font-size: 1.0625rem;
+    }
     .brand-header {
       background: linear-gradient(110deg, #007d88, #00968f);
       color: white;
