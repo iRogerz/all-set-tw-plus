@@ -66,7 +66,7 @@ describe("activity category chart", () => {
         category: "購物",
         amount: 63,
         percentage: 100,
-        color: "#a45c78",
+        color: "#de6387",
       },
     ]);
   });

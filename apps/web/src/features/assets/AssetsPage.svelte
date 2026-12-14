@@ -162,7 +162,7 @@
     body="部分必要資料目前無法取得，請稍後再試。"
   />
 {:else}
-  <div class="grid min-w-0 max-w-full gap-6">
+  <div class="grid min-w-0 max-w-full gap-3 pt-3 md:pt-0">
     {#if summary.missingCurrencies.length > 0}
       <div
         class="rounded-xl border border-coral/25 bg-coral/5 px-4 py-3 text-sm text-ink"
@@ -193,7 +193,7 @@
     {:else}
       <section
         bind:this={desktopLedger}
-        class="hidden h-[620px] min-w-0 grid-cols-[minmax(320px,0.9fr)_minmax(360px,1.1fr)] border-t border-ink/10 xl:grid"
+        class="hidden overflow-hidden rounded-xl bg-card h-[620px] min-w-0 grid-cols-[minmax(320px,0.9fr)_minmax(360px,1.1fr)] border-t border-ink/10 xl:grid"
         aria-label="資產清冊"
       >
         <div
@@ -361,10 +361,7 @@
         </div>
       </section>
 
-      <section
-        class="grid border-t border-ink/10 pt-5 xl:hidden"
-        aria-label="資產清冊"
-      >
+      <section class="finance-panel grid xl:hidden" aria-label="資產清冊">
         {#if summary.institutionGroups.length > 0}
           <div class="flex items-start justify-between gap-3 pb-1">
             <div class="min-w-0">
@@ -392,11 +389,16 @@
                 : "border-b border-ink/8 last:border-b-0"}
             >
               <button
-                class="grid min-h-[72px] w-full grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 py-2 text-left"
+                class="grid min-h-[72px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
                 type="button"
                 aria-expanded={mobileExpandedKey === group.key}
                 onclick={() => toggleMobile(group.key)}
               >
+                <span
+                  aria-hidden="true"
+                  class="grid size-9 place-items-center rounded-full bg-steel/10 font-bold text-steel"
+                  >{group.institution.slice(0, 1)}</span
+                >
                 <span class="min-w-0">
                   <strong class="block truncate text-sm">
                     {group.institution}

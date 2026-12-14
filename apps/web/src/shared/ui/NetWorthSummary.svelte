@@ -13,13 +13,16 @@
   import { moneyState } from "@/shared/state/money-visibility.svelte";
   import { shiftMonth } from "@/shared/date-range";
   import type { ScheduledSyncReport } from "@taiwan-fin-hub/shared";
+  import type { Snippet } from "svelte";
   let {
+    trend,
     summary,
     today,
     latestAssetSync,
     baseline,
     openAsset,
   }: {
+    trend?: Snippet;
     openAsset: (section: AssetSection) => void;
     summary: {
       grossAssets: number;
@@ -68,6 +71,7 @@
           : null,
     };
   });
+  let expanded = $state(false);
   const allocation = $derived([
     {
       key: "bank" as const,
@@ -114,7 +118,7 @@
   );
 </script>
 
-<section class="min-w-0 pt-3 md:pt-2" aria-label="淨資產">
+<section class="finance-panel" aria-label="淨資產">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-base font-semibold">淨資產</h2>
     {#if latestAssetSync}
@@ -152,6 +156,23 @@
       </p>
     {/if}
   </div>
+  {@render trend?.()}
+  <div
+    class="mt-4 grid grid-cols-2 gap-3 border-t border-ink/8 pt-3 text-caption text-subtle"
+  >
+    <div>
+      總資產<strong class="block break-all text-lg text-moss tabular-nums"
+        >{formatCurrency(summary.grossAssets)}</strong
+      >
+    </div>
+    <div>
+      總負債<strong class="block break-all text-lg text-ink tabular-nums"
+        >{summary.hasUnknownCardBalance || summary.hasUnknownLoanBalance
+          ? "資料不完整"
+          : formatCurrency(summary.cardDebt + summary.loanDebt)}</strong
+      >
+    </div>
+  </div>
   <div
     class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-caption text-subtle tabular-nums"
   >
@@ -166,65 +187,79 @@
         )}{/if}
     </p>
   </div>
-  {#if showShares}
-    <div class="mt-5 flex h-2 overflow-hidden rounded-full" aria-hidden="true">
+  {#if trend}
+    <button
+      class="mt-2 flex min-h-10 w-full items-center justify-between border-t border-ink/8 text-caption font-semibold text-steel md:hidden"
+      aria-expanded={expanded}
+      onclick={() => (expanded = !expanded)}
+    >
+      資產配置<ChevronRight class={expanded ? "size-4 rotate-90" : "size-4"} />
+    </button>
+  {/if}
+  <div class={trend && !expanded ? "hidden md:block" : ""}>
+    {#if showShares}
+      <div
+        class="mt-5 flex h-2 overflow-hidden rounded-full"
+        aria-hidden="true"
+      >
+        {#each allocation as item (item.key)}
+          <span
+            style:background-color={item.color}
+            style:width={(100 * item.value) / summary.grossAssets + "%"}
+          ></span>
+        {/each}
+      </div>
+    {/if}
+    <div
+      class={`grid items-start gap-3 md:gap-6 ${showShares ? "mt-3" : "mt-5"} ${allocation.length > 3 ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}
+    >
       {#each allocation as item (item.key)}
-        <span
-          style:background-color={item.color}
-          style:width={(100 * item.value) / summary.grossAssets + "%"}
-        ></span>
+        <button
+          type="button"
+          disabled={!item.available}
+          onclick={() => openAsset(item.key)}
+          class="@container group -mx-1 min-w-0 rounded-lg px-1 py-1 text-left enabled:cursor-pointer enabled:hover:bg-ink/5 enabled:active:bg-ink/10"
+        >
+          <span class="flex items-center gap-1 text-caption text-subtle">
+            {#if showShares}
+              <span
+                class="size-2 shrink-0 rounded-full"
+                style:background-color={item.color}
+              ></span>
+            {/if}
+            {item.label}
+            {#if item.available}
+              <ChevronRight
+                class="hidden size-3.5 shrink-0 group-hover:text-steel @min-[6.25rem]:block"
+                aria-hidden="true"
+              />
+            {/if}
+          </span>
+          <span
+            class="mt-1 block break-all text-lg font-semibold tracking-tight tabular-nums md:hidden"
+          >
+            {formatCompactTwd(item.value)}
+          </span>
+          <span
+            class="mt-1 hidden break-all text-xl font-semibold tracking-tight tabular-nums md:block"
+          >
+            {formatCurrency(item.value)}
+          </span>
+          <span
+            class="mt-1 flex flex-col flex-wrap items-baseline gap-x-2 text-caption @min-[6.25rem]:flex-row text-subtle tabular-nums"
+          >
+            {#if showShares}
+              <span class="font-medium text-ink"
+                ><span class="sr-only">占總資產</span>{(
+                  (100 * item.value) /
+                  summary.grossAssets
+                ).toFixed(1)}%</span
+              >
+            {/if}
+            <span class="whitespace-nowrap">{item.detail}</span>
+          </span>
+        </button>
       {/each}
     </div>
-  {/if}
-  <div
-    class={`grid items-start gap-3 md:gap-6 ${showShares ? "mt-3" : "mt-5"} ${allocation.length > 3 ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}
-  >
-    {#each allocation as item (item.key)}
-      <button
-        type="button"
-        disabled={!item.available}
-        onclick={() => openAsset(item.key)}
-        class="@container group -mx-1 min-w-0 rounded-lg px-1 py-1 text-left enabled:cursor-pointer enabled:hover:bg-ink/5 enabled:active:bg-ink/10"
-      >
-        <span class="flex items-center gap-1 text-caption text-subtle">
-          {#if showShares}
-            <span
-              class="size-2 shrink-0 rounded-full"
-              style:background-color={item.color}
-            ></span>
-          {/if}
-          {item.label}
-          {#if item.available}
-            <ChevronRight
-              class="hidden size-3.5 shrink-0 group-hover:text-steel @min-[6.25rem]:block"
-              aria-hidden="true"
-            />
-          {/if}
-        </span>
-        <span
-          class="mt-1 block break-all text-lg font-semibold tracking-tight tabular-nums md:hidden"
-        >
-          {formatCompactTwd(item.value)}
-        </span>
-        <span
-          class="mt-1 hidden break-all text-xl font-semibold tracking-tight tabular-nums md:block"
-        >
-          {formatCurrency(item.value)}
-        </span>
-        <span
-          class="mt-1 flex flex-col flex-wrap items-baseline gap-x-2 text-caption @min-[6.25rem]:flex-row text-subtle tabular-nums"
-        >
-          {#if showShares}
-            <span class="font-medium text-ink"
-              ><span class="sr-only">占總資產</span>{(
-                (100 * item.value) /
-                summary.grossAssets
-              ).toFixed(1)}%</span
-            >
-          {/if}
-          <span class="whitespace-nowrap">{item.detail}</span>
-        </span>
-      </button>
-    {/each}
   </div>
 </section>

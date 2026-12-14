@@ -70,7 +70,9 @@ npm run verify:web
 
 ## 總覽
 
-總覽在寬度達 1024px 時，左欄顯示資產走勢、右欄顯示本月收支，其餘區塊維持全寬。較窄的畫面依序顯示資產走勢與本月收支。
+總覽在寬度達 1024px 時，左欄顯示資產走勢、右欄顯示本月收支，其餘區塊維持全寬。較窄的畫面先顯示本月收支，再顯示完整資產走勢。淨資產摘要中的近月存款與投資走勢採預設資產類型，隱藏金額或不足兩筆時不顯示。
+
+手機底部導覽依序為首頁、帳戶、分析、明細、我的。分析與明細共用活動頁及選取的月份。帳戶頁右上角的加號可直接開啟新增資料來源。手機首頁的資產配置預設收合，點開可查看占比並前往各類資產。
 
 總覽與資產頁共用 `NetWorthSummary` 和 `calculateNetWorth`，以目前資產扣除信用卡與貸款負債，對照上月最後一筆完整排程快照。非月底快照標明比較日期，基準值非正數時省略百分比，缺匯率、信用卡或貸款餘額未知、沒有可用快照或隱藏金額時不顯示比較。「最近同步」取已設定的資產來源中最近一次成功同步時間，不代表所有來源均在該時間更新。
 
@@ -123,7 +125,7 @@ npm run verify:web
 
 ## 活動
 
-活動頁預設顯示明細，切換至分析可查看分類與六個月現金流。手機版由上到下依序顯示支出分類與收入分類，桌面版並排顯示兩者。明細與分析共用選定月份，點選分類可進一步查看對應活動。
+活動頁預設顯示明細，切換至分析可查看分類與六個月現金流。手機版由上到下依序顯示支出分類、收入分類與現金流趨勢，桌面版並排顯示兩者。明細與分析共用選定月份，點選分類可進一步查看對應活動。
 月份選擇器以台北當月為上限，可往前切換至最早活動所在年份的 1 月，沒有紀錄的月份仍能選取。初次讀取近六個月，歷史明細和分析依所選月份按需查詢，沿用 TanStack Query 的區間快取。現金流以雙長條呈現收入與支出，淨流入折線共用同一刻度。缺少匯率時標示受影響的月份與幣別，該月只計入可換算的金額。明細、現金流與手機分類趨勢共用六個月區間。區間內切換月份只更新選取狀態，跨出一個月時平移一格，跳到更遠月份時盡量將選定月份放在第三格，回到本月則重設為最近六個月。
 搜尋預設涵蓋所有已同步紀錄，也可切換為選定月份，沿用活動搜尋 API 的日期範圍與發票品項搜尋。清除搜尋後回到原本的月份、檢視與篩選。
 
@@ -250,7 +252,7 @@ NT$10（`INVESTMENT_DUST_THRESHOLD_TWD`，與後端加密貨幣同步共用）�
 
 ## 設定
 
-設定總覽右欄第一張與手機「更多」頁的同步狀態下方是 AI 自動分類卡片（`AiClassificationCard`）：未啟用時以醒目樣式提供開啟按鈕，與分類頁的 `AiClassificationPanel` 共用 `AiClassificationConfirmDialog` 的啟用說明；啟用後改為一般卡片，顯示分類筆數並連到分類頁。
+設定總覽右欄第一張與手機「我的」頁的同步狀態下方是 AI 自動分類卡片（`AiClassificationCard`）：未啟用時以醒目樣式提供開啟按鈕，與分類頁的 `AiClassificationPanel` 共用 `AiClassificationConfirmDialog` 的啟用說明；啟用後改為一般卡片，顯示分類筆數並連到分類頁。
 
 ### 資料來源
 
@@ -261,7 +263,7 @@ NT$10（`INVESTMENT_DUST_THRESHOLD_TWD`，與後端加密貨幣同步共用）�
 尚未設定的來源只出現在「新增資料來源」選擇器（`AddSourceDialog`），依發票與證券、銀行、加密貨幣分組並可搜尋；
 選擇後沿用 `ConnectorPanel` 的設定流程，首次儲存設定後才移入已連接清單。
 桌面版為左側清單、右側詳情；手機版點選來源後以詳情取代清單，並提供返回清單的按鈕。選取來源時網址更新為 `#/data-sources/<connectorId>`，重新整理會保留目前來源。
-設定總覽與手機「更多」頁不列出全部來源，只顯示需要處理的來源與已連接數量。
+設定總覽與手機「我的」頁不列出全部來源，只顯示需要處理的來源與已連接數量。
 
 #### 永豐證券首次連線
 
@@ -317,7 +319,7 @@ Demo 模式與排程資料尚未載入時停用編輯。
 
 ### AI 助理（MCP）
 
-桌面「設定 → AI 助理」與手機「更多 → AI 助理（MCP）」皆開啟 `#/ai-assistant`。第一張卡片只顯示 MCP 是否可以使用，尚未啟用或無法確認時列出 Managed OAuth 的啟用步驟；其後是「連接 AI 助理」、範例問題與隱私說明，端點網址以 `location.origin` 組出並帶入提示詞與步驟。
+桌面「設定 → AI 助理」與手機「我的 → AI 助理（MCP）」皆開啟 `#/ai-assistant`。第一張卡片只顯示 MCP 是否可以使用，尚未啟用或無法確認時列出 Managed OAuth 的啟用步驟；其後是「連接 AI 助理」、範例問題與隱私說明，端點網址以 `location.origin` 組出並帶入提示詞與步驟。
 Codex、Claude Code 與「其他」提供設定提示詞：貼給能執行指令的 AI 助理，由它新增伺服器、引導瀏覽器授權並呼叫 `whoami` 確認，頁面只列出使用者仍需親自處理的事；「其他」另附助理無法自行修改設定時的手動步驟。ChatGPT 必須在其網頁介面新增並把回呼網址加入 Access，因此只列手動步驟。
 啟用步驟、提示詞、手動步驟、截圖、範例問題與疑難排解集中於 `features/settings/model/mcp.ts`，內容須與 `docs/006-mcp.md` 一致，調整任一處時同步更新另一處。
 啟用步驟與 ChatGPT、「其他」加回呼網址的步驟附上 Cloudflare Applications 列表的深層連結（`CLOUDFLARE_ACCESS_APPS_URL`，`/one/access-controls/apps`）；路徑取自目前主控台的網址，Cloudflare 官方文件仍使用的 `/one/access/apps` 已找不到頁面，主控台改版時需重新確認。沒有 Application 的內部 ID，無法直接開到單一 Application。
@@ -334,7 +336,7 @@ Vite 開發伺服器將 `/mcp` 轉到本機 Worker，讓頁面顯示的網址可
 
 主題由 `<html data-theme="light|dark">` 決定，`dark:` variant 也以它為準。偏好（跟隨系統、淺色、深色）存在本機 `localStorage`，
 規則集中於 `shared/theme/theme.ts`；`index.html` 的 inline script 以相同規則在 app 載入前套用主題與 `theme-color`，修改時兩處需一致。
-桌面「設定 → 關於」與手機「更多 → 關於」提供「外觀」選項。
+桌面「設定 → 關於」與手機「我的 → 關於」提供「外觀」選項。
 
 - `styles.css` 的深色主題只覆寫色票變數（`ink`、`paper`、`moss`、`coral`、`steel`、`inverse` 與 shadcn 變數），元件不需逐一加 `dark:`。
 - `steel`、`coral` 用於文字與圖表，搭配白字的實色背景使用 `bg-steel-solid`、`bg-coral-solid`。資產走勢與圖例共用色票，深色模式透過 `--chart-*` 調整各系列。
@@ -343,7 +345,7 @@ Vite 開發伺服器將 `/mcp` 轉到本機 Worker，讓頁面顯示的網址可
 
 ### 關於與更新紀錄
 
-「更新紀錄」入口位於桌面側欄底部、窄版桌面的上方導覽列，以及手機的「更多」頁。平時顯示目前版號，有較新版時以強調色顯示新版版號；手機版會在底部導覽的「更多」加上紅點，並在首頁顯示可直接開啟更新紀錄的新版提示。手動關閉提示後，瀏覽器會以 localStorage 記住該版號，直到有下一版才再次提示。「更多」的紅點會保留到更新完成。點選入口會開啟對話框，桌面置中，手機面板貼齊底部、高度接近全螢幕。每次開啟先列出最近 5 版，預設展開最新版，並標示目前版本與可用新版。點選「顯示更早版本」可再列出 5 版，各版本可獨立展開。底部的「GitHub Star」與「隨喜贊助」連結會在新分頁開啟專案儲存庫與贊助頁。
+「更新紀錄」入口位於桌面側欄底部、窄版桌面的上方導覽列，以及手機的「我的」頁。平時顯示目前版號，有較新版時以強調色顯示新版版號；手機版會在底部導覽的「我的」加上紅點，並在首頁顯示可直接開啟更新紀錄的新版提示。手動關閉提示後，瀏覽器會以 localStorage 記住該版號，直到有下一版才再次提示。「我的」的紅點會保留到更新完成。點選入口會開啟對話框，桌面置中，手機面板貼齊底部、高度接近全螢幕。每次開啟先列出最近 5 版，預設展開最新版，並標示目前版本與可用新版。點選「顯示更早版本」可再列出 5 版，各版本可獨立展開。底部的「GitHub Star」與「隨喜贊助」連結會在新分頁開啟專案儲存庫與贊助頁。
 
 有新版時，對話框依 `__BUILD_INFO__.updateMethod` 顯示更新方式。`cloudflare`（重新部署即取得最新版本）顯示 Retry build 步驟與「前往 Cloudflare 更新」連結；Worker 沒有啟動 build 的權限，網站內無法直接更新。更新連結優先開啟本次 Build Details，滿 90 天或缺少 build UUID 時改開建置歷史。Worker 名稱取自建置環境或 `workers.dev` 網址；無法辨識時開啟 Workers & Pages 列表。`repository`（由部署 repository 管理版本）只提示從 GitHub 更新；本機建置不顯示。
 
@@ -351,7 +353,7 @@ Vite 開發伺服器將 `/mcp` 轉到本機 Worker，讓頁面顯示的網址可
 
 前端建置時由 `apps/web/vite.config.ts` 一併輸出 `version.json`（含該次建置的 `builtAt`），並透過 `apps/web/public/_headers` 設定 `/`、`/index.html`、`/sw.js` 的 `Cache-Control: no-cache` 與 `/version.json` 的 `Cache-Control: no-store`。正式建置在啟動、切回前景（`visibilitychange`）、重新取得焦點、bfcache 恢復與切頁（含瀏覽器上下頁）時（具 15 秒節流），由 `app/version-reload.ts` 比對伺服器端 `/version.json` 與本地 `__BUILD_INFO__.builtAt`；偵測到伺服器已部署新版本時自動重載，避免手機 PWA 長駐舊版 JS。正在輸入表單、有尚未儲存的草稿、搜尋或進行中的人工驗證（`data-block-auto-reload`）、送出請求或開啟操作型對話框時會先暫緩，並於閒置輪詢或切頁時自動補重載（更新紀錄對話框標記 `data-allow-auto-reload` 不阻擋重載），同時以 `sessionStorage` 記錄目標版本與冷卻期以防無限重整迴圈。
 
-桌面「設定 → 關於」與手機「更多 → 關於」皆開啟 `#/about`，直接顯示目前版本、上游 Commit 前七碼、分支與台灣組建時間（`Asia/Taipei`，UTC+8）。Vite 注入 `__BUILD_INFO__`，型別宣告位於 `src/vite-env.d.ts`。複製診斷資訊時包含版號、來源專案與完整上游 SHA。剪貼簿寫入失敗時提供唯讀文字框。
+桌面「設定 → 關於」與手機「我的 → 關於」皆開啟 `#/about`，直接顯示目前版本、上游 Commit 前七碼、分支與台灣組建時間（`Asia/Taipei`，UTC+8）。Vite 注入 `__BUILD_INFO__`，型別宣告位於 `src/vite-env.d.ts`。複製診斷資訊時包含版號、來源專案與完整上游 SHA。剪貼簿寫入失敗時提供唯讀文字框。
 資訊來源與本機開發時間的定義見部署文件。
 
 ## PWA 與離線體驗
@@ -361,4 +363,4 @@ Vite 開發伺服器將 `/mcp` 轉到本機 Worker，讓頁面顯示的網址可
 - **Access 工作階段過期恢復（`shared/api/client.ts`、`app/App.svelte`）**：API 請求使用 `redirect: "manual"`，偵測 `opaqueredirect`、3xx 轉址、`401 UNAUTHORIZED` 或 Cloudflare Access 登入 HTML 時標記工作階段過期並顯示重新登入提示橫幅；後續請求恢復正常時自動隱藏。
 - **分頁預載、捲動保留與下拉更新（`app/App.svelte`、`shared/actions/pull-to-refresh.ts`）**：首頁掛載後於瀏覽器空閒或觸碰導覽列時預載其餘分頁 chunk 並快取已載入模組，避免切換分頁時出現載入閃爍；切換主要分頁保留各自捲動位置，重複點擊目前分頁時平滑捲回頂端；Standalone 模式下支援頂端浮層式下拉重整（避開左緣返回與圖表區域），重新整理目前作用中的查詢與版本檢查。
 - **安全區、啟動圖、Manifest 與紅點（`index.html`、`public/site.webmanifest`、`app/app-badge.ts`、`shared/pwa/badge.ts`）**：啟用 `viewport-fit=cover` 並以 `env(safe-area-inset-*)` 對齊頁首與底部導覽列；淺色 `theme-color` 與 `--color-paper`（`#f7f7f2`）統一，並提供深淺色 iOS 啟動圖（`public/splash/`）、Android `maskable` icon 與長按捷徑（`shortcuts`）。App Icon 紅點（Badging API）監聽既有查詢快取計算「待處理同步數＋3 天內待繳提醒數」，不額外發送 API 請求，Demo 模式自動清除。Standalone 模式下對導覽列、頁首與按鈕停用系統誤選與長按連結預覽，保留正文與輸入框可正常複製。
-- **加入主畫面安裝引導（`shared/pwa/install.ts`、`shared/pwa/install-state.svelte.ts`、`shared/pwa/InstallGuideDialog.svelte`）**：只在手機與平板（含 iPadOS 與 Android 平板）且尚未以 Standalone 模式開啟時顯示，桌面瀏覽器不顯示。非 Demo 模式於總覽頁頂端顯示可關閉的輕量引導卡（關閉後永久不再自動顯示），並於手機「更多」、設定「關於」及通知設定的 iOS 主畫面提示提供常駐入口；Android 有攔截到 `beforeinstallprompt` 時提供一鍵原生安裝，iOS Safari 顯示分享→加入主畫面步驟，iOS 第三方／App 內建瀏覽器提示改以 Safari 開啟並附複製網址按鈕。
+- **加入主畫面安裝引導（`shared/pwa/install.ts`、`shared/pwa/install-state.svelte.ts`、`shared/pwa/InstallGuideDialog.svelte`）**：只在手機與平板（含 iPadOS 與 Android 平板）且尚未以 Standalone 模式開啟時顯示，桌面瀏覽器不顯示。非 Demo 模式於總覽頁頂端顯示可關閉的輕量引導卡（關閉後永久不再自動顯示），並於手機「我的」、設定「關於」及通知設定的 iOS 主畫面提示提供常駐入口；Android 有攔截到 `beforeinstallprompt` 時提供一鍵原生安裝，iOS Safari 顯示分享→加入主畫面步驟，iOS 第三方／App 內建瀏覽器提示改以 Safari 開啟並附複製網址按鈕。

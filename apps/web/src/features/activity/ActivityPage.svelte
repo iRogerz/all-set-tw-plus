@@ -15,6 +15,10 @@
   } from "@tanstack/svelte-query";
   import {
     Search,
+    ReceiptText,
+    CreditCard,
+    Landmark,
+    PenLine,
     ArrowDown,
     Check,
     Link2,
@@ -1009,6 +1013,13 @@
     excludedOnly = false;
     if (clearCategory) selectedCategory = null;
   }
+  export function currentPanel() {
+    return searching ? ("list" as const) : activityView;
+  }
+  export function selectPanel(panel: "list" | "analysis") {
+    if (searching) clearSearch();
+    switchActivityView(panel);
+  }
   function switchActivityView(view: "list" | "analysis") {
     activityView = view;
     // 由長列表中段切換時，讓新頁籤從摘要下方開始閱讀。
@@ -1375,7 +1386,7 @@
   {#if !searching}
     <section
       bind:this={monthlySummary}
-      class="min-w-0 scroll-mt-[calc(4.5rem+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
+      class="finance-panel scroll-mt-[calc(4.5rem+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
       aria-label={`${selectedMonthLabel}收支`}
     >
       <div class="flex items-center justify-center gap-1 md:justify-between">
@@ -1397,7 +1408,11 @@
           資料尚未完整載入
         </p>{/if}
       <div class="mt-3 flex flex-wrap gap-x-3 gap-y-2 md:mt-5 md:gap-6">
-        <div class="flex-auto md:flex-1">
+        <button
+          class="flex-auto rounded-lg py-1 text-left hover:bg-ink/5 aria-pressed:bg-accent md:flex-1"
+          aria-pressed={flow === "income" && !selectedCategory}
+          onclick={() => chooseChartFlow("income")}
+        >
           <p class="text-sm font-medium text-ink">收入</p>
           <p
             class="mt-1 whitespace-nowrap text-sm font-semibold sm:text-lg tracking-tight text-moss tabular-nums md:text-2xl"
@@ -1406,8 +1421,12 @@
               ? "—"
               : `${flowAmountSign("income", incomeTotal)}${formatCurrency(Math.abs(incomeTotal))}`}
           </p>
-        </div>
-        <div class="flex-auto md:flex-1">
+        </button>
+        <button
+          class="flex-auto rounded-lg py-1 text-left hover:bg-ink/5 aria-pressed:bg-accent md:flex-1"
+          aria-pressed={flow === "expense" && !selectedCategory}
+          onclick={() => chooseChartFlow("expense")}
+        >
           <p class="text-sm font-medium text-ink">支出</p>
           <p
             class="mt-1 whitespace-nowrap text-sm font-semibold sm:text-lg tracking-tight text-coral tabular-nums md:text-2xl"
@@ -1416,7 +1435,7 @@
               ? "—"
               : `${flowAmountSign("expense", expenseTotal)}${formatCurrency(Math.abs(expenseTotal))}`}
           </p>
-        </div>
+        </button>
         <div class="flex-auto md:flex-1">
           <p class="text-sm font-medium text-ink">淨流入</p>
           <p
@@ -1449,7 +1468,7 @@
     >
       <TabsList
         aria-label="活動檢視"
-        class="grid h-11 w-full grid-cols-2 rounded-none border-b border-ink/10 bg-paper p-0 md:w-52 md:border-0"
+        class="hidden md:grid h-11 w-full grid-cols-2 rounded-none border-b border-ink/10 bg-paper p-0 md:w-52 md:border-0"
       >
         <TabsTrigger
           active={activityView === "list"}
@@ -1469,7 +1488,7 @@
     <EmptyState title="載入活動中" body="正在整理銀行、投資與發票資料。" />
   {:else}
     <section
-      class="min-w-0 max-w-full scroll-mt-[calc(11rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
+      class="finance-panel max-w-full scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
       hidden={!searching && activityView === "analysis"}
       aria-label="活動列表"
       bind:this={activityListEl}
@@ -1554,58 +1573,78 @@
                       {#if item.matchedInvoiceLines?.length}
                         {@render invoiceLineMatches(item)}
                       {/if}
-                      <div class="min-w-0">
-                        <p
-                          class={item.matchedInvoiceLines?.length
-                            ? "truncate text-caption text-subtle"
-                            : "truncate text-sm font-semibold"}
+                      <div class="flex min-w-0 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          class="grid size-8 shrink-0 place-items-center rounded-full {item.source ===
+                          'card'
+                            ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
+                            : item.source === 'invoice'
+                              ? 'bg-amber-500/15 text-amber-700'
+                              : 'bg-steel/10 text-steel'}"
                         >
-                          <SearchHighlight
-                            text={item.title}
-                            query={submittedSearch}
-                          />
-                        </p>
-                        {#if searching && item.searchText
-                            ?.toLowerCase()
-                            .includes(submittedSearch.toLowerCase()) && !item.title
-                            .toLowerCase()
-                            .includes(submittedSearch.toLowerCase())}
-                          <p class="mt-1 truncate text-caption text-subtle">
+                          {#if item.source === "invoice"}<ReceiptText
+                              class="size-4"
+                            />{:else if item.source === "card"}<CreditCard
+                              class="size-4"
+                            />{:else if item.source === "bank"}<Landmark
+                              class="size-4"
+                            />{:else}<PenLine class="size-4" />{/if}
+                        </span>
+                        <div class="min-w-0">
+                          <p
+                            class={item.matchedInvoiceLines?.length
+                              ? "truncate text-caption text-subtle"
+                              : "truncate text-sm font-semibold"}
+                          >
                             <SearchHighlight
-                              text={item.searchText}
+                              text={item.title}
                               query={submittedSearch}
                             />
                           </p>
-                        {/if}
-                        {#if item.note}<p
-                            class="mt-1 flex min-w-0 items-center gap-1 text-caption text-subtle"
-                          >
-                            <StickyNote
-                              aria-label="備註"
-                              class="size-3.5 shrink-0"
-                            /><span class="truncate"
-                              ><SearchHighlight
-                                text={item.note}
+                          {#if searching && item.searchText
+                              ?.toLowerCase()
+                              .includes(submittedSearch.toLowerCase()) && !item.title
+                              .toLowerCase()
+                              .includes(submittedSearch.toLowerCase())}
+                            <p class="mt-1 truncate text-caption text-subtle">
+                              <SearchHighlight
+                                text={item.searchText}
                                 query={submittedSearch}
-                              /></span
+                              />
+                            </p>
+                          {/if}
+                          {#if item.note}<p
+                              class="mt-1 flex min-w-0 items-center gap-1 text-caption text-subtle"
                             >
-                          </p>{/if}
-                        {#if time || item.category}<div
-                            class="mt-1 flex items-center gap-2 text-xs font-medium tabular-nums text-subtle"
-                          >
-                            {#if time}<span class="shrink-0">{time}</span>{/if}
-                            {#if item.category}<CategoryBadge
-                                label={item.category}
-                                categoryId={item.categoryId}
-                                ai={item.classificationSource === "ai"}
-                                class="py-0 pr-2 font-medium"
-                              />{/if}
-                          </div>{/if}
-                        <p class="mt-1 truncate text-xs text-subtle">
-                          <span class="font-medium"
-                            >{item.institutionName ?? sourceLabel(item)}</span
-                          >{item.accountName ? ` · ${item.accountName}` : ""}
-                        </p>
+                              <StickyNote
+                                aria-label="備註"
+                                class="size-3.5 shrink-0"
+                              /><span class="truncate"
+                                ><SearchHighlight
+                                  text={item.note}
+                                  query={submittedSearch}
+                                /></span
+                              >
+                            </p>{/if}
+                          {#if time || item.category}<div
+                              class="mt-1 flex items-center gap-2 text-xs font-medium tabular-nums text-subtle"
+                            >
+                              {#if time}<span class="shrink-0">{time}</span
+                                >{/if}
+                              {#if item.category}<CategoryBadge
+                                  label={item.category}
+                                  categoryId={item.categoryId}
+                                  ai={item.classificationSource === "ai"}
+                                  class="py-0 pr-2 font-medium"
+                                />{/if}
+                            </div>{/if}
+                          <p class="mt-1 truncate text-xs text-subtle">
+                            <span class="font-medium"
+                              >{item.institutionName ?? sourceLabel(item)}</span
+                            >{item.accountName ? ` · ${item.accountName}` : ""}
+                          </p>
+                        </div>
                       </div>
                       <div class="flex shrink-0 items-center gap-1.5">
                         <div class="max-w-[40vw] text-right">
@@ -1781,16 +1820,18 @@
       </div>
     </section>
     {#if !searching && activityView === "analysis"}
-      <aside aria-label="收支分析" class="isolate grid min-w-0 gap-5">
-        <CashFlowTrend
-          points={cashFlow}
-          {selectedMonth}
-          {firstYear}
-          currentMonth={initialSelectedMonth}
-          onSelect={chooseMonth}
-          dataIncomplete={activitySummaryIncomplete}
-        />
-        <div class="grid min-w-0 gap-6 md:grid-cols-2 md:gap-10">
+      <aside aria-label="收支分析" class="isolate grid min-w-0 gap-3">
+        <div class="finance-panel order-2 md:order-none">
+          <CashFlowTrend
+            points={cashFlow}
+            {selectedMonth}
+            {firstYear}
+            currentMonth={initialSelectedMonth}
+            onSelect={chooseMonth}
+            dataIncomplete={activitySummaryIncomplete}
+          />
+        </div>
+        <div class="grid min-w-0 gap-3 md:grid-cols-2">
           {#each analysisFlows as kind (kind)}
             <ActivityCategoryChart
               flow={kind}
@@ -1807,7 +1848,7 @@
             />
           {/each}
         </div>
-        <p class="text-caption text-subtle">
+        <p class="order-3 text-caption text-subtle">
           未配對發票列為支出，已配對發票不重複計算
         </p>
       </aside>

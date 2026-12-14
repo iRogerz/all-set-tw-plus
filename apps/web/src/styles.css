@@ -11,16 +11,16 @@
   --breakpoint-xl: 1200px;
   --breakpoint-2xl: 1536px;
 
-  --color-ink: #1f2933;
-  --color-paper: #f7f7f2;
+  --color-ink: #203342;
+  --color-paper: #eff3f4;
   /* 深色底＋白字的區塊（側欄、主要按鈕、提示訊息、遮罩）；ink 在深色主題會變成淺色字，不能拿來當底色。 */
-  --color-inverse: #1f2933;
-  --color-subtle: #4f5d69;
+  --color-inverse: #203342;
+  --color-subtle: #566b75;
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.5;
-  --color-moss: #556b2f;
-  --color-coral: #b75b45;
-  --color-steel: #3e6f7c;
+  --color-moss: #078456;
+  --color-coral: #c44151;
+  --color-steel: #007982;
   /* 搭配白字的實色背景，與深色模式的亮色文字分開。 */
   --color-steel-solid: var(--color-steel);
   --color-coral-solid: var(--color-coral);
@@ -73,25 +73,25 @@
 
 @layer utilities {
   :root {
-    --background: 60 24% 96%;
+    --background: 195 20% 95%;
     --foreground: 210 24% 16%;
     --card: 0 0% 100%;
     --card-foreground: 210 24% 16%;
     --popover: 0 0% 100%;
     --popover-foreground: 210 24% 16%;
-    --primary: 192 33% 36%;
+    --primary: 184 100% 24%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 60 14% 93%;
+    --secondary: 190 22% 94%;
     --secondary-foreground: 210 24% 16%;
-    --muted: 60 12% 94%;
+    --muted: 190 22% 94%;
     --muted-foreground: 210 10% 45%;
-    --accent: 192 24% 92%;
+    --accent: 181 50% 92%;
     --accent-foreground: 192 38% 28%;
     --destructive: 11 45% 49%;
     --destructive-foreground: 0 0% 100%;
     --input: 210 18% 88%;
     --border: 210 18% 88%;
-    --ring: 192 33% 36%;
+    --ring: 184 100% 24%;
   }
 
   * {
@@ -104,9 +104,9 @@
     --color-ink: #e5e7eb;
     --color-paper: #111827;
     --color-subtle: #9ca3af;
-    --color-moss: #a3c979;
-    --color-coral: #ed9278;
-    --color-steel: #70b7c4;
+    --color-moss: #50d9a3;
+    --color-coral: #ff8991;
+    --color-steel: #64d6dc;
     --color-steel-solid: #427e8a;
     --color-coral-solid: #ac503a;
     /* LayerChart 座標軸描邊與頁面底色一致。 */
@@ -237,4 +237,16 @@ html.is-standalone button {
 
 html.is-standalone a {
   -webkit-touch-callout: none;
+}
+
+@layer components {
+  .finance-panel {
+    @apply min-w-0 rounded-xl bg-card p-4 shadow-[0_2px_8px_rgba(24,60,72,0.05)] md:p-6;
+  }
+  .mobile-destination {
+    @apply flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 text-xs font-medium text-subtle transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100;
+  }
+  .mobile-destination[aria-current="page"] {
+    @apply font-bold text-steel;
+  }
 }

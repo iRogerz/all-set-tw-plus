@@ -23,21 +23,21 @@ export interface ActivityCategorySlice {
 // 每個分類固定一個顏色，讓圖表、列表與詳情在不同月份與收支別都一致。
 // 少用的分類共用相近分類的顏色；未分類固定為淺灰。
 const ACTIVITY_CATEGORY_COLOR_BY_ID: Record<string, string> = {
-  food: "#b75b45",
-  shopping: "#a45c78",
-  transport: "#3e6f7c",
+  food: "#ef9637",
+  shopping: "#de6387",
+  transport: "#19acba",
   utilities: "#c7922b",
   software: "#4a64a0",
-  housing: "#8c6844",
+  housing: "#508bd6",
   health: "#388d82",
   entertainment: "#7665a8",
   investment: "#2f6b4f",
-  salary: "#687f42",
+  salary: "#239c69",
   reward: "#d07a3a",
   transfer: "#68747b",
   fee: "#a08a5a",
   other: "#b0aca3",
-  "other-income": "#3e6f7c",
+  "other-income": "#19acba",
   education: "#4a64a0",
   insurance: "#388d82",
   tax: "#a08a5a",
@@ -46,16 +46,16 @@ const ACTIVITY_CATEGORY_COLOR_BY_ID: Record<string, string> = {
 
 // 自訂分類依 ID 雜湊取色，不含灰階以免和轉帳、未分類混淆。
 const CUSTOM_CATEGORY_COLORS = [
-  "#b75b45",
-  "#a45c78",
-  "#3e6f7c",
+  "#ef9637",
+  "#de6387",
+  "#19acba",
   "#c7922b",
   "#4a64a0",
-  "#8c6844",
+  "#508bd6",
   "#388d82",
   "#7665a8",
   "#2f6b4f",
-  "#687f42",
+  "#239c69",
   "#d07a3a",
 ];
 

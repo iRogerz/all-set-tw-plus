@@ -420,6 +420,7 @@ test("總覽配置以總資產為分母，桌面選取清冊、手機定位分�
   await page.goBack();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "隱藏金額" }).click();
+  await summary.getByRole("button", { name: "資產配置" }).click();
   await expect(summary).not.toContainText("%");
   await summary.getByRole("button", { name: /投資/ }).click();
   const title = ledger.getByRole("heading", { name: "投資", exact: true });

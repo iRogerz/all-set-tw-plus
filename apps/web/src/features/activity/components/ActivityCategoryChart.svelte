@@ -53,7 +53,7 @@
   />
 {/snippet}
 
-<section class="@container min-w-0">
+<section class="@container finance-panel">
   <div class="flex flex-wrap items-center justify-between gap-1">
     <div>
       <h3

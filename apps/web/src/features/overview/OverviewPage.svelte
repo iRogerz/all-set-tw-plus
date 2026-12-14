@@ -7,6 +7,10 @@
     RefreshCw,
   } from "@lucide/svelte";
   import { createQuery } from "@tanstack/svelte-query";
+  import {
+    buildNetWorthChartData,
+    NET_WORTH_DEFAULT_ASSETS,
+  } from "./model/net-worth-chart";
   import NetWorthSummary, {
     type AssetSection,
   } from "@/shared/ui/NetWorthSummary.svelte";
@@ -148,6 +152,27 @@
   const manualAssets = createQuery(() => manualAssetsQuery(() => api));
   const rates = createQuery(() => exchangeRatesQuery(() => api));
   const history = createQuery(() => netWorthHistoryQuery(() => api));
+  const trend = $derived.by(() => {
+    const points = buildNetWorthChartData(
+      history.data ?? [],
+      NET_WORTH_DEFAULT_ASSETS,
+      "1M",
+    );
+    if (points.length < 2) return "";
+    const totals = points.map((p) => p.selectedTotal);
+    const low = Math.min(...totals);
+    const range = Math.max(...totals) - low;
+    const first = Date.parse(points[0]!.date);
+    const span = Date.parse(points.at(-1)!.date) - first;
+    return points
+      .map((p) => {
+        const x = ((Date.parse(p.date) - first) / span) * 300;
+        const y = range ? 51 - ((p.selectedTotal - low) / range) * 46 : 28;
+        return `${x},${y}`;
+      })
+      .join(" ");
+  });
+
   // 本月到期的帳單通常屬於上一或上上期別。
   const reminderBills = createQuery(() =>
     creditCardBillsQuery(() => api, recentMonthRange(3)),
@@ -528,7 +553,7 @@
     body="請稍後再試，或確認 Worker API 是否可用。"
   />
 {:else}
-  <div class="grid min-w-0 gap-6 md:gap-8">
+  <div class="grid min-w-0 gap-3 pt-3 md:pt-0 md:gap-5">
     {#if missingRates.length}
       <div
         class="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
@@ -544,7 +569,44 @@
       </div>
     {/if}
 
+    {#snippet miniTrend()}
+      {#if !moneyState.hidden && trend}
+        <button
+          class="mt-2 block w-full text-left"
+          onclick={() => {
+            document
+              .getElementById("asset-history")
+              ?.scrollIntoView({ block: "start" });
+          }}
+        >
+          <span class="flex items-center justify-between text-xs text-subtle"
+            >近一個月存款與投資走勢 <ChevronRight class="size-4" /></span
+          >
+          <svg
+            class="mt-1 h-14 w-full text-[#f5a623]"
+            viewBox="0 0 300 56"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <polygon
+              points={`0,56 ${trend} 300,56`}
+              fill="currentColor"
+              opacity="0.12"
+            />
+            <polyline
+              points={trend}
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              vector-effect="non-scaling-stroke"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      {/if}
+    {/snippet}
     <NetWorthSummary
+      trend={miniTrend}
       {openAsset}
       {summary}
       today={sync.today}
@@ -555,10 +617,7 @@
     />
 
     {#if insights.length}
-      <section
-        class="min-w-0 border-t border-ink/10 pt-5"
-        aria-labelledby="overview-insights"
-      >
+      <section class="finance-panel" aria-labelledby="overview-insights">
         <div class="flex flex-col gap-2 md:flex-row md:items-start md:gap-6">
           <h2
             id="overview-insights"
@@ -630,9 +689,12 @@
     {/if}
 
     <div
-      class="grid min-w-0 items-start gap-6 md:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]"
+      class="grid min-w-0 items-start gap-3 md:gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]"
     >
-      <div class="min-w-0 border-t border-ink/10 pt-5">
+      <div
+        class="finance-panel order-last scroll-mt-24 lg:order-first"
+        id="asset-history"
+      >
         {#await chartPromise}
           <div
             class="flex h-[300px] items-center justify-center rounded-xl border border-ink/8 bg-paper text-sm text-subtle"
@@ -658,10 +720,7 @@
         {/await}
       </div>
 
-      <section
-        class="min-w-0 border-t border-ink/10 pt-5"
-        aria-label="本月收支"
-      >
+      <section class="finance-panel" aria-label="本月收支">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <h2 class="text-base font-semibold leading-9">本月收支</h2>
           <Button variant="ghost" size="sm" onclick={() => navigate("activity")}
@@ -686,7 +745,7 @@
         )}
           <button
             type="button"
-            class="group min-w-0 rounded-lg p-2 text-left transition-colors hover:bg-ink/5 active:bg-ink/10"
+            class="group min-w-0 rounded-lg bg-paper/70 p-2 text-left transition-colors hover:bg-ink/5 active:bg-ink/10"
             onclick={() => openActivity(entry, today.slice(0, 7))}
           >
             <span class="flex items-center gap-1 text-sm font-medium text-ink">

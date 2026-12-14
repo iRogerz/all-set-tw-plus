@@ -148,7 +148,7 @@
   const chartConfig: ChartConfig = $derived({
     selectedTotal: {
       label: showCost ? "市值" : "淨資產",
-      color: "var(--color-steel)",
+      color: "#f5a623",
     },
     ...Object.fromEntries(
       NET_WORTH_ASSET_SERIES.map((series) => [series.key, series]),

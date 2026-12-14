@@ -1,14 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
-  import {
-    Ellipsis,
-    Eye,
-    EyeOff,
-    RefreshCw,
-    Smartphone,
-    X,
-  } from "@lucide/svelte";
+  import { Plus, Eye, EyeOff, RefreshCw, Smartphone, X } from "@lucide/svelte";
   import {
     createQuery,
     QueryClientProvider,
@@ -38,7 +31,7 @@
   import EmptyState from "@/shared/ui/EmptyState.svelte";
   import Icon from "@/shared/ui/Icon.svelte";
   import {
-    mobilePrimaryViews,
+    mobileDestinations,
     mobileSettingsLabels,
     navItems,
   } from "./navigation-config";
@@ -154,6 +147,38 @@
   const navItemFor = (v: View) =>
     navItems.find((item) => item.view === primaryViewOf(v)) ?? navItems[0]!;
   const primaryView = $derived(primaryViewOf(view));
+
+  let activityPage = $state<{
+    currentPanel: () => "list" | "analysis";
+    selectPanel: (panel: "list" | "analysis") => void;
+  }>();
+  const mobileDestination = $derived(
+    primaryView === "settings"
+      ? "more"
+      : primaryView === "activity" &&
+          activityPage?.currentPanel() === "analysis"
+        ? "analysis"
+        : primaryView,
+  );
+  function selectDestination(
+    next: (typeof mobileDestinations)[number]["view"],
+  ) {
+    if (next !== "activity" && next !== "analysis") {
+      navigate(next);
+      return;
+    }
+    const panel = next === "analysis" ? "analysis" : "list";
+    if (view === "activity" && activityPage) {
+      activityPage.selectPanel(panel);
+      scrollToTop();
+      return;
+    }
+    navigate("activity", undefined, { resetScroll: true });
+    window.history.replaceState(
+      { ...window.history.state, activityEntry: panel },
+      "",
+    );
+  }
 
   function pageKey(next: LazyView): PageKey {
     if (next === "assets" || next === "activity") return next;
@@ -398,7 +423,7 @@
     if (reopenAddSource) addSourceOpen = true;
   }
   // 手機設定子頁的返回目標：連接器詳情回到資料來源清單；若是從「新增資料來源」選進來，
-  // 則回到資料來源並重新打開新增面板。其他子頁回到「更多」。
+  // 則回到資料來源並重新打開新增面板。其他子頁回到「我的」。
   const backTarget = $derived<{ view: View; addSource: boolean } | null>(
     view === "data-sources" && connectorTarget
       ? { view: "data-sources", addSource: connectorFromAddSource }
@@ -466,7 +491,8 @@
       ? connectorList.find((source) => source.id === headerConnector)?.title
       : undefined}
   <header
-    class="sticky top-0 z-20 border-b border-ink/10 bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm xl:static xl:bg-transparent xl:pt-0 xl:backdrop-blur-0"
+    class:brand-header={headerView === "overview" || headerView === "more"}
+    class="sticky top-0 z-20 border-b border-ink/10 bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm xl:static xl:bg-transparent xl:pt-0 xl:backdrop-blur-0"
   >
     <div
       class="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-4 sm:px-6 xl:px-8 xl:py-6"
@@ -480,12 +506,12 @@
                   ? connectorFromAddSource
                     ? "返回新增資料來源"
                     : "返回資料來源清單"
-                  : "返回更多"}
+                  : "返回我的"}
                 class="flex size-10 shrink-0 items-center justify-center rounded-full text-xl text-ink transition-transform hover:bg-ink/5 active:scale-95 motion-reduce:active:scale-100 md:hidden"
                 onclick={() => navigateBack()}>←</button
               >
               <h1
-                class="truncate text-2xl font-semibold tracking-tight outline-none xl:text-3xl"
+                class="truncate text-xl font-semibold tracking-tight outline-none xl:text-3xl"
                 data-page-title
                 tabindex="-1"
               >
@@ -498,16 +524,20 @@
             </div>
           {:else}
             <h1
-              class="truncate text-2xl font-semibold tracking-tight xl:text-3xl"
+              class="truncate text-xl font-semibold tracking-tight xl:text-3xl"
             >
               <span class="md:hidden"
                 >{headerView === "more"
-                  ? "更多"
+                  ? "我的"
                   : headerPrimary === "overview"
                     ? "資產總覽"
                     : headerPrimary === "activity"
-                      ? "所有活動"
-                      : (headerNav.pageTitle ?? headerNav.label)}</span
+                      ? mobileDestination === "analysis"
+                        ? "收支分析"
+                        : "收支明細"
+                      : headerPrimary === "assets"
+                        ? "我的帳戶"
+                        : (headerNav.pageTitle ?? headerNav.label)}</span
               ><span class="hidden md:inline"
                 >{headerNav.pageTitle ?? headerNav.label}</span
               >
@@ -519,6 +549,16 @@
         </div>
         {#if headerView !== "about" && headerView !== "ai-assistant"}
           <div class="flex shrink-0 items-center gap-2">
+            {#if headerView === "assets"}
+              <button
+                class="grid size-10 place-items-center rounded-full bg-steel/10 text-steel md:hidden"
+                aria-label="新增帳戶資料來源"
+                onclick={() => {
+                  navigate("data-sources");
+                  addSourceOpen = true;
+                }}><Plus class="size-6" /></button
+              >
+            {/if}
             <Button
               class={headerSetting
                 ? "hidden rounded-full md:inline-flex"
@@ -547,7 +587,7 @@
   {:else if view === "activity"}
     {@const Page =
       module.default as typeof import("@/features/activity/ActivityPage.svelte").default}
-    <Page {api} />
+    <Page bind:this={activityPage} {api} />
   {:else}
     {@const Page =
       module.default as typeof import("@/features/settings/SettingsPage.svelte").default}
@@ -595,7 +635,7 @@
       <div class="px-2">
         <h1 class="text-xl font-semibold tracking-normal">不用記帳</h1>
         <p
-          class="mt-2 text-xs font-semibold uppercase tracking-[0.16em] text-steel/90"
+          class="mt-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-300"
         >
           ALL SET
         </p>
@@ -604,7 +644,7 @@
         {#each navItems as item (item.view)}
           {@const NavIcon = item.icon}
           <button
-            class={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition ${primaryView === item.view ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/5 hover:text-white"}`}
+            class={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition ${primaryView === item.view ? "bg-teal-300/15 text-teal-200" : "text-white/65 hover:bg-white/5 hover:text-white"}`}
             aria-current={primaryView === item.view ? "page" : undefined}
             onpointerdown={() => preloadView(item.view)}
             onclick={() => navigate(item.view)}
@@ -859,32 +899,42 @@
 
     <nav
       aria-label="主要導覽"
-      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 gap-1 border-t border-ink/10 bg-inverse pl-[max(env(safe-area-inset-left),0.5rem)] pr-[max(env(safe-area-inset-right),0.5rem)] pb-[max(calc(env(safe-area-inset-bottom)-0.75rem),0.375rem)] pt-1.5 text-white shadow-[0_-8px_28px_rgba(31,41,51,0.12)] md:hidden"
+      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 gap-1 border-t border-ink/10 bg-card pl-[max(env(safe-area-inset-left),0.5rem)] pr-[max(env(safe-area-inset-right),0.5rem)] pb-[max(calc(env(safe-area-inset-bottom)-0.75rem),0.375rem)] pt-1.5 shadow-[0_-3px_16px_rgba(31,41,51,0.05)] md:hidden"
     >
-      {#each mobilePrimaryViews as mobileView (mobileView)}
-        {@const item = navItems.find(
-          (candidate) => candidate.view === mobileView,
-        )!}{@const NavIcon = item.icon}
+      {#each mobileDestinations as item (item.view)}
         <button
-          class={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-medium transition active:scale-[0.96] motion-reduce:active:scale-100 ${primaryView === item.view ? "bg-white/10 text-white" : "text-white/65"}`}
-          onpointerdown={() => preloadView(item.view)}
-          onclick={() => navigate(item.view)}
-          ><NavIcon class="size-5" />{item.shortLabel}</button
+          class="mobile-destination"
+          aria-current={mobileDestination === item.view ? "page" : undefined}
+          onpointerdown={() =>
+            preloadView(item.view === "analysis" ? "activity" : item.view)}
+          onclick={() => selectDestination(item.view)}
         >
+          <span class="relative"
+            ><item.icon
+              class="size-[22px]"
+              strokeWidth={mobileDestination === item.view ? 2.4 : 1.8}
+            />
+            {#if item.view === "more" && updateAvailable}<span
+                aria-hidden="true"
+                class="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-destructive ring-2 ring-card"
+              ></span>{/if}</span
+          >
+          {item.label}{#if item.view === "more" && updateAvailable}<span
+              class="sr-only">（有新版本）</span
+            >{/if}
+        </button>
       {/each}
-      <button
-        class={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-medium transition active:scale-[0.96] motion-reduce:active:scale-100 ${view === "more" || !mobilePrimaryViews.includes(primaryView) ? "bg-white/10 text-white" : "text-white/65"}`}
-        onpointerdown={() => preloadView("more")}
-        onclick={() => navigate("more")}
-        ><span class="relative"
-          ><Ellipsis class="size-5" />{#if updateAvailable}<span
-              aria-hidden="true"
-              class="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-destructive ring-2 ring-inverse"
-            ></span>{/if}</span
-        >更多{#if updateAvailable}<span class="sr-only">（有新版本）</span
-          >{/if}</button
-      >
     </nav>
     <InstallGuideDialog />
   </div>
 </QueryClientProvider>
+
+<style>
+  @media (max-width: 767px) {
+    .brand-header {
+      background: linear-gradient(110deg, #007d88, #00968f);
+      color: white;
+      border-color: transparent;
+    }
+  }
+</style>

@@ -167,7 +167,7 @@
     </div>
   </div>
 {:else if report && presentation}
-  <section aria-label="最近一次排程同步" class="min-w-0 border-t border-ink/10">
+  <section aria-label="最近一次排程同步" class="finance-panel">
     <h2>
       <button
         type="button"
