@@ -12,7 +12,7 @@ export type InvestmentHolding = {
   valueTwd: number | null;
 };
 
-type InvestmentInstitution = {
+export type InvestmentInstitution = {
   key: string;
   label: string;
   /** 已排除小額與無持倉列，依台幣市值由大到小排序。 */
@@ -63,8 +63,11 @@ function isHidden(holding: InvestmentHolding) {
 export function groupInvestmentPositions(
   rows: readonly InvestmentRow[],
   rates: Readonly<Record<string, number>>,
+  tradeSources: Iterable<ConnectorId> = [],
 ): InvestmentInstitution[] {
   const institutions = new Map<string, InvestmentHolding[]>();
+  // 保留已清倉來源的交易紀錄入口。
+  for (const key of tradeSources) institutions.set(key, []);
   for (const row of rows) {
     const key = row.connectorId ?? "unknown";
     const holdings = institutions.get(key) ?? [];

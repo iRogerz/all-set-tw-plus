@@ -192,7 +192,9 @@
 @media (width < 768px) {
   :root {
     --mobile-header-height: 3.25rem;
-    --mobile-tab-height: 3.25rem;
+    --mobile-tab-height: 3rem;
+    /* Keep labels above the home indicator without a full second row of space. */
+    --mobile-tab-inset: max(0px, calc(env(safe-area-inset-bottom) - 0.875rem));
     --text-caption: 0.75rem;
     --text-base: 0.9375rem;
     --text-lg: 1.0625rem;

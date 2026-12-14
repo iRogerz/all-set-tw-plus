@@ -500,8 +500,7 @@
       ? connectorList.find((source) => source.id === headerConnector)?.title
       : undefined}
   <header
-    class:report-header={headerView === "activity"}
-    class:brand-header={headerView === "overview" || headerView === "more"}
+    class:primary-header={!headerSetting}
     class="sticky top-0 z-20 border-b border-ink/10 bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm xl:static xl:bg-transparent xl:pt-0 xl:backdrop-blur-0"
   >
     <div
@@ -569,7 +568,7 @@
             {/if}
             {#if headerView === "assets"}
               <button
-                class="grid size-10 place-items-center rounded-full bg-steel/10 text-steel md:hidden"
+                class="grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10 md:hidden"
                 aria-label="新增帳戶資料來源"
                 onclick={() => {
                   navigate("data-sources");
@@ -580,9 +579,7 @@
             <Button
               class={headerSetting
                 ? "hidden rounded-full md:inline-flex"
-                : headerView === "overview" || headerView === "more"
-                  ? "rounded-full max-md:bg-white/15 max-md:text-white max-md:shadow-none max-md:hover:bg-white/25 max-md:[&_svg]:size-5"
-                  : "rounded-full max-md:bg-transparent max-md:text-steel max-md:shadow-none max-md:hover:bg-steel/10 max-md:[&_svg]:size-5"}
+                : "rounded-full max-md:bg-transparent max-md:text-steel max-md:shadow-none max-md:hover:bg-steel/10 max-md:[&_svg]:size-5"}
               aria-label={moneyState.hidden ? "顯示金額" : "隱藏金額"}
               onclick={toggleMoneyVisibility}
               size="icon"
@@ -723,7 +720,7 @@
     {/if}
 
     <div
-      class={`min-w-0 pb-[calc(var(--mobile-tab-height)+env(safe-area-inset-bottom)+0.75rem)] md:pb-20 ${pageSwipe ? "relative z-10 min-h-dvh bg-paper shadow-[-12px_0_32px_rgba(31,41,51,0.16)]" : ""} ${pageSwipe && pageSwipe.phase !== "dragging" ? "transition-transform duration-200 ease-out motion-reduce:transition-none" : ""}`}
+      class={`min-w-0 pb-[calc(var(--mobile-tab-height)+var(--mobile-tab-inset)+0.75rem)] md:pb-20 ${pageSwipe ? "relative z-10 min-h-dvh bg-paper shadow-[-12px_0_32px_rgba(31,41,51,0.16)]" : ""} ${pageSwipe && pageSwipe.phase !== "dragging" ? "transition-transform duration-200 ease-out motion-reduce:transition-none" : ""}`}
       style:transform={pageSwipe
         ? `translateX(${pageSwipe.offset}px)`
         : undefined}
@@ -919,7 +916,7 @@
 
     <nav
       aria-label="主要導覽"
-      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-ink/10 bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] md:hidden"
+      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-ink/10 bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-(--mobile-tab-inset) md:hidden"
     >
       {#each mobileDestinations as item (item.view)}
         <button
@@ -955,21 +952,16 @@
     header h1 {
       font-size: 1.0625rem;
     }
-    .report-header {
+    .primary-header {
       background: var(--color-paper);
       border-color: transparent;
     }
-    .report-header h1 {
+    .primary-header h1 {
       position: absolute;
       top: calc(env(safe-area-inset-top) + var(--mobile-header-height) / 2);
       left: 50%;
       transform: translate(-50%, -50%);
       max-width: calc(100% - 212px);
-    }
-    .brand-header {
-      background: linear-gradient(110deg, #007d88, #00968f);
-      color: white;
-      border-color: transparent;
     }
   }
 </style>

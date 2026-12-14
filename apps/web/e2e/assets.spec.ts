@@ -426,4 +426,26 @@ test("總覽配置以總資產為分母，桌面選取清冊、手機定位分�
   const title = ledger.getByRole("heading", { name: "投資", exact: true });
   await expect(title).toBeFocused();
   await expect(title).toBeInViewport();
+  const tdcc = ledger.getByRole("button", { name: /集保 e 存摺/ });
+  const max = ledger.getByRole("button", { name: /MAX 交易所/ });
+  const binance = ledger.getByRole("button", { name: /Binance/ });
+  for (const source of [tdcc, max, binance]) {
+    await expect(source).toHaveAttribute("aria-expanded", "false");
+  }
+  await tdcc.click();
+  await expect(ledger.getByText(/0050 元大台灣50/)).toBeVisible();
+  await ledger.getByRole("tab", { name: "交易紀錄" }).click();
+  await expect(ledger.getByText("元大台灣50")).toBeVisible();
+  await expect(ledger.getByText("虛構 ETF")).toHaveCount(0);
+  await tdcc.click();
+  await ledger.getByRole("button", { name: /永豐金證券/ }).click();
+  await ledger.getByRole("tab", { name: "交易紀錄" }).click();
+  await expect(ledger.getByText("虛構 ETF")).toBeVisible();
+  await max.click();
+  await expect(ledger.getByText("TWD", { exact: true })).toBeVisible();
+  await expect(ledger.getByText("BTC", { exact: true })).toHaveCount(0);
+  await binance.click();
+  await max.click();
+  await expect(ledger.getByText("TWD", { exact: true })).toHaveCount(0);
+  await expect(ledger.getByText("BTC", { exact: true })).toBeVisible();
 });

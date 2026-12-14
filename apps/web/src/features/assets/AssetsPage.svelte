@@ -10,6 +10,11 @@
   import type { ApiClient } from "@/shared/api/client";
   import { isFailedWithoutData } from "@/shared/api/query-state";
   import { formatCurrency, rateMap } from "@/shared/format/financial";
+  import { SvelteSet } from "svelte/reactivity";
+  import {
+    groupInvestmentPositions,
+    type InvestmentInstitution,
+  } from "@/data/investments/holding-groups";
   import { tick } from "svelte";
   import NetWorthSummary, {
     type AssetSection,
@@ -60,9 +65,18 @@
     holdingCount,
     cryptoHoldingCount,
   } = $derived(summary);
-  const exchangeCount = $derived(
-    new Set(cryptoPositions.map((row) => row.connectorId)).size,
+  const securities = $derived(
+    groupInvestmentPositions(
+      securityPositions,
+      rateLookup,
+      trades.data?.map((trade) => trade.connectorId),
+    ),
   );
+  const exchanges = $derived(
+    groupInvestmentPositions(cryptoPositions, rateLookup),
+  );
+  const exchangeCount = $derived(exchanges.length);
+  const openSources = new SvelteSet<string>();
   // 證券持倉都賣光時仍保留投資入口，交易紀錄分頁才看得到歷史交易。
   const showInvestments = $derived(
     securityPositions.length > 0 || (trades.data?.length ?? 0) > 0,
@@ -149,6 +163,77 @@
     expandedKey = mobileExpandedKey === key ? null : key;
   }
 </script>
+
+{#snippet sourceRows(
+  groups: InvestmentInstitution[],
+  kind: "security" | "crypto",
+)}
+  <div class="divide-y divide-ink/8">
+    {#each groups as group (group.key)}
+      {@const key = kind + ":" + group.key}
+      {@const expanded = openSources.has(key)}
+      <div>
+        <button
+          type="button"
+          class="grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+          aria-expanded={expanded}
+          onclick={() =>
+            expanded ? openSources.delete(key) : openSources.add(key)}
+        >
+          <span
+            aria-hidden="true"
+            class="grid size-9 place-items-center rounded-full bg-steel/10 font-bold text-steel"
+            >{group.label.slice(0, 1)}</span
+          >
+          <span class="min-w-0">
+            <strong class="block truncate text-sm">{group.label}</strong>
+            <small class="mt-1 block text-caption text-subtle">
+              {group.visibleCount} 筆持倉{group.hiddenCount
+                ? " · 另有 " + group.hiddenCount + " 筆小額"
+                : ""}{kind === "security" ? " · 交易紀錄" : ""}
+            </small>
+          </span>
+          <strong
+            class="text-right text-sm tabular-nums {group.totalTwd < 0
+              ? 'text-coral'
+              : 'text-steel'}">{formatCurrency(group.totalTwd)}</strong
+          >
+          <ChevronRight
+            class="size-4 text-subtle transition-transform motion-reduce:transition-none {expanded
+              ? 'rotate-90'
+              : ''}"
+          />
+        </button>
+        {#if expanded}
+          <div class="border-t border-ink/8 pb-2 pl-3">
+            {#if kind === "security"}
+              <InvestmentWorkspace
+                positions={securityPositions.filter(
+                  (row) => row.connectorId === group.key,
+                )}
+                rates={rateLookup}
+                trades={(trades.data ?? []).filter(
+                  (row) => row.connectorId === group.key,
+                )}
+                total={group.totalTwd}
+                tradesPending={trades.isPending}
+                tradesError={isFailedWithoutData(trades)}
+                compact
+              />
+            {:else}
+              <InvestmentHoldings
+                positions={cryptoPositions.filter(
+                  (row) => row.connectorId === group.key,
+                )}
+                rates={rateLookup}
+              />
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {/each}
+  </div>
+{/snippet}
 
 {#if loading}
   <EmptyState
@@ -361,108 +446,111 @@
         </div>
       </section>
 
-      <section class="finance-panel grid xl:hidden" aria-label="資產清冊">
+      <section class="grid min-w-0 gap-3 xl:hidden" aria-label="資產清冊">
         {#if summary.institutionGroups.length > 0}
-          <div class="flex items-start justify-between gap-3 pb-1">
-            <div class="min-w-0">
-              <h2
-                id="asset-bank"
-                tabindex="-1"
-                class="scroll-mt-24 text-base font-semibold"
-              >
-                金融機構
-              </h2>
-              <p class="mt-1 text-caption text-subtle">
-                {summary.institutionGroups.length} 個機構
-              </p>
-            </div>
-            <strong
-              class="text-lg font-medium tracking-tight tabular-nums text-steel"
-            >
-              {formatCurrency(summary.bankTotal)}
-            </strong>
-          </div>
-          {#each summary.institutionGroups as group (group.key)}
-            <div
-              class={mobileExpandedKey === group.key
-                ? "border-b border-ink/15 last:border-b-0"
-                : "border-b border-ink/8 last:border-b-0"}
-            >
-              <button
-                class="grid min-h-[72px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
-                type="button"
-                aria-expanded={mobileExpandedKey === group.key}
-                onclick={() => toggleMobile(group.key)}
-              >
-                <span
-                  aria-hidden="true"
-                  class="grid size-9 place-items-center rounded-full bg-steel/10 font-bold text-steel"
-                  >{group.institution.slice(0, 1)}</span
+          <section class="finance-panel" aria-labelledby="asset-bank">
+            <div class="flex items-start justify-between gap-3 pb-1">
+              <div class="min-w-0">
+                <h2
+                  id="asset-bank"
+                  tabindex="-1"
+                  class="scroll-mt-24 text-base font-semibold"
                 >
-                <span class="min-w-0">
-                  <strong class="block truncate text-sm">
-                    {group.institution}
-                  </strong>
-                  <small class="mt-1 block truncate text-caption text-subtle">
-                    {group.depositAccountCount} 帳戶 · {group.loans.length} 貸款 ·
-                    {group.cardAccountCount}
-                    信用卡帳戶{group.foreignCurrencies.length
-                      ? ` · 含 ${group.foreignCurrencies.join("、")}`
-                      : ""}
-                  </small>
-                </span>
-                <span class="text-right">
-                  <strong class="block text-sm tabular-nums text-steel">
-                    {group.accounts.length
-                      ? formatCurrency(group.assetTotalTwd)
-                      : "—"}
-                  </strong>
-                  <small
-                    class={`mt-1 block text-caption tabular-nums ${group.cards.length || group.loans.length ? "text-coral" : "text-subtle"}`}
-                  >
-                    {#if group.cards.length && group.loans.length}
-                      {group.hasUnknownCardBalance
-                        ? "信用卡資料不完整"
-                        : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
-                      · {group.hasUnknownLoanBalance
-                        ? "貸款資料不完整"
-                        : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
-                    {:else if group.loans.length}
-                      {group.hasUnknownLoanBalance
-                        ? "貸款資料不完整"
-                        : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
-                    {:else if group.cards.length}
-                      {group.hasUnknownCardBalance
-                        ? "信用卡資料不完整"
-                        : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
-                    {:else}
-                      無負債帳戶
-                    {/if}
-                  </small>
-                </span>
-                <ChevronRight
-                  class={`size-4 text-subtle transition ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
-                />
-              </button>
-              {#if mobileExpandedKey === group.key}
-                <div class="border-t border-ink/8 pb-5 pl-4 pt-3">
-                  <InstitutionDetails
-                    {group}
-                    bills={bills.data ?? []}
-                    billsPending={bills.isPending}
-                    billsError={isFailedWithoutData(bills)}
-                    {api}
-                    accounts={bank.data ?? []}
-                    compact
-                  />
-                </div>
-              {/if}
+                  金融機構
+                </h2>
+                <p class="mt-1 text-caption text-subtle">
+                  {summary.institutionGroups.length} 個機構
+                </p>
+              </div>
+              <strong
+                class="text-lg font-medium tracking-tight tabular-nums text-steel"
+              >
+                {formatCurrency(summary.bankTotal)}
+              </strong>
             </div>
-          {/each}
+            {#each summary.institutionGroups as group (group.key)}
+              <div
+                class={mobileExpandedKey === group.key
+                  ? "border-b border-ink/15 last:border-b-0"
+                  : "border-b border-ink/8 last:border-b-0"}
+              >
+                <button
+                  class="grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+                  type="button"
+                  aria-expanded={mobileExpandedKey === group.key}
+                  onclick={() => toggleMobile(group.key)}
+                >
+                  <span
+                    aria-hidden="true"
+                    class="grid size-9 place-items-center rounded-full bg-steel/10 font-bold text-steel"
+                    >{group.institution.slice(0, 1)}</span
+                  >
+                  <span class="min-w-0">
+                    <strong class="block truncate text-sm">
+                      {group.institution}
+                    </strong>
+                    <small class="mt-1 block truncate text-caption text-subtle">
+                      {group.depositAccountCount} 帳戶 · {group.loans.length} 貸款
+                      ·
+                      {group.cardAccountCount}
+                      信用卡帳戶{group.foreignCurrencies.length
+                        ? ` · 含 ${group.foreignCurrencies.join("、")}`
+                        : ""}
+                    </small>
+                  </span>
+                  <span class="text-right">
+                    <strong class="block text-sm tabular-nums text-steel">
+                      {group.accounts.length
+                        ? formatCurrency(group.assetTotalTwd)
+                        : "—"}
+                    </strong>
+                    <small
+                      class={`mt-1 block text-caption tabular-nums ${group.cards.length || group.loans.length ? "text-coral" : "text-subtle"}`}
+                    >
+                      {#if group.cards.length && group.loans.length}
+                        {group.hasUnknownCardBalance
+                          ? "信用卡資料不完整"
+                          : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
+                        · {group.hasUnknownLoanBalance
+                          ? "貸款資料不完整"
+                          : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
+                      {:else if group.loans.length}
+                        {group.hasUnknownLoanBalance
+                          ? "貸款資料不完整"
+                          : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
+                      {:else if group.cards.length}
+                        {group.hasUnknownCardBalance
+                          ? "信用卡資料不完整"
+                          : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
+                      {:else}
+                        無負債帳戶
+                      {/if}
+                    </small>
+                  </span>
+                  <ChevronRight
+                    class={`size-4 text-subtle transition ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
+                  />
+                </button>
+                {#if mobileExpandedKey === group.key}
+                  <div class="border-t border-ink/8 pb-5 pl-4 pt-3">
+                    <InstitutionDetails
+                      {group}
+                      bills={bills.data ?? []}
+                      billsPending={bills.isPending}
+                      billsError={isFailedWithoutData(bills)}
+                      {api}
+                      accounts={bank.data ?? []}
+                      compact
+                    />
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          </section>
         {/if}
 
         {#if showInvestments}
-          <div class="border-t border-ink/10 pt-5">
+          <section class="finance-panel" aria-labelledby="asset-investments">
             <div class="flex items-start justify-between gap-3 pb-1">
               <div class="min-w-0">
                 <h2
@@ -473,7 +561,7 @@
                   投資
                 </h2>
                 <p class="mt-1 text-caption text-subtle">
-                  {holdingCount} 個持倉 · 交易紀錄
+                  {holdingCount} 個持倉 · {securities.length} 個來源
                 </p>
               </div>
               <strong
@@ -482,20 +570,12 @@
                 {formatCurrency(summary.investmentTotal)}
               </strong>
             </div>
-            <InvestmentWorkspace
-              positions={securityPositions}
-              rates={rateLookup}
-              trades={trades.data ?? []}
-              total={summary.investmentTotal}
-              tradesPending={trades.isPending}
-              tradesError={isFailedWithoutData(trades)}
-              compact
-            />
-          </div>
+            {@render sourceRows(securities, "security")}
+          </section>
         {/if}
 
         {#if cryptoPositions.length > 0}
-          <div class="border-t border-ink/10 pt-5">
+          <section class="finance-panel" aria-labelledby="asset-crypto">
             <div class="flex items-start justify-between gap-3 pb-1">
               <div class="min-w-0">
                 <h2
@@ -515,15 +595,11 @@
                 {formatCurrency(summary.cryptoTotal)}
               </strong>
             </div>
-            <InvestmentHoldings
-              positions={cryptoPositions}
-              rates={rateLookup}
-              grouped
-            />
-          </div>
+            {@render sourceRows(exchanges, "crypto")}
+          </section>
         {/if}
 
-        <div class="border-t border-ink/10 pt-5">
+        <section class="finance-panel" aria-labelledby="asset-manual-assets">
           <div class="flex items-start justify-between gap-3 pb-1">
             <div class="min-w-0">
               <h2
@@ -558,7 +634,7 @@
             variant="embedded"
             hideSummary={true}
           />
-        </div>
+        </section>
       </section>
     {/if}
   </div>

@@ -239,9 +239,11 @@ npm run verify:web
 總資產與淨資產仍包含兩者。
 
 持倉清單使用 `features/assets/components/InvestmentHoldings.svelte`，排序與分組規則在
-`data/investments/holding-groups.ts`（含 colocated 測試，總覽頁也共用持倉筆數）。「投資」面板不分組，
+`data/investments/holding-groups.ts`（含 colocated 測試，總覽頁也共用持倉筆數）。雙欄清冊的「投資」面板不分組，
 所有證券持倉平鋪成單一清單；「加密貨幣」面板依 `connectorId` 分交易所，交易所依台幣小計由大到小排列，
-各區段標題顯示交易所名稱與小計，一律展開。類型（STOCK、ETF、FUND、加密貨幣幣種、Binance 合約）放在每筆的副標。
+各區段標題顯示交易所名稱與小計，一律展開。
+單欄清冊將金融機構、投資、加密貨幣和其他資產分卡呈現。投資與加密貨幣依來源顯示小計，預設收合，可獨立展開。證券交易紀錄依來源顯示，已清倉且有交易紀錄的來源仍可展開。
+類型（STOCK、ETF、FUND、加密貨幣幣種、Binance 合約）放在每筆的副標。
 持倉依換算後的台幣市值由大到小排序，沒有市值的持倉顯示「無法估值」，缺少匯率的持倉顯示原幣金額，兩者都不計入小計並排在最後；台幣估值絕對值低於
 NT$10（`INVESTMENT_DUST_THRESHOLD_TWD`，與後端加密貨幣同步共用）的持倉不列出，但計入小計並提示筆數。加密貨幣「無持倉」零值列（`sourceId` 為 `shared/investments.ts` 的 `EMPTY_INVESTMENT_SOURCE_ID`）不列出，
 交易所顯示「目前沒有持倉」；只有零值列時仍顯示加密貨幣大類。總覽與資產頁的持倉筆數都以 `listedHoldingCount` 計算，只算實際列出的持倉。小計為負（例如 MAX 借款大於資產）時以警示色顯示。
