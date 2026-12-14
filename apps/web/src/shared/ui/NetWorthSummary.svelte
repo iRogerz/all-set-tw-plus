@@ -158,7 +158,7 @@
   </div>
   {@render trend?.()}
   <div
-    class="mt-4 grid grid-cols-2 gap-3 border-t border-ink/8 pt-3 text-caption text-subtle"
+    class="mt-3 md:mt-4 grid grid-cols-2 gap-3 border-t border-ink/8 pt-3 text-caption text-subtle"
   >
     <div>
       總資產<strong class="block break-all text-lg text-moss tabular-nums"

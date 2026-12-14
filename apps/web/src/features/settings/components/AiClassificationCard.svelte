@@ -58,7 +58,7 @@
 {#if data?.enabled || (!data && status.isError)}
   <button
     type="button"
-    class="min-w-0 rounded-xl border border-border bg-card p-[17px] text-left shadow-xs transition hover:-translate-y-0.5 hover:border-ink/20 hover:shadow-sm"
+    class="min-w-0 rounded-xl border border-border bg-card p-3.5 md:p-[17px] text-left shadow-xs transition hover:-translate-y-0.5 hover:border-ink/20 hover:shadow-sm"
     onclick={onManage}
   >
     <div class="flex items-center justify-between gap-3">
@@ -77,7 +77,7 @@
   </button>
 {:else if data}
   <div
-    class="min-w-0 rounded-xl border border-steel/25 bg-accent p-[17px] shadow-xs"
+    class="min-w-0 rounded-xl border border-steel/25 bg-accent p-3.5 md:p-[17px] shadow-xs"
   >
     <div class="flex items-center justify-between gap-3">
       <h2
@@ -104,7 +104,7 @@
   </div>
 {:else}
   <div
-    class="min-w-0 rounded-xl border border-border bg-card p-[17px] shadow-xs"
+    class="min-w-0 rounded-xl border border-border bg-card p-3.5 md:p-[17px] shadow-xs"
   >
     <h2 class="text-base font-bold">AI 自動分類</h2>
     <p class="mt-1 text-sm text-muted-foreground">載入中…</p>

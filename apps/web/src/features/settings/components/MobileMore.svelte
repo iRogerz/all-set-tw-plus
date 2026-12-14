@@ -67,13 +67,13 @@
   );
 </script>
 
-<div class="grid gap-4 pt-3">
+<div class="grid gap-3 pt-3">
   {#if demoMode}<span
       class="w-fit rounded-full bg-steel/10 px-3 py-1 text-sm font-semibold text-steel"
       >Demo 資料</span
     >{/if}
   <Card
-    ><CardContent class="pt-5"
+    ><CardContent class="pt-3.5"
       ><p class="text-sm font-semibold text-subtle">資料健康度</p>
       <p class="mt-2 text-2xl font-bold">
         {#if jobsLoading}
@@ -105,56 +105,59 @@
     onManage={() => navigate("classification-rules")}
   />
   <section>
-    <h2 class="mb-2 text-base font-semibold text-ink/50">設定與資料</h2>
+    <h2 class="mb-2 text-sm font-semibold text-subtle">設定與資料</h2>
     <Card
       ><div class="divide-y divide-ink/8">
         <button
-          class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("data-sources")}
           ><span
-            class="flex size-10 items-center justify-center rounded-full bg-steel/10 text-steel"
+            class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
             ><Database class="size-5" /></span
           ><span class="flex-1"
             ><span class="block font-semibold">資料來源與連接器</span><span
-              class="block text-sm text-subtle">狀態、憑證、排程與重新驗證</span
+              class="block text-caption text-subtle"
+              >狀態、憑證、排程與重新驗證</span
             ></span
           ><span class="text-sm font-semibold text-steel"
             >{configuredSources.length} 個　›</span
           ></button
         >
         <button
-          class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("sync-notifications")}
           ><span
-            class="flex size-10 items-center justify-center rounded-full bg-steel/10 text-steel"
+            class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
             ><Clock3 class="size-5" /></span
           ><span class="flex-1"
             ><span class="block font-semibold">同步與通知</span><span
-              class="block text-sm text-subtle">預設排程、推播與同步結果</span
+              class="block text-caption text-subtle"
+              >預設排程、推播與同步結果</span
             ></span
           ><span class="text-sm font-semibold text-steel">›</span></button
         >
         <button
-          class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("exchange-rates")}
           ><span
-            class="flex size-10 items-center justify-center rounded-full bg-steel/10 text-steel"
+            class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
             ><WalletCards class="size-5" /></span
           ><span class="flex-1"
             ><span class="block font-semibold">匯率</span><span
-              class="block text-sm text-subtle">查看外幣換算</span
+              class="block text-caption text-subtle">查看外幣換算</span
             ></span
           ><span class="text-sm font-semibold text-steel">›</span></button
         >
         <button
-          class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("classification-rules")}
           ><span
-            class="flex size-10 items-center justify-center rounded-full bg-steel/10 text-steel"
+            class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
             ><Settings class="size-5" /></span
           ><span class="flex-1"
             ><span class="block font-semibold">分類</span><span
-              class="block text-sm text-subtle">自訂規則、AI 與自動配對</span
+              class="block text-caption text-subtle"
+              >自訂規則、AI 與自動配對</span
             ></span
           ><span class="text-sm font-semibold text-steel"
             >{customRuleCount} 條自訂　›</span
@@ -162,14 +165,14 @@
         >
         <button
           type="button"
-          class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("ai-assistant")}
           ><span
-            class="flex size-10 items-center justify-center rounded-full bg-steel/10 text-steel"
+            class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
             ><Bot class="size-5" /></span
           ><span class="flex-1"
             ><span class="block font-semibold">AI 助理（MCP）</span><span
-              class="block text-sm text-subtle"
+              class="block text-caption text-subtle"
               >連接 Codex、ChatGPT 等 AI 助理</span
             ></span
           ><span class="text-sm font-semibold text-steel">›</span></button
@@ -177,14 +180,14 @@
         {#if canOfferInstallGuide()}
           <button
             type="button"
-            class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+            class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
             onclick={() => void triggerInstallAction()}
             ><span
-              class="flex size-10 items-center justify-center rounded-full bg-steel/10 text-steel"
+              class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
               ><Smartphone class="size-5" /></span
             ><span class="flex-1"
               ><span class="block font-semibold">加入主畫面</span><span
-                class="block text-sm text-subtle"
+                class="block text-caption text-subtle"
                 >全螢幕操作、離線秒開與推播通知</span
               ></span
             ><span class="text-sm font-semibold text-steel"
@@ -194,20 +197,21 @@
         {/if}
         <button
           type="button"
-          class="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
+          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("about")}
           ><span
-            class="flex size-10 items-center justify-center rounded-full bg-steel/10 text-steel"
+            class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
             ><Info class="size-5" /></span
           ><span class="flex-1"
             ><span class="block font-semibold">關於</span><span
-              class="block text-sm text-subtle">外觀主題、版本與診斷資訊</span
+              class="block text-caption text-subtle"
+              >外觀主題、版本與診斷資訊</span
             ></span
           ><span class="text-sm font-semibold text-steel">›</span></button
         >
         <ReleaseHistoryDialog
           {history}
-          class="min-h-16 w-full rounded-none px-4 py-3 focus-visible:-outline-offset-2"
+          class="min-h-14 w-full rounded-none px-3.5 py-2.5 focus-visible:-outline-offset-2"
         />
       </div></Card
     >
@@ -226,7 +230,7 @@
           {#each actionableSources as source (source.id)}
             <button
               type="button"
-              class="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-steel"
+              class="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-steel"
               aria-label={`管理${source.title}`}
               onclick={() => openConnector(source.id)}
             >

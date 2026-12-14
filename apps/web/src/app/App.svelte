@@ -505,7 +505,7 @@
     class="sticky top-0 z-20 border-b border-ink/10 bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm xl:static xl:bg-transparent xl:pt-0 xl:backdrop-blur-0"
   >
     <div
-      class="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-4 sm:px-6 xl:px-8 xl:py-6"
+      class="mx-auto flex max-w-[1440px] flex-col justify-center gap-3 px-3 md:px-6 md:py-4 max-md:min-h-(--mobile-header-height) xl:px-8 xl:py-6"
     >
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
@@ -580,7 +580,9 @@
             <Button
               class={headerSetting
                 ? "hidden rounded-full md:inline-flex"
-                : "rounded-full"}
+                : headerView === "overview" || headerView === "more"
+                  ? "rounded-full max-md:bg-white/15 max-md:text-white max-md:shadow-none max-md:hover:bg-white/25 max-md:[&_svg]:size-5"
+                  : "rounded-full max-md:bg-transparent max-md:text-steel max-md:shadow-none max-md:hover:bg-steel/10 max-md:[&_svg]:size-5"}
               aria-label={moneyState.hidden ? "顯示金額" : "隱藏金額"}
               onclick={toggleMoneyVisibility}
               size="icon"
@@ -697,7 +699,7 @@
           {/await}
         {:else}
           {@render pageHeader(backTarget.view, null)}
-          <main class="mx-auto max-w-[1440px] px-4 pb-5 pt-0 sm:px-6">
+          <main class="mx-auto max-w-[1440px] px-3 pb-5 pt-0 md:px-6">
             {#await getPagePromise("settings") then module}
               {@const Page = module.default as SettingsPageComponent}
               <Page
@@ -721,7 +723,7 @@
     {/if}
 
     <div
-      class={`min-w-0 pb-[calc(5rem+max(env(safe-area-inset-bottom)-0.75rem,0px))] md:pb-20 ${pageSwipe ? "relative z-10 min-h-dvh bg-paper shadow-[-12px_0_32px_rgba(31,41,51,0.16)]" : ""} ${pageSwipe && pageSwipe.phase !== "dragging" ? "transition-transform duration-200 ease-out motion-reduce:transition-none" : ""}`}
+      class={`min-w-0 pb-[calc(var(--mobile-tab-height)+env(safe-area-inset-bottom)+0.75rem)] md:pb-20 ${pageSwipe ? "relative z-10 min-h-dvh bg-paper shadow-[-12px_0_32px_rgba(31,41,51,0.16)]" : ""} ${pageSwipe && pageSwipe.phase !== "dragging" ? "transition-transform duration-200 ease-out motion-reduce:transition-none" : ""}`}
       style:transform={pageSwipe
         ? `translateX(${pageSwipe.offset}px)`
         : undefined}
@@ -852,7 +854,7 @@
       {/if}
 
       <main
-        class="mx-auto max-w-[1440px] px-4 pb-5 pt-0 sm:px-6 md:py-5 xl:px-8 xl:py-6"
+        class="mx-auto max-w-[1440px] px-3 pb-5 pt-0 md:px-6 md:py-5 xl:px-8 xl:py-6"
       >
         {#if view === "overview"}
           <Overview
@@ -917,11 +919,12 @@
 
     <nav
       aria-label="主要導覽"
-      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 gap-1 border-t border-ink/10 bg-card pl-[max(env(safe-area-inset-left),0.5rem)] pr-[max(env(safe-area-inset-right),0.5rem)] pb-[max(calc(env(safe-area-inset-bottom)-0.75rem),0.375rem)] pt-1.5 shadow-[0_-3px_16px_rgba(31,41,51,0.05)] md:hidden"
+      class="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-ink/10 bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {#each mobileDestinations as item (item.view)}
         <button
           class="mobile-destination"
+          data-view={item.view}
           aria-current={mobileDestination === item.view ? "page" : undefined}
           onpointerdown={() =>
             preloadView(item.view === "analysis" ? "activity" : item.view)}
@@ -929,8 +932,8 @@
         >
           <span class="relative"
             ><item.icon
-              class="size-[22px]"
-              strokeWidth={mobileDestination === item.view ? 2.4 : 1.8}
+              class="size-[1.4375rem]"
+              strokeWidth={mobileDestination === item.view ? 2.25 : 1.65}
             />
             {#if item.view === "more" && updateAvailable}<span
                 aria-hidden="true"
@@ -949,17 +952,19 @@
 
 <style>
   @media (max-width: 767px) {
+    header h1 {
+      font-size: 1.0625rem;
+    }
     .report-header {
       background: var(--color-paper);
       border-color: transparent;
     }
     .report-header h1 {
       position: absolute;
-      top: calc(env(safe-area-inset-top) + 36px);
+      top: calc(env(safe-area-inset-top) + var(--mobile-header-height) / 2);
       left: 50%;
       transform: translate(-50%, -50%);
       max-width: calc(100% - 212px);
-      font-size: 1.0625rem;
     }
     .brand-header {
       background: linear-gradient(110deg, #007d88, #00968f);

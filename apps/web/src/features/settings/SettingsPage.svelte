@@ -254,7 +254,7 @@
   </div>
 {/snippet}
 
-<div class={addSourcePreview ? "hidden" : "grid min-w-0 gap-5"}>
+<div class={addSourcePreview ? "hidden" : "grid min-w-0 gap-3 md:gap-5"}>
   <nav
     aria-label="設定分類"
     class="no-scrollbar hidden overflow-x-auto border-b border-border bg-card md:flex md:gap-1 md:px-1"
@@ -281,7 +281,7 @@
       {openConnector}
     />
   {:else if mobileView === "ai-assistant"}
-    <div class="grid min-w-0 gap-4">
+    <div class="grid min-w-0 gap-3 md:gap-4">
       <section aria-label="AI 助理頁標題" class="hidden min-w-0 md:block">
         <h2 class="text-2xl font-bold tracking-tight">AI 助理（MCP）</h2>
         <p class="mt-1 text-sm text-muted-foreground">
@@ -298,13 +298,13 @@
       {/await}
     </div>
   {:else if mobileView === "about"}
-    <div class="grid min-w-0 gap-4">
+    <div class="grid min-w-0 gap-3 md:gap-4">
       <h2 class="hidden text-2xl font-bold tracking-tight md:block">關於</h2>
       <AboutPanel />
       <AppearancePanel />
     </div>
   {:else if mobileView === "data-sources"}
-    <div class="grid min-w-0 gap-4">
+    <div class="grid min-w-0 gap-3 md:gap-4">
       <section
         aria-label="資料來源頁標題"
         class={`min-w-0 flex-wrap items-center justify-between gap-3 pt-3 md:items-end md:pt-0 ${activeConnector ? "hidden md:flex" : "flex"}`}
@@ -333,7 +333,7 @@
       </section>
 
       <div
-        class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]"
+        class="grid min-w-0 gap-3 md:gap-4 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]"
       >
         <section
           aria-label="資料來源清單"
@@ -405,7 +405,7 @@
             aria-label={isDesktop.current ? "連接器詳情" : "連接器設定"}
             class={isDesktop.current
               ? "min-h-[520px] min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs"
-              : "grid min-w-0 gap-4 pt-3"}
+              : "grid min-w-0 gap-3 md:gap-4 pt-3"}
             data-connector-settings={!isDesktop.current && activeConnector
               ? activeConnector
               : undefined}
@@ -469,7 +469,7 @@
       </div>
     </div>
   {:else if mobileView === "sync-notifications"}
-    <div class="grid min-w-0 gap-4">
+    <div class="grid min-w-0 gap-3 md:gap-4">
       <section aria-label="同步通知頁標題" class="hidden min-w-0 md:block">
         <h2 class="text-2xl font-bold tracking-tight">同步與通知</h2>
         <p class="mt-1 text-sm text-muted-foreground">
@@ -478,7 +478,7 @@
       </section>
 
       <div
-        class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]"
+        class="grid min-w-0 gap-3 md:gap-4 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]"
       >
         {#await loadPanel("schedule")}
           {@render panelLoading()}
@@ -533,7 +533,7 @@
       </section>
     </div>
   {:else if mobileView === "exchange-rates"}
-    <div class="grid min-w-0 gap-4">
+    <div class="grid min-w-0 gap-3 md:gap-4">
       <div class="hidden items-center justify-between gap-4 md:flex">
         <div>
           <h2 class="text-2xl font-bold tracking-tight">匯率</h2>
@@ -584,7 +584,7 @@
       </aside>
     </div>
   {:else if mobileView === "classification-rules"}
-    <div class="grid min-w-0 gap-4">
+    <div class="grid min-w-0 gap-3 md:gap-4">
       <div class="hidden items-center justify-between gap-4 md:flex">
         <div>
           <h2 class="text-2xl font-bold tracking-tight">分類</h2>
@@ -655,7 +655,7 @@
       </div>
     </div>
   {:else}
-    <div class="grid min-w-0 gap-4">
+    <div class="grid min-w-0 gap-3 md:gap-4">
       <section
         aria-label="設定總覽介紹"
         class="flex min-w-0 flex-wrap items-center justify-between gap-3"
@@ -673,10 +673,12 @@
         </p>
       </section>
 
-      <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div
+        class="grid min-w-0 gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]"
+      >
         <section
           aria-label="資料狀態"
-          class="grid min-w-0 gap-4 lg:grid-rows-[auto_1fr]"
+          class="grid min-w-0 gap-3 md:gap-4 lg:grid-rows-[auto_1fr]"
         >
           <div
             class={`min-w-0 rounded-xl border bg-card p-5 shadow-xs ${needsAction ? "border-coral/70 border-l-4" : pendingSources ? "border-amber-200 border-l-4" : "border-border"}`}
@@ -872,7 +874,10 @@
         </section>
       </div>
 
-      <section aria-label="其他設定" class="grid min-w-0 gap-4 md:grid-cols-2">
+      <section
+        aria-label="其他設定"
+        class="grid min-w-0 gap-3 md:gap-4 md:grid-cols-2"
+      >
         <button
           type="button"
           class="min-w-0 rounded-xl border border-border bg-card p-[18px] text-left shadow-xs transition hover:-translate-y-0.5 hover:border-ink/20 hover:shadow-sm"

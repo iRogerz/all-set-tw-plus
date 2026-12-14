@@ -215,14 +215,14 @@
       </button>
     </div>
   {/if}
-  <h3 class="mt-4 mb-1 text-sm font-semibold">{label}分類</h3>
+  <h3 class="mt-3 md:mt-4 mb-1 text-sm font-semibold">{label}分類</h3>
   <div class="grid min-w-0">
     {#each slices as slice (slice.category)}
       {@const group = groups.get(slice.category)}
       {@const Icon = group?.icon ?? Tag}
       <button
         type="button"
-        class="flex min-h-16 items-center gap-3 rounded-lg py-2 text-left hover:bg-ink/5"
+        class="flex min-h-14 md:min-h-16 items-center gap-2.5 md:gap-3 rounded-lg py-2 text-left hover:bg-ink/5"
         onclick={() => onSelect(slice.category)}
         aria-label={moneyState.hidden
           ? slice.category

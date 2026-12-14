@@ -1426,7 +1426,7 @@
   {#if !searching}
     <section
       bind:this={monthlySummary}
-      class="min-w-0 scroll-mt-[calc(4.5rem+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
+      class="min-w-0 scroll-mt-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
       aria-label={`${selectedMonthLabel}收支`}
     >
       <div class="flex items-center justify-center gap-1 md:justify-between">
@@ -1525,7 +1525,7 @@
     </section>
 
     <div
-      class="sticky top-[calc(4.5rem+1px+env(safe-area-inset-top))] z-15 grid gap-2 bg-paper md:top-[calc(5.75rem+1px+env(safe-area-inset-top))] md:flex md:items-center md:justify-between md:border-b md:border-ink/10 md:py-2 xl:top-0"
+      class="sticky top-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] z-15 grid gap-2 bg-paper md:top-[calc(5.75rem+1px+env(safe-area-inset-top))] md:flex md:items-center md:justify-between md:border-b md:border-ink/10 md:py-2 xl:top-0"
     >
       <TabsList
         aria-label="活動檢視"
@@ -1560,7 +1560,7 @@
     <EmptyState title="載入活動中" body="正在整理銀行、投資與發票資料。" />
   {:else}
     <section
-      class="finance-panel max-w-full scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
+      class="finance-panel max-w-full scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] md:scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
       hidden={reportCategories || (!searching && activityView === "analysis")}
       aria-label="活動列表"
       bind:this={activityListEl}
@@ -2684,6 +2684,17 @@
     border-radius: 7px;
     font-size: 0.875rem;
     font-weight: 500;
+  }
+  @media (width < 768px) {
+    .segments button {
+      min-height: 1.875rem;
+      position: relative;
+    }
+    .segments button::after {
+      content: "";
+      position: absolute;
+      inset: -7px 0;
+    }
   }
   .segments button[aria-pressed="true"] {
     background: var(--color-card);

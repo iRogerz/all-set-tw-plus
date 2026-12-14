@@ -184,26 +184,27 @@
     outline-offset: 2px;
   }
 
-  button,
-  input,
-  select,
-  textarea {
-    font: inherit;
-  }
-
-  button,
-  input,
-  select,
-  textarea {
-    min-height: 0;
-  }
-
   button {
     -webkit-tap-highlight-color: transparent;
   }
 }
 
-@media (max-width: 640px) {
+@media (width < 768px) {
+  :root {
+    --mobile-header-height: 3.25rem;
+    --mobile-tab-height: 3.25rem;
+    --text-caption: 0.75rem;
+    --text-base: 0.9375rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.125rem;
+    --radius-xl: 0.625rem;
+  }
+  body {
+    font-size: var(--text-base);
+    line-height: 1.45;
+  }
+
+  /* Avoid focus zoom on iOS. */
   input,
   select,
   textarea {
@@ -241,12 +242,22 @@ html.is-standalone a {
 
 @layer components {
   .finance-panel {
-    @apply min-w-0 rounded-xl bg-card p-4 shadow-[0_2px_8px_rgba(24,60,72,0.05)] md:p-6;
+    @apply min-w-0 rounded-xl bg-card p-3.5 shadow-[0_1px_5px_rgba(24,60,72,0.05)] md:p-6;
   }
   .mobile-destination {
-    @apply flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 text-xs font-medium text-subtle transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100;
+    @apply flex min-h-(--mobile-tab-height) min-w-0 flex-col items-center justify-center gap-0.5 text-[0.6875rem] leading-[1.1875] font-medium text-subtle transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100;
   }
   .mobile-destination[aria-current="page"] {
-    @apply font-bold text-steel;
+    @apply font-semibold text-steel;
+  }
+  .mobile-destination svg {
+    @apply text-subtle/80 transition-colors motion-reduce:transition-none;
+  }
+  .mobile-destination[aria-current="page"] svg {
+    color: inherit;
+  }
+  /* Keep the open trend line unfilled. */
+  .mobile-destination[aria-current="page"]:not([data-view="analysis"]) svg {
+    fill: color-mix(in srgb, currentColor 18%, transparent);
   }
 }
