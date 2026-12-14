@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import type { InvestmentRow } from "@/data/investments/types";
   import { formatCurrency } from "@/shared/format/financial";
   import {
@@ -111,8 +112,9 @@
   <div class="divide-y divide-ink/10">
     {#each institutions as institution (institution.key)}
       <section aria-label={institution.label} class="pt-4 pb-1">
-        <div class="flex items-start justify-between gap-3 pb-1">
-          <div class="min-w-0">
+        <div class="flex items-center gap-3 pb-1">
+          <BrandIcon source={institution.key} />
+          <div class="min-w-0 flex-1">
             <h3 class="truncate text-sm font-semibold">{institution.label}</h3>
             <p class="mt-0.5 truncate text-caption text-subtle">
               {institution.visibleCount

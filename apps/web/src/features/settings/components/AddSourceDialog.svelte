@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import { Dialog } from "bits-ui";
   import { Search, X } from "@lucide/svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -8,7 +9,6 @@
     isBankSource,
     isCryptoSource,
     sourceCapabilitySummary,
-    sourceIcon,
     type ConnectorSource,
   } from "../model/sources";
   let {
@@ -111,7 +111,6 @@
         </h3>
         <div class="grid gap-2 sm:grid-cols-2">
           {#each group.items as source (source.id)}
-            {@const SourceIcon = sourceIcon(source.id)}
             <button
               type="button"
               class="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left transition hover:border-steel/50 hover:bg-steel/5 focus-visible:outline-2 focus-visible:outline-steel md:bg-muted/40"
@@ -121,10 +120,7 @@
                 onSelect(source.id);
               }}
             >
-              <span
-                class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-steel/10 text-steel"
-                ><SourceIcon class="size-[18px]" /></span
-              >
+              <BrandIcon source={source.id} />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-semibold"
                   >{source.title}</span

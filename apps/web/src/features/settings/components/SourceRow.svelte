@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import Badge from "@/shared/ui/Badge.svelte";
   import type { ConnectorId, SyncJobRow } from "@/data/connectors/types";
   import {
@@ -6,7 +7,6 @@
     getSyncSourceStatusLabel,
   } from "@/data/connectors/sync-status";
   import { formatSyncSchedule } from "../model/schedule";
-  import { sourceIcon } from "../model/sources";
   let {
     id,
     title,
@@ -29,7 +29,6 @@
         ? "跟隨預設排程"
         : formatSyncSchedule(job),
   );
-  const SourceIcon = $derived(sourceIcon(id));
   // 清單列空間有限，只顯示月日與時間；完整時間在詳情面板。
   const shortDateTime = new Intl.DateTimeFormat("zh-TW", {
     month: "numeric",
@@ -54,11 +53,7 @@
   aria-current={selected ? "true" : undefined}
   onclick={onSelect}
 >
-  <span
-    class={`flex size-9 shrink-0 items-center justify-center rounded-lg ${needsAction ? "bg-coral/10 text-coral" : "bg-steel/10 text-steel"}`}
-  >
-    <SourceIcon class="size-[18px]" />
-  </span>
+  <BrandIcon source={id} />
   <span class="min-w-0 flex-1">
     <span class="block truncate text-sm font-semibold text-foreground"
       >{title}</span

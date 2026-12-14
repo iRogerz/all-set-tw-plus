@@ -548,7 +548,7 @@
                   <stop
                     offset="0%"
                     stop-color="var(--color-selectedTotal)"
-                    stop-opacity="var(--chart-area-opacity, 0.18)"
+                    stop-opacity="var(--chart-area-opacity, 0.28)"
                   />
                   <stop
                     offset="100%"
@@ -565,6 +565,14 @@
                   "stroke-linecap": "round",
                   "stroke-linejoin": "round",
                 }}
+              />
+              <circle
+                cx={context.xScale(xValue(selected))}
+                cy={context.yScale(selected.selectedTotal)}
+                r="8"
+                fill="var(--color-selectedTotal)"
+                opacity=".18"
+                pointer-events="none"
               />
               <circle
                 cx={context.xScale(xValue(selected))}

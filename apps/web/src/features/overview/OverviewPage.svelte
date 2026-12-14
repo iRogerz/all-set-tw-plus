@@ -11,6 +11,7 @@
     buildNetWorthChartData,
     NET_WORTH_DEFAULT_ASSETS,
   } from "./model/net-worth-chart";
+  import MiniTrend from "./components/MiniTrend.svelte";
   import NetWorthSummary, {
     type AssetSection,
   } from "@/shared/ui/NetWorthSummary.svelte";
@@ -152,26 +153,9 @@
   const manualAssets = createQuery(() => manualAssetsQuery(() => api));
   const rates = createQuery(() => exchangeRatesQuery(() => api));
   const history = createQuery(() => netWorthHistoryQuery(() => api));
-  const trend = $derived.by(() => {
-    const points = buildNetWorthChartData(
-      history.data ?? [],
-      NET_WORTH_DEFAULT_ASSETS,
-      "1M",
-    );
-    if (points.length < 2) return "";
-    const totals = points.map((p) => p.selectedTotal);
-    const low = Math.min(...totals);
-    const range = Math.max(...totals) - low;
-    const first = Date.parse(points[0]!.date);
-    const span = Date.parse(points.at(-1)!.date) - first;
-    return points
-      .map((p) => {
-        const x = ((Date.parse(p.date) - first) / span) * 300;
-        const y = range ? 51 - ((p.selectedTotal - low) / range) * 46 : 28;
-        return `${x},${y}`;
-      })
-      .join(" ");
-  });
+  const trend = $derived(
+    buildNetWorthChartData(history.data ?? [], NET_WORTH_DEFAULT_ASSETS, "1M"),
+  );
 
   // 本月到期的帳單通常屬於上一或上上期別。
   const reminderBills = createQuery(() =>
@@ -570,39 +554,8 @@
     {/if}
 
     {#snippet miniTrend()}
-      {#if !moneyState.hidden && trend}
-        <button
-          class="mt-2 block w-full text-left"
-          onclick={() => {
-            document
-              .getElementById("asset-history")
-              ?.scrollIntoView({ block: "start" });
-          }}
-        >
-          <span class="flex items-center justify-between text-xs text-subtle"
-            >近一個月存款與投資走勢 <ChevronRight class="size-4" /></span
-          >
-          <svg
-            class="mt-1 h-14 w-full text-[#f5a623]"
-            viewBox="0 0 300 56"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <polygon
-              points={`0,56 ${trend} 300,56`}
-              fill="currentColor"
-              opacity="0.12"
-            />
-            <polyline
-              points={trend}
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              vector-effect="non-scaling-stroke"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
+      {#if !moneyState.hidden && trend.length > 1}
+        <MiniTrend points={trend} />
       {/if}
     {/snippet}
     <NetWorthSummary

@@ -1,9 +1,3 @@
-import {
-  Bitcoin,
-  ChartCandlestick,
-  Landmark,
-  ReceiptText,
-} from "@lucide/svelte";
 import type {
   ConnectorCapability,
   connectorList,
@@ -37,19 +31,9 @@ export function sourceCapabilitySummary(source: ConnectorSource) {
     .join("・");
 }
 
-/** 加密貨幣交易所來源；新增資料來源選擇器將其獨立成一組，並使用比特幣圖示。 */
+/** 加密貨幣交易所來源；新增資料來源選擇器將其獨立成一組。 */
 export function isCryptoSource(id: ConnectorId) {
   return id === "binance" || id === "max";
-}
-
-export function sourceIcon(id: ConnectorId) {
-  return id === "einvoice"
-    ? ReceiptText
-    : id === "tdcc"
-      ? ChartCandlestick
-      : isCryptoSource(id)
-        ? Bitcoin
-        : Landmark;
 }
 
 /**

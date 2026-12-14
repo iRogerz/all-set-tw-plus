@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import { createQuery } from "@tanstack/svelte-query";
   import { ChevronRight } from "@lucide/svelte";
   import { exchangeRatesQuery, manualAssetsQuery } from "@/data/assets/queries";
@@ -180,11 +181,7 @@
           onclick={() =>
             expanded ? openSources.delete(key) : openSources.add(key)}
         >
-          <span
-            aria-hidden="true"
-            class="grid size-9 place-items-center rounded-full bg-steel/10 font-bold text-steel"
-            >{group.label.slice(0, 1)}</span
-          >
+          <BrandIcon source={group.key} />
           <span class="min-w-0">
             <strong class="block truncate text-sm">{group.label}</strong>
             <small class="mt-1 block text-caption text-subtle">
@@ -304,11 +301,12 @@
               </p>
               {#each summary.institutionGroups as group (group.key)}
                 <button
-                  class={`grid min-h-[68px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-ink/8 px-3 py-2 text-left transition hover:bg-ink/3 ${activeKey === group.key ? "bg-ink/4 shadow-[inset_3px_0_0_var(--color-steel)]" : ""}`}
+                  class={`grid min-h-[68px] w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-ink/8 px-3 py-2 text-left transition hover:bg-ink/3 ${activeKey === group.key ? "bg-ink/4 shadow-[inset_3px_0_0_var(--color-steel)]" : ""}`}
                   type="button"
                   aria-pressed={activeKey === group.key}
                   onclick={() => (selectedKey = group.key)}
                 >
+                  <BrandIcon source={group.key} />
                   <span class="min-w-0">
                     <strong class="block truncate text-sm">
                       {group.institution}
@@ -480,11 +478,7 @@
                   aria-expanded={mobileExpandedKey === group.key}
                   onclick={() => toggleMobile(group.key)}
                 >
-                  <span
-                    aria-hidden="true"
-                    class="grid size-9 place-items-center rounded-full bg-steel/10 font-bold text-steel"
-                    >{group.institution.slice(0, 1)}</span
-                  >
+                  <BrandIcon source={group.key} />
                   <span class="min-w-0">
                     <strong class="block truncate text-sm">
                       {group.institution}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import {
     Bot,
     Clock3,
@@ -234,9 +235,10 @@
               aria-label={`管理${source.title}`}
               onclick={() => openConnector(source.id)}
             >
-              <span class="font-semibold">{source.title}</span><span
-                class="text-coral">需要處理 ›</span
-              >
+              <BrandIcon source={source.id} /><span
+                class="min-w-0 flex-1 truncate font-semibold"
+                >{source.title}</span
+              ><span class="text-coral">需要處理 ›</span>
             </button>{/each}
         </div></Card
       >

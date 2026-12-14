@@ -173,6 +173,23 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await expect(list.getByText("下月消費", { exact: true })).toBeVisible();
   await expect(list.getByText("下月薪資", { exact: true })).toHaveCount(0);
   await nav.getByRole("button", { name: "分析", exact: true }).click();
+  const flow = page.getByRole("group", { name: "分類收支切換" });
+  await flow.getByRole("button", { name: "收入" }).click();
+  await expect(
+    page.getByRole("button", { name: "查看收入明細" }),
+  ).toContainText("$100");
+  await flow.getByRole("button", { name: "支出" }).click();
+  const expense = page.getByRole("button", { name: "查看支出明細" });
+  const food = page.getByRole("button", { name: /查看餐飲，占100/ });
+  await food.focus();
+  await expect(expense).toContainText("餐飲");
+  await expect(expense).toContainText("$30");
+  await food.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("下月消費");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "關閉分類詳情" })
+    .click();
   await expect(page.getByRole("region", { name: "現金流趨勢" })).toBeVisible();
   await page.goBack();
   await summary.getByRole("button", { name: /查看活動/ }).click();
