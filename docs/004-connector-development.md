@@ -108,8 +108,8 @@ Schema 需要涵蓋同步期間會持久化的 secret state，否則 Zod parse �
 - 多張卡共用一個信用卡帳戶時，以 `BankTransaction.cardLast4` 標示實際刷卡的末四碼；只有能唯一對應到具名卡片時才填 `cardName`，無法確定就留空，不猜測。兩者只供顯示（交易帳戶名稱顯示為「卡名 · 末四碼」，缺卡名時為「帳戶名稱 · 末四碼」），不得納入 `sourceId`、配對或負債計算，也不改變帳戶與帳單的拆分方式。
   - 共用帳戶名稱不得使用其中一張卡的卡名或末四碼。
   - 目前中信、台新、永豐填卡名與末四碼：中信對照 `cardDataList`；台新取 `cardname`／`order` 去除遮蔽卡號後的文字，同一末四碼出現不同名稱時不填，已入帳沿用同卡名稱；永豐取每筆交易自帶的 `CardName`／`CARDNAME`，但帳單繳款（`自扣`／`繳款`）可能掛在任一張卡下，兩個欄位都不填。
-  - 兆豐、華南、富邦、遠東商銀、彰化銀行只填末四碼；繳款等不帶卡號的列留空。
-  - 第一銀行、玉山以卡片帳戶區分，不需這兩個欄位；國泰、新光的交易資料沒有卡號，未填。
+  - 玉山、兆豐、華南、富邦、遠東商銀、彰化銀行只填末四碼；繳款等不帶卡號的列留空。
+  - 第一銀行以卡片帳戶區分，不需這兩個欄位；國泰、新光的交易資料沒有卡號，未填。
 - 支出與負債為負，退款與入帳為正。
 - `raw` 只能保留遮罩或白名單資料，主要功能不得依賴 raw shape。
 - 存款帳戶因銀行明確回覆無查詢權限而只同步餘額時，設定 `BankAccount.transactionsUnavailableReason = "no_permission"`；查詢失敗或回應不完整時不得以此代替錯誤。每次同步都會覆寫，查得到明細時保持 `undefined`，讓權限恢復後自動清除。
@@ -252,6 +252,7 @@ npm run build
 - **帳單月份尚未結帳**：`cardBill/getLastBillYearMonth` 可能回傳尚未結帳的月份，查詢該月 `creditBill/getSummaryResult` 會回 `status: "CARD-2026"`（本月尚未結帳），此時改查前一期，帳單月份也記為前一期。IESC 的業務錯誤沒有 `body`，錯誤訊息會附上回應的 `status` 與 `msg`。
 - **頁面就緒**：刷卡明細頁要同時有 IESC `accessToken`，以及「未入帳」選單或「尚未持有本行信用卡」提示，才開始查詢，避免在頁面初始化輪替 token 時送出額外請求。
 - **繳款狀態**：`getCardOverview` 的 `creditCardFeePaid` 為 `true` 時本期帳單標為已繳，否則維持未知。已繳的正額帳單不再計入負債，仍保留未出帳消費與負額帳單的溢繳；帳單保留原應繳金額。
+- **共用信用卡帳戶**：玉山所有實體卡共用帳單與負債，統一寫入單一共用帳戶 `credit:esun:main`（名稱固定為「玉山信用卡」），各筆刷卡明細保留原 `sourceId` 格式並填寫 `cardLast4` 區分卡片。
 - **交易識別**：即時授權與之後的入帳沿用消費日期、商店、金額與卡片組成 `sourceId`，授權時間只補在 `authorizedAt`。`raw.esunFeed` 標記來源為 `realtime` 或 `history`；同名的即時紀錄併入明細並補上時間。
 - **授權配對**：即時紀錄常以支付通道命名（如 `LINEPAY*…`），明細則是特店名稱，因此以共用配對連結，不比對名稱。明細保留正式名稱，只補入授權時間（跨日配對不補，保留明細消費日）；首次配對時移轉授權的分類、計算偏好與發票關係。即時授權先連到未入帳明細，再連到正式入帳，同一個 batch 依序移轉。沒有 `esunFeed` 的舊資料以「待入帳且 `authorized_at` 含時間」判定為即時授權；卡號不明不配對。同日多筆同額消費的時間可能對調，筆數與金額正確。
 
@@ -359,6 +360,7 @@ npm run build
 
 #### 登入
 
+- **身分別**：官方登入表單的 `CustIdCheck` 以證號前兩碼判斷本國身分證（英文字母＋`1`／`2`）。其他格式（新、舊式居留證、大陸證件）必須點選「外國身份」（`#foreigner`，送出 `country = 12`）或「大陸身份」（`#chinese`，`country = 13`），否則只跳出「請點選身分。」而不送出登入。設定欄位 `identityType`（`national` 預設／`foreign`／`china`）由使用者選擇；非本國證號未選外國或大陸身分時，在取得瀏覽器前即以 `TaishinIdentityTypeRequiredError` 要求使用者設定，不消耗 Browser Run。填表時先觸發證號欄位 `blur`（官方 `switchID` 綁在 keyup／blur，設定 `foreignBlk`），再點選對應 radio 的 label；點選後未勾選視為登入頁結構變更，在送出前停止。
 - **密碼通知**：登入後若出現「每三個月變更一次密碼」彈窗，必須點「關閉」，不點「前往修改」或「3個月後提醒」，也不得停在彈窗就回報成功。session 確認後最多等 15 秒讓 `popupLoginChangePwd` 掛載；`PwdExpired` cookie 存在時，觸發通知內 `button[data-action="hide"]` 的官方 click handler，最多等 5 秒確認通知關閉且 cookie 已清除才查詢。任一步驟失敗都中止同步。重用既有 session 時，若 frame 上沒有通知元件也沒有 `PwdExpired`，可以直接查詢。
 - **自動驗證碼**：每次登入最多辨識六張、最多向銀行送出三次登入。辨識結果位數不符時不送出，改用表單的官方 `genAuth` click handler 換圖。每輪在記憶體比對本次已辨識圖片的 SHA-256；重複圖片再換一次，仍重複則停止。只有明確的驗證碼錯誤可重試，帳密遭拒或結果不明立即停止；耗盡時改由使用者人工驗證。
 - **換圖配對**：換圖前先註冊等待，只接受目前登入 frame 的 `POST /TIBNetBank/svc/web/login/getToken`，並以同一個 request 配對 response。Token 回應須為 HTTP 成功、`RESULT = NORMAL` 且 `ECTOKEN` 非空；圖片回應須屬於同一 frame 與台新 origin 的 `/TIBNetBank/svc/web/shuffle/NonSessionShuffle`，且 `TOKEN` 對應本次 `ECTOKEN`。只擷取完整載入且可見的 `img._field_item__verify-code`；DOM 圖片來源須等於配對的圖片網址，截圖後再確認圖片仍在文件中且來源未變。
