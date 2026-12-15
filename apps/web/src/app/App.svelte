@@ -1,4 +1,8 @@
 <script lang="ts">
+  import {
+    createPageMotion,
+    mobileDestinations,
+  } from "./mobile-navigation.svelte";
   import { onMount, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import {
@@ -38,11 +42,7 @@
   import Button from "@/shared/ui/Button.svelte";
   import EmptyState from "@/shared/ui/EmptyState.svelte";
   import Icon from "@/shared/ui/Icon.svelte";
-  import {
-    mobileDestinations,
-    mobileSettingsLabels,
-    navItems,
-  } from "./navigation-config";
+  import { mobileSettingsLabels, navItems } from "./navigation-config";
   import { parseRouteHash, routeHash } from "./navigation";
   import { createAppBadgeSync } from "./app-badge";
   import { recoverFromChunkLoadError } from "./chunk-reload";
@@ -54,7 +54,7 @@
     RuntimeInfo,
     View,
   } from "./types";
-  import "../styles.css";
+  import "../theme.css";
 
   type LazyView = Exclude<View, "overview">;
   type PageKey = "assets" | "activity" | "settings";
@@ -451,34 +451,17 @@
   } | null>(null);
   let pageSwipeTimer: ReturnType<typeof setTimeout> | undefined;
   let mainContent = $state<HTMLElement>();
-  const reduceMotion = new MediaQuery("(prefers-reduced-motion: reduce)");
-  let previousPage: string | undefined;
-  let previousTab = 0;
-  let previousDepth = 0;
-  // 只動畫已掛載的內容，保留同一活動頁的月份、篩選與歷程。
+  const motion = createPageMotion();
   $effect(() => {
-    const node = mainContent;
-    if (!node || (activeLazyKey && !loadedPageModule)) return;
-    const tab = mobileDestinations.findIndex(
-      (item) => item.view === mobileDestination,
-    );
-    const depth = connectorTarget ? 2 : isMobileSetting(view) ? 1 : 0;
-    const page = [view, connectorTarget, tab].join("/");
-    const changed = previousPage !== undefined && page !== previousPage;
-    const direction = Math.sign(tab - previousTab || depth - previousDepth);
-    previousPage = page;
-    previousTab = tab;
-    previousDepth = depth;
-    if (!mobileLayout.current || reduceMotion.current || pageSwipe || !changed)
-      return;
-    const animation = node.animate(
-      [
-        { opacity: 0.55, transform: `translateX(${direction * 10}px)` },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: 180, easing: "cubic-bezier(.2,.72,.22,1)" },
-    );
-    return () => animation.cancel();
+    if (!mainContent || (activeLazyKey && !loadedPageModule)) return;
+    return motion.enter(mainContent, {
+      destination: mobileDestination,
+      view,
+      target: connectorTarget,
+      settings: isMobileSetting(view),
+      mobile: mobileLayout.current,
+      swiping: !!pageSwipe,
+    });
   });
   const pageSwipeProgress = $derived(
     pageSwipe ? Math.min(1, pageSwipe.offset / window.innerWidth) : 0,
@@ -503,7 +486,7 @@
         if (commit) {
           // 底層頁面顯示在頂端；先瞬間捲回頂端，換頁後才不會看到平滑捲動。
           document.getElementById("root")?.scrollTo({ top: 0 });
-          previousPage = undefined;
+          motion.reset();
           navigateBack(true);
         }
         pageSwipe = null;

@@ -1,0 +1,75 @@
+@import "./styles.css";
+@theme {
+  --color-ink: #203342;
+  --color-paper: #eff3f4;
+  --color-inverse: #203342;
+  --color-subtle: #566b75;
+  --color-moss: #078456;
+  --color-coral: #c44151;
+  --color-steel: #007982;
+}
+@layer utilities {
+  :root:not([data-theme="dark"]) {
+    --background: 195 20% 95%;
+    --primary: 184 100% 24%;
+    --secondary: 190 22% 94%;
+    --muted: 190 22% 94%;
+    --accent: 181 50% 92%;
+    --ring: 184 100% 24%;
+  }
+  [data-theme="dark"] {
+    --color-moss: #50d9a3;
+    --color-coral: #ff8991;
+    --color-steel: #64d6dc;
+  }
+}
+@media (width < 768px) {
+  :root {
+    --mobile-header-height: 3.25rem;
+    --mobile-tab-height: 3rem;
+    /* Keep labels above the home indicator without a full second row of space. */
+    --mobile-tab-inset: max(0px, calc(env(safe-area-inset-bottom) - 0.875rem));
+    --text-caption: 0.75rem;
+    --text-base: 0.9375rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.125rem;
+    --radius-xl: 0.625rem;
+  }
+  body {
+    font-size: var(--text-base);
+    line-height: 1.45;
+  }
+
+  /* Avoid focus zoom on iOS. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@layer components {
+  .finance-panel {
+    @apply min-w-0 rounded-xl bg-card p-3.5 shadow-[0_1px_5px_rgba(24,60,72,0.05)] md:p-6;
+  }
+}
+
+/* 官方 utilities 會重設按鈕的字型與最小高度。 */
+@layer utilities {
+  .mobile-destination {
+    @apply flex min-h-(--mobile-tab-height) min-w-0 flex-col items-center justify-center gap-0.5 text-[0.6875rem] leading-[1.1875] font-medium text-subtle transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100;
+  }
+  .mobile-destination[aria-current="page"] {
+    @apply font-semibold text-steel;
+  }
+  .mobile-destination svg {
+    @apply text-subtle/80 transition-colors motion-reduce:transition-none;
+  }
+  .mobile-destination[aria-current="page"] svg {
+    color: inherit;
+  }
+  /* Keep the open trend line unfilled. */
+  .mobile-destination[aria-current="page"]:not([data-view="analysis"]) svg {
+    fill: color-mix(in srgb, currentColor 18%, transparent);
+  }
+}

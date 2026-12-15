@@ -154,7 +154,8 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await expect(list.getByText("下月消費", { exact: true })).toHaveCount(0);
   await page.goBack();
   await page.setViewportSize({ width: 390, height: 844 });
-  await summary.getByRole("button", { name: /淨流入/ }).click();
+  await expect(summary).not.toContainText("淨流入");
+  await summary.getByRole("button", { name: "現金流趨勢" }).click();
   await expect(page.getByRole("region", { name: "現金流趨勢" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "主要導覽" });
   await nav.getByRole("button", { name: "明細", exact: true }).click();

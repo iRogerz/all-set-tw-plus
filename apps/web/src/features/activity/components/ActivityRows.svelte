@@ -1,0 +1,127 @@
+<script lang="ts">
+  import { StickyNote, Sparkles } from "@lucide/svelte";
+  import type { Snippet } from "svelte";
+  import type { ExchangeRateRow } from "@/data/assets/types";
+  import { activityDisplayAmount } from "../model/chart";
+  import { formatActivityTime, activityStatusLabel } from "../model/list";
+  import type { ActivityItem } from "../model/types";
+  import CategoryIcon from "./CategoryIcon.svelte";
+  import ActivityAmount from "./ActivityAmount.svelte";
+  import SearchHighlight from "./SearchHighlight.svelte";
+  let {
+    items,
+    submittedSearch,
+    searching,
+    sourceLabel,
+    openDetail,
+    invoiceLineMatches,
+    rateValues,
+    exchangeRates,
+  }: {
+    items: ActivityItem[];
+    submittedSearch: string;
+    searching: boolean;
+    sourceLabel: (item: ActivityItem) => string;
+    openDetail: (item: ActivityItem) => void;
+    invoiceLineMatches: Snippet<[ActivityItem]>;
+    rateValues: Record<string, number>;
+    exchangeRates?: ExchangeRateRow[];
+  } = $props();
+</script>
+
+<div class="ledger-rows">
+  {#each items as item (item.source + "-" + item.id)}{@const amount =
+      activityDisplayAmount(item)}{@const time = formatActivityTime(item)}
+    <button
+      aria-label={item.matchedInvoiceLines?.length
+        ? undefined
+        : `查看 ${item.title} 活動詳情`}
+      class={`relative grid min-h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
+      onclick={() => openDetail(item)}
+    >
+      {#if item.matchedInvoiceLines?.length}
+        {@render invoiceLineMatches(item)}
+      {/if}
+      <div class="flex min-w-0 items-center gap-2.5">
+        <CategoryIcon categoryId={item.categoryId} />
+        <div class="min-w-0">
+          <p
+            class={item.matchedInvoiceLines?.length
+              ? "truncate text-caption text-subtle"
+              : "truncate text-sm font-semibold"}
+          >
+            <SearchHighlight text={item.title} query={submittedSearch} />
+          </p>
+          {#if searching && item.searchText
+              ?.toLowerCase()
+              .includes(submittedSearch.toLowerCase()) && !item.title
+              .toLowerCase()
+              .includes(submittedSearch.toLowerCase())}
+            <p class="mt-1 truncate text-caption text-subtle">
+              <SearchHighlight text={item.searchText} query={submittedSearch} />
+            </p>
+          {/if}
+          {#if item.note}<p
+              class="mt-1 flex min-w-0 items-center gap-1 text-caption text-subtle"
+            >
+              <StickyNote aria-label="備註" class="size-3.5 shrink-0" /><span
+                class="truncate"
+                ><SearchHighlight
+                  text={item.note}
+                  query={submittedSearch}
+                /></span
+              >
+            </p>{/if}
+          <div class="mt-1 flex min-w-0 items-center gap-1 text-xs text-subtle">
+            {#if item.category}
+              <span class="max-w-[45%] shrink-0 truncate font-medium"
+                >{item.category}</span
+              >
+              {#if item.classificationSource === "ai"}<Sparkles
+                  aria-label="AI 自動分類"
+                  class="size-3 shrink-0 text-steel"
+                />{/if}
+              <span aria-hidden="true">·</span>
+            {/if}
+            <span class="truncate"
+              >{item.institutionName ?? sourceLabel(item)}{item.accountName
+                ? ` · ${item.accountName}`
+                : ""}</span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="max-w-[40vw] text-right">
+        <p
+          class={item.matchedInvoiceLines?.length
+            ? "flex flex-wrap justify-end gap-x-1 text-caption text-subtle tabular-nums"
+            : `break-words text-[0.9375rem] leading-5 font-semibold tracking-tight tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
+        >
+          {#if item.matchedInvoiceLines?.length}<span>活動總額</span>{/if}
+          <ActivityAmount {item} rates={rateValues} {exchangeRates} />
+        </p>
+        <p
+          class="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-xs tabular-nums text-subtle"
+        >
+          {#if time}<span>{time}</span>{/if}
+          <span
+            class={item.status === "pending"
+              ? "font-medium text-amber-700 dark:text-amber-300"
+              : item.invoiceId && item.source !== "invoice"
+                ? "text-steel"
+                : ""}>{activityStatusLabel(item)}</span
+          >
+        </p>
+      </div>
+    </button>{/each}
+</div>
+
+<style>
+  .ledger-rows > button + button::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 2.875rem;
+    height: 1px;
+    background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  }
+</style>

@@ -11,11 +11,8 @@
   import type { ApiClient } from "@/shared/api/client";
   import { isFailedWithoutData } from "@/shared/api/query-state";
   import { formatCurrency, rateMap } from "@/shared/format/financial";
-  import { SvelteSet } from "svelte/reactivity";
-  import {
-    groupInvestmentPositions,
-    type InvestmentInstitution,
-  } from "@/data/investments/holding-groups";
+  import { withTradeSources } from "./model/investment-sources";
+  import { groupInvestmentPositions } from "@/data/investments/holding-groups";
   import { tick } from "svelte";
   import NetWorthSummary, {
     type AssetSection,
@@ -23,7 +20,7 @@
   import { createAssetSync } from "@/data/assets/asset-sync.svelte";
   import EmptyState from "@/shared/ui/EmptyState.svelte";
   import CryptoWorkspace from "./components/CryptoWorkspace.svelte";
-  import InvestmentHoldings from "./components/InvestmentHoldings.svelte";
+  import InvestmentSources from "./components/InvestmentSources.svelte";
   import InstitutionDetails from "./components/InstitutionDetails.svelte";
   import InvestmentWorkspace from "./components/InvestmentWorkspace.svelte";
   import ManualAssets from "./ManualAssets.svelte";
@@ -67,9 +64,8 @@
     cryptoHoldingCount,
   } = $derived(summary);
   const securities = $derived(
-    groupInvestmentPositions(
-      securityPositions,
-      rateLookup,
+    withTradeSources(
+      groupInvestmentPositions(securityPositions, rateLookup),
       trades.data?.map((trade) => trade.connectorId),
     ),
   );
@@ -77,7 +73,7 @@
     groupInvestmentPositions(cryptoPositions, rateLookup),
   );
   const exchangeCount = $derived(exchanges.length);
-  const openSources = new SvelteSet<string>();
+
   // 證券持倉都賣光時仍保留投資入口，交易紀錄分頁才看得到歷史交易。
   const showInvestments = $derived(
     securityPositions.length > 0 || (trades.data?.length ?? 0) > 0,
@@ -164,73 +160,6 @@
     expandedKey = mobileExpandedKey === key ? null : key;
   }
 </script>
-
-{#snippet sourceRows(
-  groups: InvestmentInstitution[],
-  kind: "security" | "crypto",
-)}
-  <div class="divide-y divide-ink/8">
-    {#each groups as group (group.key)}
-      {@const key = kind + ":" + group.key}
-      {@const expanded = openSources.has(key)}
-      <div>
-        <button
-          type="button"
-          class="grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
-          aria-expanded={expanded}
-          onclick={() =>
-            expanded ? openSources.delete(key) : openSources.add(key)}
-        >
-          <BrandIcon source={group.key} />
-          <span class="min-w-0">
-            <strong class="block truncate text-sm">{group.label}</strong>
-            <small class="mt-1 block text-caption text-subtle">
-              {group.visibleCount} 筆持倉{group.hiddenCount
-                ? " · 另有 " + group.hiddenCount + " 筆小額"
-                : ""}{kind === "security" ? " · 交易紀錄" : ""}
-            </small>
-          </span>
-          <strong
-            class="text-right text-sm tabular-nums {group.totalTwd < 0
-              ? 'text-coral'
-              : 'text-steel'}">{formatCurrency(group.totalTwd)}</strong
-          >
-          <ChevronRight
-            class="size-4 text-subtle transition-transform motion-reduce:transition-none {expanded
-              ? 'rotate-90'
-              : ''}"
-          />
-        </button>
-        {#if expanded}
-          <div class="border-t border-ink/8 pb-2 pl-3">
-            {#if kind === "security"}
-              <InvestmentWorkspace
-                positions={securityPositions.filter(
-                  (row) => row.connectorId === group.key,
-                )}
-                rates={rateLookup}
-                trades={(trades.data ?? []).filter(
-                  (row) => row.connectorId === group.key,
-                )}
-                total={group.totalTwd}
-                tradesPending={trades.isPending}
-                tradesError={isFailedWithoutData(trades)}
-                compact
-              />
-            {:else}
-              <InvestmentHoldings
-                positions={cryptoPositions.filter(
-                  (row) => row.connectorId === group.key,
-                )}
-                rates={rateLookup}
-              />
-            {/if}
-          </div>
-        {/if}
-      </div>
-    {/each}
-  </div>
-{/snippet}
 
 {#if loading}
   <EmptyState
@@ -564,7 +493,15 @@
                 {formatCurrency(summary.investmentTotal)}
               </strong>
             </div>
-            {@render sourceRows(securities, "security")}
+            <InvestmentSources
+              kind="security"
+              groups={securities}
+              positions={securityPositions}
+              {rateLookup}
+              trades={trades.data}
+              tradesPending={trades.isPending}
+              tradesError={isFailedWithoutData(trades)}
+            />
           </section>
         {/if}
 
@@ -589,7 +526,12 @@
                 {formatCurrency(summary.cryptoTotal)}
               </strong>
             </div>
-            {@render sourceRows(exchanges, "crypto")}
+            <InvestmentSources
+              kind="crypto"
+              groups={exchanges}
+              positions={cryptoPositions}
+              {rateLookup}
+            />
           </section>
         {/if}
 

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ActivityRows from "./components/ActivityRows.svelte";
+  import ReportSwitch from "./components/ReportSwitch.svelte";
+  import ReportSummary from "./components/ReportSummary.svelte";
   import {
     type CashFlowInclusion,
     buildActivityItems,
@@ -16,7 +19,6 @@
   } from "@tanstack/svelte-query";
   import {
     Search,
-    Sparkles,
     ArrowDown,
     Check,
     Link2,
@@ -46,7 +48,7 @@
   import CategoryIcon from "./components/CategoryIcon.svelte";
   import CategoryBadge from "./components/CategoryBadge.svelte";
   import ActivityAmount from "./components/ActivityAmount.svelte";
-  import ActivityCategoryChart from "./components/ActivityCategoryChart.svelte";
+  import ReportCategoryChart from "./components/ReportCategoryChart.svelte";
   import ActivityNoteEditor from "./components/ActivityNoteEditor.svelte";
   import CalculationUpdateDialog from "./components/CalculationUpdateDialog.svelte";
   import CategoryUpdateDialog from "./components/CategoryUpdateDialog.svelte";
@@ -188,7 +190,6 @@
   let source = $state<ActivitySourceFilter>("all");
   let search = $state("");
   type ReportFlow = "income" | "expense";
-  const flows = ["income", "expense"] as const;
   let reportFlow = $state<ReportFlow>(
     entry === "income" ? "income" : "expense",
   );
@@ -1468,67 +1469,17 @@
       {#if activityDataStatus.hasFailure}<p class="text-caption text-coral">
           資料尚未完整載入
         </p>{/if}
-      {#if activityView === "analysis"}
-        <h2 class="mt-2 font-semibold">
-          {selectedMonth === initialSelectedMonth
-            ? "本月"
-            : selectedMonthLabel}總收支
-        </h2>
-        <p class="mb-2 text-xs text-subtle">點選收入或支出查看明細</p>
-        <div class="finance-panel divide-y divide-ink/10 !py-0">
-          <div
-            class="flex min-h-14 items-center justify-between gap-2 font-semibold"
-          >
-            <span>結餘</span><span class="break-all text-xl tabular-nums"
-              >{activitySummaryIncomplete
-                ? "—"
-                : formatCurrency(incomeTotal - expenseTotal)}</span
-            >
-          </div>
-          {#each flows as kind (kind)}
-            {@const amount = kind === "income" ? incomeTotal : expenseTotal}
-            <button
-              class="flex min-h-12 w-full items-center justify-between gap-2 text-sm hover:bg-ink/5"
-              onclick={() => showTransactions(kind)}
-            >
-              {kind === "income" ? "收入" : "支出"}
-              <span
-                class="break-all text-base font-semibold tabular-nums {kind ===
-                'income'
-                  ? 'text-moss'
-                  : 'text-ink'}"
-                >{activitySummaryIncomplete
-                  ? "—"
-                  : formatCurrency(kind === "income" ? amount : -amount)}</span
-              >
-            </button>
-          {/each}
-        </div>
-      {:else}
-        <div
-          class="mt-1 grid grid-cols-2 gap-1"
-          role="group"
-          aria-label="收支篩選"
-        >
-          {#each flows as kind (kind)}
-            {@const amount = kind === "income" ? incomeTotal : expenseTotal}
-            <button
-              class="min-w-0 rounded-lg p-2 text-center text-subtle aria-pressed:bg-card aria-pressed:text-ink aria-pressed:shadow-xs"
-              aria-pressed={byCategory ? reportFlow === kind : flow === kind}
-              onclick={() => selectFlow(kind)}
-            >
-              <span class="block text-xs"
-                >{kind === "income" ? "收入" : "支出"}</span
-              >
-              <span class="block break-all text-lg font-semibold tabular-nums"
-                >{activitySummaryIncomplete
-                  ? "—"
-                  : formatCurrency(amount)}</span
-              >
-            </button>
-          {/each}
-        </div>
-      {/if}
+      <ReportSummary
+        analysis={activityView === "analysis"}
+        month={selectedMonth === initialSelectedMonth
+          ? "本月"
+          : selectedMonthLabel}
+        active={byCategory ? reportFlow : flow}
+        {incomeTotal}
+        {expenseTotal}
+        {activitySummaryIncomplete}
+        onSelect={activityView === "analysis" ? showTransactions : selectFlow}
+      />
       {#if !activitySummaryIncomplete && excludedMonthlyCount > 0}<div
           class="mt-4 flex min-w-0 items-center justify-between gap-3 border-t border-ink/8 pt-3"
         >
@@ -1564,20 +1515,14 @@
         >
       </TabsList>
       {#if activityView === "list"}
-        <div
-          class="segments md:w-56"
-          class:second={!byCategory}
-          role="group"
-          aria-label="收支表顯示方式"
-        >
-          <button aria-pressed={byCategory} onclick={() => changeGrouping(true)}
-            >分類</button
-          >
-          <button
-            aria-pressed={!byCategory}
-            onclick={() => changeGrouping(false)}>明細</button
-          >
-        </div>
+        <ReportSwitch
+          compact
+          label="收支表顯示方式"
+          first="分類"
+          second="明細"
+          selectedSecond={!byCategory}
+          onChange={(detail) => changeGrouping(!detail)}
+        />
         {#if !byCategory}{@render sources()}{/if}
       {/if}
     </div>
@@ -1657,111 +1602,16 @@
                       : ""}{formatActivityDateGroup(group.dateKey)}</span
                   ><span class="text-subtle">{group.items.length} 筆</span>
                 </div>
-                <div class="ledger-rows">
-                  {#each group.items as item (item.source + "-" + item.id)}{@const amount =
-                      activityDisplayAmount(item)}{@const time =
-                      formatActivityTime(item)}
-                    <button
-                      aria-label={item.matchedInvoiceLines?.length
-                        ? undefined
-                        : `查看 ${item.title} 活動詳情`}
-                      class={`relative grid min-h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
-                      onclick={() => openDetail(item)}
-                    >
-                      {#if item.matchedInvoiceLines?.length}
-                        {@render invoiceLineMatches(item)}
-                      {/if}
-                      <div class="flex min-w-0 items-center gap-2.5">
-                        <CategoryIcon categoryId={item.categoryId} />
-                        <div class="min-w-0">
-                          <p
-                            class={item.matchedInvoiceLines?.length
-                              ? "truncate text-caption text-subtle"
-                              : "truncate text-sm font-semibold"}
-                          >
-                            <SearchHighlight
-                              text={item.title}
-                              query={submittedSearch}
-                            />
-                          </p>
-                          {#if searching && item.searchText
-                              ?.toLowerCase()
-                              .includes(submittedSearch.toLowerCase()) && !item.title
-                              .toLowerCase()
-                              .includes(submittedSearch.toLowerCase())}
-                            <p class="mt-1 truncate text-caption text-subtle">
-                              <SearchHighlight
-                                text={item.searchText}
-                                query={submittedSearch}
-                              />
-                            </p>
-                          {/if}
-                          {#if item.note}<p
-                              class="mt-1 flex min-w-0 items-center gap-1 text-caption text-subtle"
-                            >
-                              <StickyNote
-                                aria-label="備註"
-                                class="size-3.5 shrink-0"
-                              /><span class="truncate"
-                                ><SearchHighlight
-                                  text={item.note}
-                                  query={submittedSearch}
-                                /></span
-                              >
-                            </p>{/if}
-                          <div
-                            class="mt-1 flex min-w-0 items-center gap-1 text-xs text-subtle"
-                          >
-                            {#if item.category}
-                              <span
-                                class="max-w-[45%] shrink-0 truncate font-medium"
-                                >{item.category}</span
-                              >
-                              {#if item.classificationSource === "ai"}<Sparkles
-                                  aria-label="AI 自動分類"
-                                  class="size-3 shrink-0 text-steel"
-                                />{/if}
-                              <span aria-hidden="true">·</span>
-                            {/if}
-                            <span class="truncate"
-                              >{item.institutionName ??
-                                sourceLabel(item)}{item.accountName
-                                ? ` · ${item.accountName}`
-                                : ""}</span
-                            >
-                          </div>
-                        </div>
-                      </div>
-                      <div class="max-w-[40vw] text-right">
-                        <p
-                          class={item.matchedInvoiceLines?.length
-                            ? "flex flex-wrap justify-end gap-x-1 text-caption text-subtle tabular-nums"
-                            : `break-words text-[0.9375rem] leading-5 font-semibold tracking-tight tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
-                        >
-                          {#if item.matchedInvoiceLines?.length}<span
-                              >活動總額</span
-                            >{/if}
-                          <ActivityAmount
-                            {item}
-                            rates={rateValues}
-                            exchangeRates={rates.data}
-                          />
-                        </p>
-                        <p
-                          class="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-xs tabular-nums text-subtle"
-                        >
-                          {#if time}<span>{time}</span>{/if}
-                          <span
-                            class={item.status === "pending"
-                              ? "font-medium text-amber-700 dark:text-amber-300"
-                              : item.invoiceId && item.source !== "invoice"
-                                ? "text-steel"
-                                : ""}>{activityStatusLabel(item)}</span
-                          >
-                        </p>
-                      </div>
-                    </button>{/each}
-                </div>{/each}{/if}
+                <ActivityRows
+                  items={group.items}
+                  {submittedSearch}
+                  {searching}
+                  {sourceLabel}
+                  {openDetail}
+                  {invoiceLineMatches}
+                  {rateValues}
+                  exchangeRates={rates.data}
+                />{/each}{/if}
           </div>
         {:else}
           <div class="overflow-x-auto">
@@ -1930,22 +1780,16 @@
             <p class="mb-2 text-xs text-subtle">點選分類查看交易與趨勢</p>{/if}
           <div class="finance-panel">
             {#if activityView === "analysis"}
-              <div
-                class="segments"
-                class:second={reportFlow === flows[1]}
-                role="group"
-                aria-label="分類收支切換"
-              >
-                {#each flows as kind (kind)}
-                  <button
-                    aria-pressed={reportFlow === kind}
-                    onclick={() => selectFlow(kind)}
-                    >{kind === "income" ? "收入" : "支出"}</button
-                  >
-                {/each}
-              </div>
+              <ReportSwitch
+                label="分類收支切換"
+                first="收入"
+                second="支出"
+                selectedSecond={reportFlow === "expense"}
+                onChange={(expense) =>
+                  selectFlow(expense ? "expense" : "income")}
+              />
             {/if}
-            <ActivityCategoryChart
+            <ReportCategoryChart
               flow={reportFlow}
               slices={reportFlow === "expense" ? expenseSlices : incomeSlices}
               total={reportFlow === "expense" ? expenseTotal : incomeTotal}
@@ -2712,60 +2556,5 @@
         transform: translateY(4px);
       }
     }
-  }
-  .ledger-rows > button + button::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 2.875rem;
-    height: 1px;
-    background: color-mix(in srgb, var(--color-ink) 8%, transparent);
-  }
-
-  .segments {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 3px;
-    border-radius: 9px;
-    background: color-mix(in srgb, var(--color-ink) 8%, var(--color-card));
-  }
-  .segments button {
-    min-height: 36px;
-    border-radius: 7px;
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-  @media (width < 768px) {
-    .segments button {
-      min-height: 1.875rem;
-      position: relative;
-    }
-    .segments button::after {
-      content: "";
-      position: absolute;
-      inset: -7px 0;
-    }
-  }
-  .segments::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 3px auto 3px 3px;
-    width: calc(50% - 3px);
-    border-radius: 7px;
-    background: var(--color-card);
-    box-shadow: 0 1px 4px #0002;
-  }
-  .segments.second::before {
-    transform: translateX(100%);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .segments::before {
-      transition: transform 185ms cubic-bezier(0.22, 0.8, 0.26, 1);
-    }
-  }
-  .segments button[aria-pressed="true"] {
-    font-weight: 650;
   }
 </style>

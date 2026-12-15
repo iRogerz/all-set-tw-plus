@@ -691,7 +691,7 @@
           </p>
         {/if}
         {#snippet metric(
-          entry: "income" | "expense" | "analysis",
+          entry: "income" | "expense",
           label: string,
           amount: string,
           color: string,
@@ -702,11 +702,7 @@
             onclick={() => openActivity(entry, today.slice(0, 7))}
           >
             <span class="flex items-center gap-1 text-sm font-medium text-ink">
-              {label}<span class="sr-only"
-                >{entry === "analysis"
-                  ? "，查看現金流趨勢"
-                  : "，查看本月明細"}</span
-              >
+              {label}<span class="sr-only">，查看本月明細</span>
               <ChevronRight
                 class="size-4 text-subtle group-hover:text-steel"
                 aria-hidden="true"
@@ -716,7 +712,7 @@
               class="mt-2 block break-all text-lg font-semibold tracking-tight tabular-nums md:text-2xl lg:text-xl {color}"
               >{amount}</span
             >
-            {#if entry !== "analysis" && monthlyTotals.previous && canCompare}
+            {#if monthlyTotals.previous && canCompare}
               {@const base = monthlyTotals.previous[entry]}
               {@const delta = monthlyTotals.elapsed[entry] - base}
               <span
@@ -745,13 +741,15 @@
             formatCurrency(monthlyExpense),
             "text-coral",
           )}
-          {@render metric(
-            "analysis",
-            "淨流入",
-            (monthlyNet > 0 && !moneyState.hidden ? "+" : "") +
-              formatCurrency(monthlyNet),
-            monthlyNet >= 0 ? "text-moss" : "text-coral",
-          )}
+          <button
+            type="button"
+            class="flex items-center justify-between self-stretch gap-1 rounded-lg bg-paper/70 p-2 text-left text-sm font-medium text-steel hover:bg-ink/5 active:bg-ink/10"
+            onclick={() => openActivity("analysis", today.slice(0, 7))}
+            >現金流趨勢<ChevronRight
+              class="size-4 shrink-0"
+              aria-hidden="true"
+            /></button
+          >
           <div class="min-w-0 p-2">
             <p class="text-sm font-medium">儲蓄率</p>
             <p

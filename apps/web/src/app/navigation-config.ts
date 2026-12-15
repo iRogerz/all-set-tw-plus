@@ -1,14 +1,4 @@
-import {
-  BarChart3,
-  History,
-  Settings,
-  Wallet,
-  House,
-  Landmark,
-  ChartNoAxesCombined,
-  ReceiptText,
-  UserRound,
-} from "@lucide/svelte";
+import { BarChart3, History, Settings, Wallet } from "@lucide/svelte";
 import type { Component } from "svelte";
 import type { MobileSettingsView, PrimaryView } from "./types";
 
@@ -53,13 +43,11 @@ export const navItems: NavigationItem[] = [
   },
 ];
 
-export const mobileDestinations = [
-  { view: "overview", label: "首頁", icon: House },
-  { view: "assets", label: "帳戶", icon: Landmark },
-  { view: "analysis", label: "分析", icon: ChartNoAxesCombined },
-  { view: "activity", label: "明細", icon: ReceiptText },
-  { view: "more", label: "我的", icon: UserRound },
-] as const;
+export const mobilePrimaryViews: PrimaryView[] = [
+  "overview",
+  "assets",
+  "activity",
+];
 
 export const mobileSettingsLabels: Record<
   MobileSettingsView,
