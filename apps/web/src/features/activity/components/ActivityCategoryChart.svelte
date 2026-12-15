@@ -1,19 +1,5 @@
 <script lang="ts">
-  import {
-    House,
-    Utensils,
-    Bus,
-    ShieldCheck,
-    ShoppingBag,
-    GraduationCap,
-    Wallet,
-    Tag,
-    HeartPulse,
-    Ticket,
-    Coins,
-    Lightbulb,
-    Gift,
-  } from "@lucide/svelte";
+  import CategoryIcon from "./CategoryIcon.svelte";
   import { formatCurrency } from "@/shared/format/financial";
   import { moneyState } from "@/shared/state/money-visibility.svelte";
   import type { ActivityCategorySlice, ActivityFlow } from "../model/chart";
@@ -41,31 +27,15 @@
     onSelectFlow: () => void;
   } = $props();
 
-  const icons = {
-    housing: House,
-    food: Utensils,
-    transport: Bus,
-    insurance: ShieldCheck,
-    shopping: ShoppingBag,
-    education: GraduationCap,
-    salary: Wallet,
-    health: HeartPulse,
-    entertainment: Ticket,
-    investment: Coins,
-    utilities: Lightbulb,
-    reward: Gift,
-  };
   const label = $derived(flow === "income" ? "收入" : "支出");
   const groups = $derived.by(() => {
-    const result = new Map<string, { count: number; icon: typeof Tag }>();
+    const result = new Map<string, { count: number; categoryId?: string }>();
     for (const item of items) {
       if (!activityFlowAmountTwd(item, flow, rates)) continue;
-      const categoryId = item.categoryId ?? "";
+
       const row = result.get(item.category) ?? {
         count: 0,
-        icon: Object.hasOwn(icons, categoryId)
-          ? icons[categoryId as keyof typeof icons]
-          : Tag,
+        categoryId: item.categoryId,
       };
       row.count++;
       result.set(item.category, row);
@@ -277,7 +247,6 @@
   <div class="grid min-w-0">
     {#each slices as slice (slice.category)}
       {@const group = groups.get(slice.category)}
-      {@const Icon = group?.icon ?? Tag}
       <button
         type="button"
         class="flex min-h-14 md:min-h-16 items-center gap-2.5 md:gap-3 rounded-lg py-2 text-left hover:bg-ink/5"
@@ -293,11 +262,7 @@
           ? slice.category
           : `${slice.category} ${slice.percentage.toFixed(1)}% ${formatCurrency(slice.amount)}`}
       >
-        <span
-          class="grid size-9 shrink-0 place-items-center rounded-full text-white"
-          style:background-color={slice.color}
-          ><Icon class="size-5" strokeWidth={2.4} /></span
-        >
+        <CategoryIcon categoryId={group?.categoryId} color={slice.color} />
         <span class="grid min-w-0 flex-1 gap-1">
           <span class="flex flex-wrap items-baseline gap-x-2">
             <span class="truncate text-sm font-semibold">{slice.category}</span>

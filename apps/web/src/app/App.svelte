@@ -450,6 +450,36 @@
     offset: number;
   } | null>(null);
   let pageSwipeTimer: ReturnType<typeof setTimeout> | undefined;
+  let mainContent = $state<HTMLElement>();
+  const reduceMotion = new MediaQuery("(prefers-reduced-motion: reduce)");
+  let previousPage: string | undefined;
+  let previousTab = 0;
+  let previousDepth = 0;
+  // 只動畫已掛載的內容，保留同一活動頁的月份、篩選與歷程。
+  $effect(() => {
+    const node = mainContent;
+    if (!node || (activeLazyKey && !loadedPageModule)) return;
+    const tab = mobileDestinations.findIndex(
+      (item) => item.view === mobileDestination,
+    );
+    const depth = connectorTarget ? 2 : isMobileSetting(view) ? 1 : 0;
+    const page = [view, connectorTarget, tab].join("/");
+    const changed = previousPage !== undefined && page !== previousPage;
+    const direction = Math.sign(tab - previousTab || depth - previousDepth);
+    previousPage = page;
+    previousTab = tab;
+    previousDepth = depth;
+    if (!mobileLayout.current || reduceMotion.current || pageSwipe || !changed)
+      return;
+    const animation = node.animate(
+      [
+        { opacity: 0.55, transform: `translateX(${direction * 10}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 180, easing: "cubic-bezier(.2,.72,.22,1)" },
+    );
+    return () => animation.cancel();
+  });
   const pageSwipeProgress = $derived(
     pageSwipe ? Math.min(1, pageSwipe.offset / window.innerWidth) : 0,
   );
@@ -473,6 +503,7 @@
         if (commit) {
           // 底層頁面顯示在頂端；先瞬間捲回頂端，換頁後才不會看到平滑捲動。
           document.getElementById("root")?.scrollTo({ top: 0 });
+          previousPage = undefined;
           navigateBack(true);
         }
         pageSwipe = null;
@@ -851,6 +882,7 @@
       {/if}
 
       <main
+        bind:this={mainContent}
         class="mx-auto max-w-[1440px] px-3 pb-5 pt-0 md:px-6 md:py-5 xl:px-8 xl:py-6"
       >
         {#if view === "overview"}

@@ -15,10 +15,7 @@
   } from "@tanstack/svelte-query";
   import {
     Search,
-    ReceiptText,
-    CreditCard,
-    Landmark,
-    PenLine,
+    Sparkles,
     ArrowDown,
     Check,
     Link2,
@@ -44,6 +41,7 @@
   import ActivityMonthPicker from "./components/ActivityMonthPicker.svelte";
   import ActivitySearchFilters from "./components/ActivitySearchFilters.svelte";
   import SearchHighlight from "./components/SearchHighlight.svelte";
+  import CategoryIcon from "./components/CategoryIcon.svelte";
   import CategoryBadge from "./components/CategoryBadge.svelte";
   import ActivityAmount from "./components/ActivityAmount.svelte";
   import ActivityCategoryChart from "./components/ActivityCategoryChart.svelte";
@@ -1316,9 +1314,9 @@
 {#snippet sources()}
   <TabsList
     aria-label="活動來源"
-    class={`grid h-auto w-full md:w-[22rem] ${hasManualItems ? "grid-cols-5" : "grid-cols-4"}`}
+    class={`grid h-auto w-full max-md:bg-transparent max-md:p-0 md:w-[22rem] ${hasManualItems ? "grid-cols-5" : "grid-cols-4"}`}
     >{#each [{ key: "all", label: "全部" }, { key: "bank", label: "銀行" }, { key: "card", label: "信用卡" }, { key: "invoice", label: "發票" }, ...(hasManualItems ? [{ key: "manual", label: "手動" }] : [])] as filter (filter.key)}<TabsTrigger
-        class="min-h-9 min-w-0 px-1 text-caption md:text-sm"
+        class="min-h-9 min-w-0 px-1 text-caption max-md:rounded-lg max-md:aria-selected:bg-card max-md:aria-selected:text-steel max-md:aria-selected:font-semibold md:text-sm"
         active={source === filter.key}
         onclick={() => {
           source = filter.key as ActivitySourceFilter;
@@ -1543,7 +1541,12 @@
         >
       </TabsList>
       {#if activityView === "list"}
-        <div class="segments md:w-56" role="group" aria-label="收支表顯示方式">
+        <div
+          class="segments md:w-56"
+          class:second={!byCategory}
+          role="group"
+          aria-label="收支表顯示方式"
+        >
           <button aria-pressed={byCategory} onclick={() => changeGrouping(true)}
             >分類</button
           >
@@ -1560,12 +1563,12 @@
     <EmptyState title="載入活動中" body="正在整理銀行、投資與發票資料。" />
   {:else}
     <section
-      class="finance-panel max-w-full scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] md:scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
+      class="ledger-panel finance-panel max-w-full scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] md:scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
       hidden={reportCategories || (!searching && activityView === "analysis")}
       aria-label="活動列表"
       bind:this={activityListEl}
     >
-      <header class="grid min-w-0 gap-3 pb-3 empty:pb-0 md:pb-4">
+      <header class="grid min-w-0 gap-3 pb-2 empty:pb-0 md:pb-4">
         {#if searching}
           <h2 class="text-base font-semibold">已載入 {filtered.length} 筆</h2>
         {:else if excludedOnly}
@@ -1623,15 +1626,15 @@
                       : "沒有符合條件的活動。"}
               </p>{:else}
               {#each filteredGroups as group (group.dateKey)}<div
-                  class="flex items-center justify-between border-t border-ink/8 py-2.5 text-caption"
+                  class="flex items-center justify-between border-t border-ink/8 py-2.5 text-caption max-md:-mx-3.5 max-md:border-0 max-md:bg-ink/[0.04] max-md:px-3.5 max-md:py-1.5"
                 >
-                  <span class="font-medium text-subtle"
+                  <span class="font-semibold text-subtle"
                     >{searching
                       ? `${group.dateKey.slice(0, 4)} 年 `
                       : ""}{formatActivityDateGroup(group.dateKey)}</span
                   ><span class="text-subtle">{group.items.length} 筆</span>
                 </div>
-                <div class="divide-y divide-ink/8">
+                <div class="ledger-rows">
                   {#each group.items as item (item.source + "-" + item.id)}{@const amount =
                       activityDisplayAmount(item)}{@const time =
                       formatActivityTime(item)}
@@ -1639,30 +1642,14 @@
                       aria-label={item.matchedInvoiceLines?.length
                         ? undefined
                         : `查看 ${item.title} 活動詳情`}
-                      class={`grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3.5 text-left transition hover:bg-ink/3 ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
+                      class={`relative grid min-h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
                       onclick={() => openDetail(item)}
                     >
                       {#if item.matchedInvoiceLines?.length}
                         {@render invoiceLineMatches(item)}
                       {/if}
-                      <div class="flex min-w-0 items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          class="grid size-8 shrink-0 place-items-center rounded-full {item.source ===
-                          'card'
-                            ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
-                            : item.source === 'invoice'
-                              ? 'bg-amber-500/15 text-amber-700'
-                              : 'bg-steel/10 text-steel'}"
-                        >
-                          {#if item.source === "invoice"}<ReceiptText
-                              class="size-4"
-                            />{:else if item.source === "card"}<CreditCard
-                              class="size-4"
-                            />{:else if item.source === "bank"}<Landmark
-                              class="size-4"
-                            />{:else}<PenLine class="size-4" />{/if}
-                        </span>
+                      <div class="flex min-w-0 items-center gap-2.5">
+                        <CategoryIcon categoryId={item.categoryId} />
                         <div class="min-w-0">
                           <p
                             class={item.matchedInvoiceLines?.length
@@ -1699,46 +1686,56 @@
                                 /></span
                               >
                             </p>{/if}
-                          {#if time || item.category}<div
-                              class="mt-1 flex items-center gap-2 text-xs font-medium tabular-nums text-subtle"
-                            >
-                              {#if time}<span class="shrink-0">{time}</span
-                                >{/if}
-                              {#if item.category}<CategoryBadge
-                                  label={item.category}
-                                  categoryId={item.categoryId}
-                                  ai={item.classificationSource === "ai"}
-                                  class="py-0 pr-2 font-medium"
+                          <div
+                            class="mt-1 flex min-w-0 items-center gap-1 text-xs text-subtle"
+                          >
+                            {#if item.category}
+                              <span
+                                class="max-w-[45%] shrink-0 truncate font-medium"
+                                >{item.category}</span
+                              >
+                              {#if item.classificationSource === "ai"}<Sparkles
+                                  aria-label="AI 自動分類"
+                                  class="size-3 shrink-0 text-steel"
                                 />{/if}
-                            </div>{/if}
-                          <p class="mt-1 truncate text-xs text-subtle">
-                            <span class="font-medium"
-                              >{item.institutionName ?? sourceLabel(item)}</span
-                            >{item.accountName ? ` · ${item.accountName}` : ""}
-                          </p>
+                              <span aria-hidden="true">·</span>
+                            {/if}
+                            <span class="truncate"
+                              >{item.institutionName ??
+                                sourceLabel(item)}{item.accountName
+                                ? ` · ${item.accountName}`
+                                : ""}</span
+                            >
+                          </div>
                         </div>
                       </div>
-                      <div class="flex shrink-0 items-center gap-1.5">
-                        <div class="max-w-[40vw] text-right">
-                          <p
-                            class={item.matchedInvoiceLines?.length
-                              ? "flex flex-wrap justify-end gap-x-1 text-caption text-subtle tabular-nums"
-                              : `truncate text-sm font-semibold tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
+                      <div class="max-w-[40vw] text-right">
+                        <p
+                          class={item.matchedInvoiceLines?.length
+                            ? "flex flex-wrap justify-end gap-x-1 text-caption text-subtle tabular-nums"
+                            : `break-words text-[0.9375rem] leading-5 font-semibold tracking-tight tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
+                        >
+                          {#if item.matchedInvoiceLines?.length}<span
+                              >活動總額</span
+                            >{/if}
+                          <ActivityAmount
+                            {item}
+                            rates={rateValues}
+                            exchangeRates={rates.data}
+                          />
+                        </p>
+                        <p
+                          class="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-xs tabular-nums text-subtle"
+                        >
+                          {#if time}<span>{time}</span>{/if}
+                          <span
+                            class={item.status === "pending"
+                              ? "font-medium text-amber-700 dark:text-amber-300"
+                              : item.invoiceId && item.source !== "invoice"
+                                ? "text-steel"
+                                : ""}>{activityStatusLabel(item)}</span
                           >
-                            {#if item.matchedInvoiceLines?.length}<span
-                                >活動總額</span
-                              >{/if}
-                            <ActivityAmount
-                              {item}
-                              rates={rateValues}
-                              exchangeRates={rates.data}
-                            />
-                          </p>
-                          <p class="mt-1 text-xs text-subtle">
-                            {activityStatusLabel(item)}
-                          </p>
-                        </div>
-                        <ChevronRight class="size-4 text-subtle" />
+                        </p>
                       </div>
                     </button>{/each}
                 </div>{/each}{/if}
@@ -1896,7 +1893,8 @@
         aria-label={byCategory && activityView === "list"
           ? "收支分類"
           : "收支分析"}
-        class="grid min-w-0 items-start gap-3 {activityView === 'analysis'
+        class="category-panel grid min-w-0 items-start gap-3 {activityView ===
+        'analysis'
           ? 'lg:grid-cols-2'
           : ''}"
       >
@@ -1909,7 +1907,12 @@
             <p class="mb-2 text-xs text-subtle">點選分類查看交易與趨勢</p>{/if}
           <div class="finance-panel">
             {#if activityView === "analysis"}
-              <div class="segments" role="group" aria-label="分類收支切換">
+              <div
+                class="segments"
+                class:second={reportFlow === flows[1]}
+                role="group"
+                aria-label="分類收支切換"
+              >
                 {#each flows as kind (kind)}
                   <button
                     aria-pressed={reportFlow === kind}
@@ -2015,7 +2018,7 @@
           role="dialog"
         >
           <header
-            class="flex shrink-0 items-center justify-between border-b border-ink/10 px-4 py-3 md:px-6"
+            class="flex shrink-0 items-center justify-between border-b border-ink/10 px-3 py-1 md:px-6 md:py-3"
           >
             <div class="flex min-w-0 items-center gap-2">
               <button
@@ -2038,23 +2041,26 @@
             >
           </header>
 
-          <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-7 md:py-6">
+          <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-7 md:py-6">
             <section class="border-b border-ink/10 pb-5">
               <div
-                class="flex flex-col items-start justify-between gap-4 sm:flex-row"
+                class="flex flex-col items-start justify-between gap-3 sm:flex-row"
               >
-                <div class="min-w-0">
-                  <h3 class="break-words text-xl font-semibold leading-snug">
-                    {detailItem.title}
-                  </h3>
-                  <p class="mt-1 text-sm text-subtle">
-                    {formatActivityDate(detailItem)}{#if transaction}
-                      · {mappingAccount(transaction)}
-                    {/if}
-                  </p>
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <CategoryIcon categoryId={detailItem.categoryId} />
+                  <div class="min-w-0">
+                    <h3 class="break-words text-xl font-semibold leading-snug">
+                      {detailItem.title}
+                    </h3>
+                    <p class="mt-1 text-sm text-subtle">
+                      {formatActivityDate(detailItem)}{#if transaction}
+                        · {mappingAccount(transaction)}
+                      {/if}
+                    </p>
+                  </div>
                 </div>
                 <p
-                  class={`shrink-0 pt-1 text-lg font-bold tabular-nums ${detailItem.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : detailItem.source !== "invoice" ? "text-moss" : ""}`}
+                  class={`max-w-full break-words pt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-lg ${detailItem.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : detailItem.source !== "invoice" ? "text-moss" : ""}`}
                 >
                   <ActivityAmount
                     item={detailItem}
@@ -2672,7 +2678,29 @@
 </div>
 
 <style>
+  @media (width < 768px) and (prefers-reduced-motion: no-preference) {
+    .ledger-panel:not([hidden]),
+    .category-panel {
+      animation: panel-enter 160ms ease-out;
+    }
+    @keyframes panel-enter {
+      from {
+        opacity: 0.65;
+        transform: translateY(4px);
+      }
+    }
+  }
+  .ledger-rows > button + button::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 2.875rem;
+    height: 1px;
+    background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  }
+
   .segments {
+    position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 3px;
@@ -2696,9 +2724,25 @@
       inset: -7px 0;
     }
   }
-  .segments button[aria-pressed="true"] {
+  .segments::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 3px auto 3px 3px;
+    width: calc(50% - 3px);
+    border-radius: 7px;
     background: var(--color-card);
     box-shadow: 0 1px 4px #0002;
+  }
+  .segments.second::before {
+    transform: translateX(100%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .segments::before {
+      transition: transform 185ms cubic-bezier(0.22, 0.8, 0.26, 1);
+    }
+  }
+  .segments button[aria-pressed="true"] {
     font-weight: 650;
   }
 </style>

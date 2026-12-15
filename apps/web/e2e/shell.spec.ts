@@ -172,6 +172,16 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await filter.getByRole("button", { name: /支出/ }).click();
   await expect(list.getByText("下月消費", { exact: true })).toBeVisible();
   await expect(list.getByText("下月薪資", { exact: true })).toHaveCount(0);
+  const transaction = list.getByRole("button", {
+    name: "查看 下月消費 活動詳情",
+  });
+  await expect(transaction).toContainText("餐飲");
+  await expect(transaction).toContainText("−NT$30");
+  await transaction.click();
+  await expect(page.getByRole("dialog")).toContainText("下月消費");
+  await page.getByRole("button", { name: "返回活動列表" }).click();
+  await expect(transaction).toBeVisible();
+  await expect(list.getByText("下月薪資", { exact: true })).toHaveCount(0);
   await nav.getByRole("button", { name: "分析", exact: true }).click();
   const flow = page.getByRole("group", { name: "分類收支切換" });
   await flow.getByRole("button", { name: "收入" }).click();
