@@ -407,7 +407,9 @@ test("資產清冊區分待繳與未知金額，並可新增手動資產", async
   await expect(reserve).toBeVisible();
 });
 
-test("總覽配置以總資產為分母，桌面選取清冊、手機定位分類", async ({ page }) => {
+test("配置以總資產為分母，桌面選取清冊、手機從帳戶直接定位分類", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/overview");
   const summary = page.getByRole("region", { name: "淨資產", exact: true });
@@ -424,10 +426,26 @@ test("總覽配置以總資產為分母，桌面選取清冊、手機定位分�
   ).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(summary).toBeVisible();
+  await expect(page.getByRole("button", { name: "資產配置" })).toHaveCount(0);
+  await expect(crypto).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "主要導覽" })
+    .getByRole("button", { name: "帳戶", exact: true })
+    .click();
+  const allocation = page.getByRole("region", {
+    name: "資產配置",
+    exact: true,
+  });
+  await expect(allocation).toBeInViewport();
+  await expect(summary).toHaveCount(0);
+  await expect(allocation).not.toContainText("總負債");
+  await expect(
+    allocation.getByRole("button", { name: /加密貨幣/ }),
+  ).toContainText("3.1%");
   await page.getByRole("button", { name: "隱藏金額" }).click();
-  await summary.getByRole("button", { name: "資產配置" }).click();
-  await expect(summary).not.toContainText("%");
-  await summary.getByRole("button", { name: /投資/ }).click();
+  await expect(allocation).not.toContainText("%");
+  await allocation.getByRole("button", { name: /投資/ }).click();
   const title = ledger.getByRole("heading", { name: "投資", exact: true });
   await expect(title).toBeFocused();
   await expect(title).toBeInViewport();

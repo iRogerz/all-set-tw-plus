@@ -187,6 +187,7 @@
     {/if}
 
     <NetWorthSummary
+      mobileView="allocation"
       {openAsset}
       {summary}
       today={sync.today}

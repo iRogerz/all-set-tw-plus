@@ -558,6 +558,7 @@
       {/if}
     {/snippet}
     <NetWorthSummary
+      mobileView="summary"
       trend={miniTrend}
       {openAsset}
       {summary}

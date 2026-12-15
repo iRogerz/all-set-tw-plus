@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { ChevronRight } from "@lucide/svelte";
   import {
     formatCompactTwd,
@@ -15,6 +16,7 @@
   import type { ScheduledSyncReport } from "@taiwan-fin-hub/shared";
   import type { Snippet } from "svelte";
   let {
+    mobileView,
     trend,
     summary,
     today,
@@ -22,6 +24,7 @@
     baseline,
     openAsset,
   }: {
+    mobileView: "summary" | "allocation";
     trend?: Snippet;
     openAsset: (section: AssetSection) => void;
     summary: {
@@ -71,7 +74,11 @@
           : null,
     };
   });
-  let expanded = $state(false);
+  const desktop = new MediaQuery("(min-width: 768px)");
+  const allocationOnly = $derived(
+    !desktop.current && mobileView === "allocation",
+  );
+  const title = $derived(allocationOnly ? "資產配置" : "淨資產");
   const allocation = $derived([
     {
       key: "bank" as const,
@@ -118,9 +125,9 @@
   );
 </script>
 
-<section class="finance-panel" aria-label="淨資產">
+<section class="finance-panel" aria-label={title}>
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-base font-semibold">淨資產</h2>
+    <h2 class="text-base font-semibold">{title}</h2>
     {#if latestAssetSync}
       <p class="text-caption text-subtle">
         最近同步 <time datetime={latestAssetSync}
@@ -131,75 +138,68 @@
       <p class="text-caption text-subtle">{today.replaceAll("-", "/")}</p>
     {/if}
   </div>
-  <div class="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-    <p
-      class="max-w-full break-all text-[clamp(2rem,7vw,3.25rem)] leading-tight font-bold tracking-tight tabular-nums"
-    >
-      {formatCurrency(summary.netWorth)}
-    </p>
-    {#if worthChange}
-      <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
-        <span class="text-subtle">{worthChange.label}</span>
-        <span
-          class="font-semibold tabular-nums {worthChange.delta > 0
-            ? 'text-moss'
-            : worthChange.delta < 0
-              ? 'text-coral'
-              : 'text-subtle'}"
-        >
-          {#if worthChange.delta === 0}持平{:else}
-            {worthChange.delta > 0 ? "+" : ""}{formatCurrency(
-              worthChange.delta,
-            )}{#if worthChange.percent}（{worthChange.percent}%）{/if}
-          {/if}
-        </span>
+  {#if !allocationOnly}
+    <div class="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+      <p
+        class="max-w-full break-all text-[clamp(2rem,7vw,3.25rem)] leading-tight font-bold tracking-tight tabular-nums"
+      >
+        {formatCurrency(summary.netWorth)}
       </p>
-    {/if}
-  </div>
-  {@render trend?.()}
-  <div
-    class="mt-3 md:mt-4 grid grid-cols-2 gap-3 border-t border-ink/8 pt-3 text-caption text-subtle"
-  >
-    <div>
-      總資產<strong class="block break-all text-lg text-moss tabular-nums"
-        >{formatCurrency(summary.grossAssets)}</strong
-      >
+      {#if worthChange}
+        <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span class="text-subtle">{worthChange.label}</span>
+          <span
+            class="font-semibold tabular-nums {worthChange.delta > 0
+              ? 'text-moss'
+              : worthChange.delta < 0
+                ? 'text-coral'
+                : 'text-subtle'}"
+          >
+            {#if worthChange.delta === 0}持平{:else}
+              {worthChange.delta > 0 ? "+" : ""}{formatCurrency(
+                worthChange.delta,
+              )}{#if worthChange.percent}（{worthChange.percent}%）{/if}
+            {/if}
+          </span>
+        </p>
+      {/if}
     </div>
-    <div>
-      總負債<strong class="block break-all text-lg text-ink tabular-nums"
-        >{summary.hasUnknownCardBalance || summary.hasUnknownLoanBalance
-          ? "資料不完整"
-          : formatCurrency(summary.cardDebt + summary.loanDebt)}</strong
-      >
-    </div>
-  </div>
-  <div
-    class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-caption text-subtle tabular-nums"
-  >
-    <p>
-      {#if summary.hasUnknownCardBalance}信用卡負債資料不完整{:else}
-        {summary.cardDebt < 0 ? "信用卡溢繳餘額" : "信用卡負債"}
-        {formatCurrency(Math.abs(summary.cardDebt))}{/if}
-    </p>
-    <p>
-      {#if summary.hasUnknownLoanBalance}貸款負債資料不完整{:else}貸款負債 {formatCurrency(
-          summary.loanDebt,
-        )}{/if}
-    </p>
-  </div>
-  {#if trend}
-    <button
-      class="mt-2 flex min-h-10 w-full items-center justify-between border-t border-ink/8 text-caption font-semibold text-steel md:hidden"
-      aria-expanded={expanded}
-      onclick={() => (expanded = !expanded)}
+    {@render trend?.()}
+    <div
+      class="mt-3 md:mt-4 grid grid-cols-2 gap-3 border-t border-ink/8 pt-3 text-caption text-subtle"
     >
-      資產配置<ChevronRight class={expanded ? "size-4 rotate-90" : "size-4"} />
-    </button>
+      <div>
+        總資產<strong class="block break-all text-lg text-moss tabular-nums"
+          >{formatCurrency(summary.grossAssets)}</strong
+        >
+      </div>
+      <div>
+        總負債<strong class="block break-all text-lg text-ink tabular-nums"
+          >{summary.hasUnknownCardBalance || summary.hasUnknownLoanBalance
+            ? "資料不完整"
+            : formatCurrency(summary.cardDebt + summary.loanDebt)}</strong
+        >
+      </div>
+    </div>
+    <div
+      class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-caption text-subtle tabular-nums"
+    >
+      <p>
+        {#if summary.hasUnknownCardBalance}信用卡負債資料不完整{:else}
+          {summary.cardDebt < 0 ? "信用卡溢繳餘額" : "信用卡負債"}
+          {formatCurrency(Math.abs(summary.cardDebt))}{/if}
+      </p>
+      <p>
+        {#if summary.hasUnknownLoanBalance}貸款負債資料不完整{:else}貸款負債 {formatCurrency(
+            summary.loanDebt,
+          )}{/if}
+      </p>
+    </div>
   {/if}
-  <div class={trend && !expanded ? "hidden md:block" : ""}>
+  {#if desktop.current || allocationOnly}
     {#if showShares}
       <div
-        class="mt-5 flex h-2.5 overflow-hidden rounded-full"
+        class="mt-3.5 flex h-2.5 overflow-hidden rounded-full md:mt-5"
         aria-hidden="true"
       >
         {#each allocation as item (item.key)}
@@ -264,5 +264,5 @@
         </button>
       {/each}
     </div>
-  </div>
+  {/if}
 </section>
