@@ -181,6 +181,15 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await expect(page.getByRole("dialog")).toContainText("下月消費");
   await page.getByRole("button", { name: "返回活動列表" }).click();
   await expect(transaction).toBeVisible();
+  const toggle = page.getByRole("button", { name: "切換搜尋列" });
+  await toggle.click();
+  await expect(page.getByLabel("搜尋所有活動")).toBeFocused();
+  await page.getByRole("button", { name: "金額", exact: true }).click();
+  const amount = page.getByRole("dialog", { name: "金額範圍" });
+  await expect(amount).toBeVisible();
+  await amount.getByRole("button", { name: "關閉金額篩選" }).click();
+  await toggle.click();
+  await expect(page.getByLabel("搜尋所有活動")).toBeHidden();
   await expect(list.getByText("下月薪資", { exact: true })).toHaveCount(0);
   await nav.getByRole("button", { name: "分析", exact: true }).click();
   const flow = page.getByRole("group", { name: "分類收支切換" });
@@ -297,6 +306,40 @@ test("歷史月份按需載入，明細與分析共用月份，跨年後可回�
   expect(ranges[1]).toBe("2024-09/2025-05");
   expect(ranges).toHaveLength(2);
   const search = page.getByLabel("搜尋所有活動");
+  await page.getByRole("button", { name: "金額", exact: true }).click();
+  const amount = page.getByRole("dialog", { name: "金額範圍" });
+  await amount.getByRole("button", { name: "5,000 以上", exact: true }).click();
+  await amount.getByLabel("最高金額").fill("4000");
+  await expect(amount.getByRole("button", { name: "套用" })).toBeDisabled();
+  await amount.getByLabel("最高金額").fill("6000");
+  const request = page.waitForRequest(
+    (req) => new URL(req.url()).searchParams.get("minAmount") === "5000",
+  );
+  await amount.getByRole("button", { name: "套用" }).click();
+  const params = new URL((await request).url()).searchParams;
+  expect(params.get("maxAmount")).toBe("6000");
+  expect(params.get("cashFlowInclusion")).toBe("all");
+  await page.goBack();
+  await expect(range).toBeVisible();
+  await page.goForward();
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "金額", exact: true }).click();
+  await expect(amount.getByLabel("最低金額")).toHaveValue("5000");
+  await amount.getByRole("button", { name: "關閉金額篩選" }).click();
+  await page.getByRole("button", { name: "篩選", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "搜尋篩選" });
+  const included = page.waitForRequest(
+    (req) =>
+      new URL(req.url()).searchParams.get("cashFlowInclusion") === "included",
+  );
+  await sheet.getByLabel("搜尋收支統計").selectOption("included");
+  await included;
+  await sheet.getByRole("button", { name: "查看結果" }).click();
+  await expect(page.getByRole("button", { name: "計入收支 ×" })).toBeVisible();
+  await page.getByRole("button", { name: "$5,000 ～ $6,000 ×" }).click();
+  await page.setViewportSize(viewport);
+  await expect(range).toBeVisible();
   await search.fill("測試");
   await search.press("Enter");
   const results = page.getByRole("region", { name: "活動搜尋" });
