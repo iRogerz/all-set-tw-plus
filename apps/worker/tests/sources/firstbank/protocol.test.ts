@@ -55,6 +55,25 @@ function accountIdFor(
 }
 
 describe("第一銀行交易明細", () => {
+  it("只保留明確標示的對方帳號末碼，補上備註不改交易識別", () => {
+    const parse = (memo: string) =>
+      parseFirstbankData(
+        {
+          depositOverviewHtml,
+          transactionHistoryHtml: transactionPage(ILEO_ACCOUNT, "5").replace(
+            "合成匯款",
+            memo,
+          ),
+        },
+        NOW,
+      ).bankTransactions[0]!;
+    const before = parse("訂單 123456789");
+    const after = parse("對方帳號：00123456789");
+    expect(before.counterparty).toBeUndefined();
+    expect(after.sourceId).toBe(before.sourceId);
+    expect(after.counterparty).toBe("對方帳號末碼 56789");
+    expect(JSON.stringify(after)).not.toContain("00123456789");
+  });
   it("說明文字排在帳號前面時，多個存款帳戶仍依頁面帳號對應明細", () => {
     const result = parseFirstbankData(
       {

@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import {
+  readCompoundRule,
   CLASSIFICATION_RULE_FIELDS,
   CLASSIFICATION_RULE_OPERATORS,
   type AiClassificationStatusResponse,
@@ -41,27 +42,42 @@ const categorySchema = z.object({ categoryId: z.string().min(1).max(64) });
 const createCategorySchema = z.object({
   label: z.string().trim().min(1).max(24),
 });
-const createRuleSchema = z.object({
-  categoryId: z.string().min(1).max(64),
-  targetType: targetTypeSchema.optional(),
-  field: z.enum(CLASSIFICATION_RULE_FIELDS),
-  operator: z.enum(CLASSIFICATION_RULE_OPERATORS),
-  pattern: z.string().min(1).max(300),
-  priority: z.number().int().min(0).max(10_000).optional(),
-  description: z.string().max(500).optional(),
-  excludedFromCalculation: z.boolean().optional(),
-});
+function validPattern(input: { operator?: string; pattern?: string }) {
+  if (input.operator === "compound")
+    return !!input.pattern && !!readCompoundRule(input.pattern);
+  return !input.pattern || input.pattern.length <= 300;
+}
+const createRuleSchema = z
+  .object({
+    overrideTransactionId: z.string().min(1).max(1024).optional(),
+    categoryId: z.string().min(1).max(64),
+    targetType: targetTypeSchema.optional(),
+    field: z.enum(CLASSIFICATION_RULE_FIELDS),
+    operator: z.enum(CLASSIFICATION_RULE_OPERATORS),
+    pattern: z.string().min(1).max(3000),
+    priority: z.number().int().min(0).max(10_000).optional(),
+    description: z.string().max(500).optional(),
+    excludedFromCalculation: z.boolean().optional(),
+  })
+  .refine(validPattern)
+  .refine(
+    (input) =>
+      !input.overrideTransactionId ||
+      (input.operator === "compound" &&
+        input.targetType === "bank_transaction"),
+  );
 const updateRuleSchema = z
   .object({
     categoryId: z.string().min(1).max(64).optional(),
     operator: z.enum(CLASSIFICATION_RULE_OPERATORS).optional(),
-    pattern: z.string().min(1).max(300).optional(),
+    pattern: z.string().min(1).max(3000).optional(),
     priority: z.number().int().min(0).max(10_000).optional(),
     enabled: z.boolean().optional(),
     description: z.string().max(500).nullable().optional(),
     excludedFromCalculation: z.boolean().optional(),
   })
-  .refine((body) => Object.keys(body).length > 0);
+  .refine((body) => Object.keys(body).length > 0)
+  .refine(validPattern);
 const reorderRulesSchema = z.object({
   ruleIds: z
     .array(z.string().min(1).max(128))
@@ -274,11 +290,19 @@ function registerClassificationRoutes(api: Hono<AppBindings>) {
     ),
     async (c) => {
       try {
-        await editClassificationRule(
-          c.env.DB,
-          c.req.param("ruleId"),
-          c.req.valid("json"),
-        );
+        const input = c.req.valid("json");
+        const ruleId = c.req.param("ruleId");
+        if (input.pattern !== undefined && !input.operator) {
+          const existing = (await getClassificationRules(c.env.DB)).find(
+            (rule) => rule.id === ruleId,
+          );
+          if (
+            existing?.operator === "compound" &&
+            !readCompoundRule(input.pattern)
+          )
+            return jsonError("INVALID_REQUEST", "Invalid compound rule.", 400);
+        }
+        await editClassificationRule(c.env.DB, ruleId, input);
         return c.json({ success: true });
       } catch (error) {
         return classificationServiceError(error);

@@ -4,9 +4,6 @@ export type { ActivityItem } from "@taiwan-fin-hub/shared";
 export interface PendingCategoryUpdate {
   item: ActivityItem;
   categoryId: string;
-  addRule: boolean;
-  pattern: string;
-  operator: "contains" | "equals";
 }
 
 export interface CategoryUpdateInput {
@@ -14,7 +11,7 @@ export interface CategoryUpdateInput {
   categoryId: string;
   addRule: boolean;
   pattern: string;
-  operator: "contains" | "equals";
+  operator: "compound";
 }
 
 export interface PendingCalculationUpdate {

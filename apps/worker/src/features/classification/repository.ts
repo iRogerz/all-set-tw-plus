@@ -213,6 +213,7 @@ export async function classificationCategoryExists(
 export async function insertClassificationRule(
   db: D1Database,
   input: {
+    overrideTransactionId?: string;
     id: string;
     categoryId: string;
     targetType: string | null;
@@ -225,25 +226,35 @@ export async function insertClassificationRule(
     now: string;
   },
 ) {
-  await createDrizzle(db)
-    .insert(rules)
-    .values({
-      id: input.id,
-      categoryId: input.categoryId,
-      targetType: input.targetType,
-      field: input.field,
-      operator: input.operator,
-      pattern: input.pattern,
-      priority: input.priority,
-      enabled: 1,
-      isSystem: 0,
-      source: "user",
-      description: input.description,
-      excludedFromCalculation: input.excludedFromCalculation ? 1 : 0,
-      createdAt: input.now,
-      updatedAt: input.now,
-    })
-    .run();
+  const database = createDrizzle(db);
+  const insert = database.insert(rules).values({
+    id: input.id,
+    categoryId: input.categoryId,
+    targetType: input.targetType,
+    field: input.field,
+    operator: input.operator,
+    pattern: input.pattern,
+    priority: input.priority,
+    enabled: 1,
+    isSystem: 0,
+    source: "user",
+    description: input.description,
+    excludedFromCalculation: input.excludedFromCalculation ? 1 : 0,
+    createdAt: input.now,
+    updatedAt: input.now,
+  });
+  if (input.overrideTransactionId) {
+    const update = database
+      .update(overrides)
+      .set({ categoryId: input.categoryId, updatedAt: input.now })
+      .where(
+        and(
+          eq(overrides.targetType, "bank_transaction"),
+          eq(overrides.targetId, input.overrideTransactionId),
+        ),
+      );
+    await database.batch([insert, update]);
+  } else await insert.run();
 }
 
 export async function updateClassificationRule(

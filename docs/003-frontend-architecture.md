@@ -20,6 +20,8 @@ apps/web/src/
 
 交易詳情由 `TransactionSummary` 呈現分類、金額與入帳狀態，沿用 `ActivityAmount` 的外幣換算與隱私遮罩。帳戶清冊共用 `AccountDisclosure` 控制展開動畫，載入時以 `FinanceSkeleton` 提示進度。兩者皆遵循減少動態效果偏好。
 
+交易明細的 `CategoryUpdateDialog` 提供分類搜尋、近期手動分類及多條件規則預覽。與設定頁共用 `RuleConditions`，使用 `shared/activity/compound-rule.ts` 比對已載入交易，筆數不代表實際變更數。自訂顯示名稱不覆寫銀行摘要。
+
 ## 相依方向
 
 `apps/web/src/shared/` 提供前端共用 UI 與工具；根目錄的 `shared/` 提供前後端共用契約與純邏輯，透過 `@taiwan-fin-hub/shared` 引用。

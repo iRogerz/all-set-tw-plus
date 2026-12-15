@@ -6,6 +6,7 @@ export * from "./api/errors";
 export * from "./api/activity";
 export * from "./api/bank";
 export * from "./api/classification";
+export * from "./activity/compound-rule";
 export * from "./api/connectors";
 export * from "./api/manual-transactions";
 export * from "./api/notifications";

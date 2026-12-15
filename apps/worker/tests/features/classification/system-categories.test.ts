@@ -4,6 +4,8 @@ import { createTestD1, readMigrations } from "../../helpers/d1";
 import {
   classificationOverrideLookupIds,
   classifyTransactions,
+  createClassificationRule,
+  setClassificationOverride,
   type ClassifiedTransaction,
 } from "../../../src/features/classification/service";
 import {
@@ -223,4 +225,84 @@ describe("回饋與捐款系統分類（隔離 D1）", () => {
       politicalDca: { categoryId: "donation", excluded: false },
     });
   });
+});
+
+it("同名轉帳依幣別、方向、金額、日期及對象分類，保留其他單筆覆寫", async () => {
+  const { binding: db, mf } = await createTestD1();
+  try {
+    const base = {
+      description: "定期付款",
+      connectorId: "firstbank",
+      accountId: "a",
+      sourceId: "s",
+      postedDate: "2026-09-08",
+      amount: -1200,
+      currency: "TWD",
+      counterparty: "對方帳號末碼 98765",
+    };
+    const pattern = JSON.stringify({
+      mode: "equals",
+      text: "定期付款",
+      keyword: "末碼",
+      counterparty: "98765",
+      min: 1100,
+      max: 1200,
+      firstDay: 7,
+      lastDay: 8,
+      direction: "expense",
+      currency: "TWD",
+      accountId: "a",
+      connectorId: "firstbank",
+      alias: "訂餐",
+    });
+    await createClassificationRule(db, {
+      categoryId: "investment",
+      field: "any_text",
+      operator: "contains",
+      pattern: "定期付款",
+    });
+    for (const id of ["selected", "manual"])
+      await setClassificationOverride(db, "bank_transaction", id, "other");
+    await createClassificationRule(db, {
+      categoryId: "food",
+      field: "any_text",
+      operator: "compound",
+      pattern,
+      priority: 10000,
+      overrideTransactionId: "selected",
+    });
+    const result = await classifyWithDb(db, [
+      { ...base, id: "selected" },
+      { ...base, id: "manual" },
+      { ...base, id: "future", postedDate: "2026-10-07", amount: -1100 },
+      ...[
+        { amount: -1300 },
+        { amount: 1200 },
+        { accountId: "b" },
+        { connectorId: "other" },
+        { currency: "USD" },
+        { postedDate: "2026-09-09" },
+        { counterparty: null },
+      ].map((part, i) => ({ ...base, ...part, id: String(i) })),
+    ]);
+    expect(result.get("future")).toMatchObject({
+      categoryId: "food",
+      displayName: "訂餐",
+      source: "user_rule",
+    });
+    expect(result.get("selected")).toMatchObject({
+      categoryId: "food",
+      displayName: "訂餐",
+      source: "override",
+    });
+    expect(result.get("manual")).toEqual({
+      categoryId: "other",
+      source: "override",
+      label: "未分類",
+    });
+    for (let i = 0; i < 7; i++)
+      expect(result.get(String(i))?.categoryId).toBe("investment");
+  } finally {
+    await mf.dispose();
+  }
 });

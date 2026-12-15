@@ -12,11 +12,13 @@
     item,
     rates,
     exchangeRates,
+    onCategory,
     children,
   }: {
     item: ActivityItem;
     rates: Record<string, number>;
     exchangeRates?: ExchangeRateRow[];
+    onCategory?: () => void;
     children: Snippet;
   } = $props();
   const amount = $derived(activityDisplayAmount(item));
@@ -25,14 +27,24 @@
 <section
   class="rounded-2xl border border-ink/5 bg-gradient-to-b from-steel/8 to-paper/60 p-4 text-center [overflow-wrap:anywhere]"
 >
-  <div class="flex items-center justify-center gap-2">
+  {#snippet badge()}
     <CategoryIcon categoryId={item.categoryId} />
     <CategoryBadge
       label={item.category}
       categoryId={item.categoryId}
       ai={item.classificationSource === "ai"}
     />
-  </div>
+  {/snippet}
+  {#if onCategory}
+    <button
+      type="button"
+      class="mx-auto flex min-h-11 items-center justify-center gap-2 rounded-full px-2 hover:bg-ink/5"
+      aria-label="選擇交易分類"
+      onclick={onCategory}>{@render badge()}</button
+    >
+  {:else}
+    <div class="flex items-center justify-center gap-2">{@render badge()}</div>
+  {/if}
   <h3 class="mt-3 text-base font-semibold leading-snug">{item.title}</h3>
   <p
     class="mt-1 text-3xl font-semibold tracking-tight tabular-nums {item.excludedFromCalculation

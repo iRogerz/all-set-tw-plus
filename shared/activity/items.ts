@@ -25,6 +25,7 @@ export interface ActivityTransaction extends MatchingTransaction {
   excludedFromCalculation?: boolean;
   note?: string | null;
   classification?: {
+    displayName?: string;
     label: string;
     categoryId: string;
     source: ActivityItem["classificationSource"];
@@ -138,8 +139,13 @@ export function buildActivityItems(
         source: isCard ? ("card" as const) : ("bank" as const),
         date: invoiceTime ?? t.authorizedAt ?? t.postedDate ?? "",
         dateHasTime: hasAuthorizationTime || invoiceTime != null,
-        title: t.description ?? t.counterparty ?? "銀行交易",
+        title:
+          t.classification?.displayName ??
+          t.description ??
+          t.counterparty ??
+          "銀行交易",
         searchText: [
+          t.classification?.displayName ? t.description : undefined,
           t.counterparty,
           matchedInvoice?.sellerName,
           matchedInvoice ? "電子發票" : undefined,

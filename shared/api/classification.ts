@@ -12,6 +12,7 @@ export const CLASSIFICATION_RULE_OPERATORS = [
   "equals",
   "starts_with",
   "regex",
+  "compound",
 ] as const;
 
 export type ClassificationRuleOperator =

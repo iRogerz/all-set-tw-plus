@@ -479,6 +479,7 @@ ATM 提款因此不會和之後的現金支出重複計算：現金轉入與銀�
 
 - 只需帳戶與餘額的頁面使用 `GET /api/bank/accounts`，不載入交易、轉帳配對與分類。
 - 資料來源卡片的設定狀態沿用 `/api/sync-jobs` 的 `configured`，開啟連接器詳情時才讀取 `/api/connectors/:connectorId/settings`。
+- 多條件分類使用 `classification_rules.operator = compound`，將條件與別名序列化至既有 pattern 欄位。每次分類先解析一次，與前端預覽共用比對器。日期取入帳日，缺少時取授權日期。金額比對原幣絕對值。規則按原優先順序，手動分類保留，分類相同才採用命中規則的別名。變更當筆已有的手動分類時，規則建立與該筆覆寫更新在同一 D1 batch。搜尋候選日期涵蓋別名，最終仍按實際分類結果過濾。
 - 銀行交易分類時，分類規則與第一輪查詢並行，當頁的分類覆寫、轉帳候選與退費候選也並行；只有頁面外的候選需要再查一次覆寫。退費候選依信用卡帳戶走 `idx_bank_transactions_account_posted_date`，只在當頁有信用卡正數交易時查詢。
 - Cloudflare Access 公鑰只快取在 isolate 記憶體（Access 後方的 Worker 無法使用 Cache API），同一 isolate 的並行請求共用同一次下載與匯入後的金鑰。
 

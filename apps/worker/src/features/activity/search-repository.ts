@@ -68,6 +68,8 @@ export async function findActivitySearchDays(
         ${amountOnly ? sql`AND (txn.currency <> 'TWD' OR (${amountRange(sql`txn.amount`)}))` : sql.empty()}
         AND account.canonical_account_id IS NULL AND (txn.status <> 'pending' OR txn.matched_transaction_id IS NULL) AND (
         EXISTS (SELECT 1 FROM classification_categories WHERE instr(lower(label), ${q}) > 0)
+        OR EXISTS (SELECT 1 FROM classification_rules WHERE enabled=1 AND operator='compound'
+          AND instr(lower(CASE WHEN json_valid(pattern) THEN json_extract(pattern,'$.alias') END), ${q}) > 0)
         OR instr(lower(COALESCE(txn.description, '') || ' ' || COALESCE(txn.counterparty, '') || ' ' ||
           COALESCE(account.institution_name, '') || ' ' || COALESCE(account.account_name, '') || ' ' ||
           COALESCE(account.account_last4, '') || ' ' || COALESCE(preference.note, '') || ' 銀行 信用卡'), ${q}) > 0

@@ -26,6 +26,9 @@
     ClassificationCategoryRow,
     ClassificationRuleRow,
   } from "@/data/classification/types";
+  import RuleConditions from "@/shared/ui/RuleConditions.svelte";
+  import { moneyState } from "@/shared/state/money-visibility.svelte";
+  import { readCompoundRule, type CompoundRule } from "@taiwan-fin-hub/shared";
   import type { ClassificationRuleOperator } from "@taiwan-fin-hub/shared";
 
   type EditableRule = {
@@ -43,6 +46,7 @@
     equals: "完全等於",
     starts_with: "開頭為",
     regex: "符合正規表示式",
+    compound: "多條件",
   } satisfies Record<ClassificationRuleOperator, string>;
   function operatorLabel(operator: string) {
     return (
@@ -86,6 +90,10 @@
   });
   let showCategoryForm = $state(false);
   let categoryName = $state("");
+  let conditions = $state<CompoundRule>();
+  const validEdit = $derived(
+    !conditions || !!readCompoundRule(JSON.stringify(conditions)),
+  );
   let editingRule = $state<EditableRule | undefined>();
   const hasRuleDraft = $derived(
     newRule.pattern.trim().length > 0 ||
@@ -94,6 +102,8 @@
   );
 
   function startEditing(rule: ClassificationRuleRow) {
+    conditions =
+      rule.operator === "compound" ? readCompoundRule(rule.pattern) : undefined;
     editingRule = {
       id: rule.id,
       categoryId: rule.categoryId,
@@ -155,7 +165,7 @@
     mutationFn: (rule: EditableRule) =>
       api.put(`/api/classification/rules/${rule.id}`, {
         categoryId: rule.categoryId,
-        pattern: rule.pattern,
+        pattern: conditions ? JSON.stringify(conditions) : rule.pattern,
         operator: rule.operator,
         excludedFromCalculation: rule.excludedFromCalculation,
       }),
@@ -295,7 +305,7 @@
       <div>
         <h3 class="text-base font-semibold">自訂分類規則</h3>
         <p class="mt-1 text-sm text-muted-foreground">
-          建立、排序與編輯自己的關鍵字分類規則。
+          可在這裡新增關鍵字規則、調整順序。多條件規則請從交易明細點選分類建立。
         </p>
       </div>
       <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -421,7 +431,8 @@
                 class="rounded-lg border border-border bg-muted/30 p-4"
                 onsubmit={(event) => {
                   event.preventDefault();
-                  if (editingRule?.pattern.trim()) update.mutate(editingRule);
+                  if (validEdit && editingRule?.pattern.trim())
+                    update.mutate(editingRule);
                 }}
               >
                 <div
@@ -435,19 +446,27 @@
                       {/each}
                     </Select>
                   </label>
-                  <label class="grid gap-1.5 font-medium">
-                    條件
-                    <Select bind:value={editingRule.operator}>
-                      <option value="contains">包含</option>
-                      <option value="equals">完全等於</option>
-                      <option value="starts_with">開頭為</option>
-                      <option value="regex">符合正規表示式</option>
-                    </Select>
-                  </label>
-                  <label class="grid gap-1.5 font-medium">
-                    關鍵字
-                    <Input bind:value={editingRule.pattern} />
-                  </label>
+                  {#if conditions}
+                    <div class="md:col-span-2 min-w-0">
+                      <RuleConditions bind:rule={conditions} />
+                      {#if !validEdit}<p class="mt-2 text-coral">
+                          請確認名稱、金額及日期範圍
+                        </p>{/if}
+                    </div>
+                  {:else}
+                    <label class="grid gap-1.5 font-medium">
+                      條件
+                      <Select bind:value={editingRule.operator}>
+                        <option value="contains">包含</option>
+                        <option value="equals">完全等於</option>
+                        <option value="starts_with">開頭為</option>
+                        <option value="regex">符合正規表示式</option>
+                      </Select>
+                    </label>
+                    <label class="grid gap-1.5 font-medium">
+                      關鍵字
+                      <Input bind:value={editingRule.pattern} />
+                    </label>{/if}
                 </div>
                 <div
                   class="mt-4 flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center"
@@ -473,7 +492,9 @@
                     <Button
                       type="submit"
                       variant="primary"
-                      disabled={!editingRule.pattern.trim() || update.isPending}
+                      disabled={!validEdit ||
+                        !editingRule.pattern.trim() ||
+                        update.isPending}
                     >
                       {update.isPending ? "儲存中…" : "儲存變更"}
                     </Button>
@@ -511,7 +532,35 @@
                     {/if}
                   </div>
                   <p class="mt-1.5 break-words text-foreground/80">
-                    {operatorLabel(rule.operator)}「{rule.pattern}」
+                    {#if rule.operator === "compound"}
+                      {@const c = readCompoundRule(rule.pattern)}
+                      {#if c}
+                        {c.alias ? c.alias + " · " : ""}名稱{operatorLabel(
+                          c.mode,
+                        )}「{c.text}」
+                        {#if c.fromDate}
+                          · {c.fromDate} 起{/if}{#if c.keyword}
+                          · 另含「{c.keyword}」{/if}
+                        {#if c.counterparty}
+                          · 對象含「{c.counterparty}」{/if}
+                        {#if c.connectorId}
+                          · {c.connectorId}{/if}
+                        {#if c.accountId}
+                          · 限定原帳戶{/if}
+                        {#if c.direction}
+                          · {c.direction === "expense" ? "支出" : "收入"}{/if}
+                        {#if c.currency}
+                          · {c.currency}{/if}
+                        {#if c.min != null || c.max != null}
+                          {moneyState.hidden
+                            ? "••••"
+                            : c.min === c.max
+                              ? c.min
+                              : (c.min ?? 0) + "～" + (c.max ?? "不限")}{/if}
+                        {#if c.firstDay || c.lastDay}
+                          · 每月 {c.firstDay ?? 1}～{c.lastDay ?? 31} 日{/if}
+                      {:else}規則格式有誤{/if}
+                    {:else}{operatorLabel(rule.operator)}「{rule.pattern}」{/if}
                   </p>
                 </div>
                 {#if !rule.isSystem}

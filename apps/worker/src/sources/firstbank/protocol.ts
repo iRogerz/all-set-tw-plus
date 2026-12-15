@@ -165,6 +165,7 @@ type TransactionHeader = {
   currency?: number;
   type?: number;
   status?: number;
+  partyAccount?: number;
   memo?: number;
   summary?: number;
 };
@@ -502,6 +503,7 @@ function parseTransactionHistoryHtml(
         amount: parsed.amount,
         currency,
         description: parsed.description,
+        ...(parsed.counterparty ? { counterparty: parsed.counterparty } : {}),
         status: parsed.status,
         raw: {
           accountLast4: account.accountLast4,
@@ -578,6 +580,7 @@ function parseTransactionHeader(
       /txtype/,
     ]),
     status: findHeaderIndex(labels, [/交易狀態/, /^狀態$/, /^status$/]),
+    partyAccount: findHeaderIndex(labels, [/^(?:對方|收款|轉入|匯款人)帳號$/]),
     memo: findHeaderIndex(labels, [
       /備註/,
       /說明/,
@@ -605,6 +608,7 @@ function parseTransactionRow(
       postedDate: string;
       authorizedAt: string;
       description: string;
+      counterparty?: string;
       status: "pending" | "posted";
     }
   | undefined {
@@ -628,6 +632,13 @@ function parseTransactionRow(
   const memo = textAt(cells, header.memo);
   const summary = textAt(cells, header.summary);
   const description = summary || memo || type || "第一銀行帳戶交易";
+  // Never treat the page account number or an arbitrary numeric memo as a payee.
+  const partyAccount =
+    textAt(cells, header.partyAccount) ||
+    memo.match(/(?:對方|收款|匯款人)帳號[：:\s]*([0-9*Xx-]+)/)?.[1];
+  const suffix = partyAccount
+    ?.replace(/[-\s]/g, "")
+    .match(/^[0-9*Xx]*?(\d{4,5})$/)?.[1];
   const statusText = textAt(cells, header.status);
   return {
     amount,
@@ -642,6 +653,7 @@ function parseTransactionRow(
     postedDate: date.date,
     authorizedAt: date.dateTime,
     description,
+    counterparty: suffix ? `對方帳號末碼 ${suffix}` : undefined,
     status: /待處理|處理中|未入帳|圈存|pending|processing/i.test(statusText)
       ? "pending"
       : "posted",

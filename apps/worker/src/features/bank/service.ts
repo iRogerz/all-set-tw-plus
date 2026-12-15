@@ -273,6 +273,11 @@ async function presentBankTransactions(
     classificationMap = classifyTransactions(
       transactionsForClassification.map((transaction) => ({
         id: transaction.id,
+        accountId: transaction.accountId,
+        connectorId: transaction.connectorId,
+        currency: transaction.currency,
+        postedDate: transaction.postedDate,
+        authorizedAt: transaction.authorizedAt,
         description: transaction.description,
         counterparty: transaction.counterparty,
         sourceId: transaction.sourceId,

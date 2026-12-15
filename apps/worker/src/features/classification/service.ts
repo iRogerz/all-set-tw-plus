@@ -1,4 +1,7 @@
+import { matchesCompoundRule, readCompoundRule } from "@taiwan-fin-hub/shared";
+
 export type ClassificationResult = {
+  displayName?: string;
   categoryId: string;
   label: string;
   source:
@@ -17,6 +20,11 @@ export type ClassificationResult = {
 };
 
 export type ClassifiedTransaction = {
+  accountId?: string;
+  connectorId?: string;
+  currency?: string;
+  postedDate?: string | null;
+  authorizedAt?: string | null;
   id: string;
   description?: string | null;
   counterparty?: string | null;
@@ -46,6 +54,10 @@ export function matchesClassificationRule(
   rule: { field: string; operator: string; pattern: string },
   transaction: ClassifiedTransaction,
 ) {
+  if (rule.operator === "compound") {
+    const parsed = readCompoundRule(rule.pattern);
+    return !!parsed && matchesCompoundRule(parsed, transaction);
+  }
   // Source IDs often embed hashes, where short keywords such as "fee" match
   // by chance; only the source_id field matches them.
   const anyText = [transaction.description, transaction.counterparty]
@@ -104,10 +116,15 @@ export function classifyTransactions(
     ]),
   );
   const result = new Map<string, ClassificationResult>();
+  const compound = new Map(
+    rules
+      .filter((r) => r.operator === "compound")
+      .map((r) => [r.id, readCompoundRule(r.pattern)]),
+  );
 
   for (const transaction of transactions) {
     const override = overrideMap.get(normalizeOverrideId(transaction.id));
-    if (override) {
+    if (override && !compound.size) {
       result.set(transaction.id, {
         categoryId: override.category_id,
         label: override.label,
@@ -147,8 +164,15 @@ export function classifyTransactions(
             transaction.amount <= 0))
       )
         continue;
-      if (!matchesClassificationRule(rule, transaction)) continue;
+      const conditions = compound.get(rule.id);
+      if (
+        rule.operator === "compound"
+          ? !conditions || !matchesCompoundRule(conditions, transaction)
+          : !matchesClassificationRule(rule, transaction)
+      )
+        continue;
       matched = {
+        ...(conditions?.alias ? { displayName: conditions.alias } : {}),
         categoryId: rule.category_id,
         label: rule.label,
         source: rule.is_system ? "system_rule" : "user_rule",
@@ -159,7 +183,21 @@ export function classifyTransactions(
     }
     result.set(
       transaction.id,
-      matched ?? { categoryId: "other", label: "未分類", source: "fallback" },
+      override
+        ? {
+            categoryId: override.category_id,
+            label: override.label,
+            source: "override",
+            ...(matched?.displayName &&
+            override.category_id === matched.categoryId
+              ? { displayName: matched.displayName }
+              : {}),
+          }
+        : (matched ?? {
+            categoryId: "other",
+            label: "未分類",
+            source: "fallback",
+          }),
     );
   }
 
@@ -243,6 +281,7 @@ export function removeClassificationOverride(
 }
 
 export type CreateClassificationRuleInput = {
+  overrideTransactionId?: string;
   categoryId: string;
   targetType?: string;
   field: string;
@@ -262,6 +301,7 @@ export async function createClassificationRule(
   }
   const id = `user:${crypto.randomUUID()}`;
   await insertClassificationRule(db, {
+    overrideTransactionId: input.overrideTransactionId,
     id,
     categoryId: input.categoryId,
     targetType: input.targetType ?? null,

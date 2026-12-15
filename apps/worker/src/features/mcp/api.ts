@@ -74,7 +74,7 @@ const ENDPOINT_NOTES: Record<string, string> = {
   "GET /classification/categories": "分類清單。",
   "POST /classification/categories": "新增分類。body：label（最多 24 字）。",
   "GET /classification/rules": "分類規則。",
-  "POST /classification/rules": `新增分類規則。body：categoryId、field（${CLASSIFICATION_RULE_FIELDS.join("、")}）、operator（${CLASSIFICATION_RULE_OPERATORS.join("、")}）、pattern、priority?（0–10000）、description?、excludedFromCalculation?、targetType?（bank_transaction）。`,
+  "POST /classification/rules": `新增分類規則。compound 的 pattern 為 JSON 字串，必填 text 和 mode（equals、contains、starts_with），選填 keyword、counterparty、connectorId、accountId、direction（income、expense）、currency、min、max（原幣正數範圍，須指定 currency）、firstDay、lastDay、fromDate、alias。body：categoryId、field（${CLASSIFICATION_RULE_FIELDS.join("、")}）、operator（${CLASSIFICATION_RULE_OPERATORS.join("、")}）、pattern、priority?（0–10000）、description?、excludedFromCalculation?、targetType?（bank_transaction）。`,
   "PUT /classification/rules/:ruleId":
     "修改分類規則。body 為 categoryId、operator、pattern、priority、enabled、description（可為 null）、excludedFromCalculation 的任意非空子集。",
   "DELETE /classification/rules/:ruleId": "刪除分類規則。",

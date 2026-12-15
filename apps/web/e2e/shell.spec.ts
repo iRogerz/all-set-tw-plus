@@ -894,3 +894,68 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
     "POST /api/connectors/cathaybk/sync",
   ]);
 });
+
+test("同名轉帳按原幣金額預覽並儲存分類及別名", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const month = new Date().toISOString().slice(0, 7);
+  const transactions = [-1200, -2300, -1200].map((amount, index) => ({
+    id: "record" + index,
+    sourceId: "source" + index,
+    accountId: "deposit",
+    connectorId: "firstbank",
+    accountName: "合成活存",
+    institutionName: "測試銀行",
+    amount,
+    currency: "TWD",
+    description: "定期付款",
+    postedDate: month + "-0" + (index + 1),
+    status: "posted",
+    classification: {
+      categoryId: "other",
+      label: "未分類",
+      source: "fallback",
+    },
+  }));
+  await page.route(
+    (url) => url.pathname === "/api/bank",
+    (route) => route.fulfill({ json: { accounts: [], transactions } }),
+  );
+  await page.goto("/#/activity");
+  const detail = page
+    .getByRole("button", { name: "查看 定期付款 活動詳情" })
+    .first();
+  await detail.click();
+  await page.getByRole("button", { name: "更新 定期付款 分類" }).click();
+  await page.getByRole("searchbox", { name: "搜尋分類" }).fill("餐");
+  await page.getByRole("button", { name: "餐飲", exact: true }).click();
+  await page.getByRole("button", { name: "建立自動規則" }).click();
+  await page.getByLabel("自訂顯示名稱").fill("訂餐");
+  await expect(page.getByText("已載入的交易中有 2 筆符合")).toBeVisible();
+  await page
+    .getByRole("dialog", { name: "自動分類規則" })
+    .getByLabel("最高金額")
+    .fill("100");
+  await expect(page.getByRole("button", { name: /儲存規則/ })).toBeDisabled();
+  await page
+    .getByRole("dialog", { name: "自動分類規則" })
+    .getByLabel("最高金額")
+    .fill("1200");
+  const saved = page.waitForRequest(
+    (r) =>
+      r.method() === "POST" && r.url().endsWith("/api/classification/rules"),
+  );
+  await page.getByRole("button", { name: /儲存規則/ }).click();
+  const body = (await saved).postDataJSON();
+  expect(body).toMatchObject({ categoryId: "food", operator: "compound" });
+  expect(JSON.parse(body.pattern)).toMatchObject({
+    alias: "訂餐",
+    min: 1200,
+    max: 1200,
+    accountId: "deposit",
+    currency: "TWD",
+    direction: "expense",
+  });
+  await expect(page.getByRole("dialog", { name: "自動分類規則" })).toHaveCount(
+    0,
+  );
+});

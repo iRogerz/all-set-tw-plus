@@ -94,6 +94,7 @@ export interface BankTransactionResponse {
   /** 使用者為這筆交易寫的備註；沒有備註時為 null。 */
   note?: string | null;
   classification?: {
+    displayName?: string;
     categoryId: string;
     label: string;
     source:

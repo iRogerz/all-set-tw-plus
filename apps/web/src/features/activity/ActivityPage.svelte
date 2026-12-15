@@ -34,7 +34,7 @@
 
   import Badge from "@/shared/ui/Badge.svelte";
   import Input from "@/shared/ui/Input.svelte";
-  import Select from "@/shared/ui/Select.svelte";
+
   import TabsList from "@/shared/ui/TabsList.svelte";
   import TabsTrigger from "@/shared/ui/TabsTrigger.svelte";
   import {
@@ -80,6 +80,7 @@
     ActivityItem,
     CalculationUpdateInput,
     PendingCalculationUpdate,
+    CategoryUpdateInput,
     PendingCategoryUpdate,
   } from "./model/types";
   import {
@@ -814,27 +815,34 @@
     );
   });
   const categoryMutation = createMutation(() => ({
-    mutationFn: async (payload: {
-      transactionId: string;
-      categoryId: string;
-      addRule: boolean;
-      pattern: string;
-      operator: "contains" | "equals";
-    }) => {
-      await api.put(
-        `/api/classification/overrides/bank_transaction/${payload.transactionId}`,
-        { categoryId: payload.categoryId },
+    mutationFn: async (payload: CategoryUpdateInput) => {
+      const original = activityBankTransactions.find(
+        (t) => t.id === payload.transactionId,
       );
+      if (!payload.addRule) {
+        await api.put(
+          `/api/classification/overrides/bank_transaction/${payload.transactionId}`,
+          { categoryId: payload.categoryId },
+        );
+      }
       if (payload.addRule)
         await api.post("/api/classification/rules", {
           categoryId: payload.categoryId,
           targetType: "bank_transaction",
           field: "any_text",
           operator: payload.operator,
-          pattern: payload.pattern.trim(),
-          priority: 200,
-          description: "由活動頁建立",
+          pattern: payload.pattern,
+          priority: 10000,
+          overrideTransactionId:
+            original?.classification?.source === "override" &&
+            original.classification.categoryId !== payload.categoryId
+              ? payload.transactionId
+              : undefined,
+          description: "由交易明細建立的多條件規則",
         });
+    },
+    onError: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.bank });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.bank });
@@ -1016,15 +1024,9 @@
       showMappingNotice("已解除配對，兩筆活動將保持分開");
     },
   }));
-  function openCategory(item: ActivityItem, categoryId: string) {
-    if (item.transactionId && categoryId !== item.categoryId)
-      pending = {
-        item,
-        categoryId,
-        addRule: false,
-        pattern: item.classificationPattern ?? item.title,
-        operator: "contains",
-      };
+  function openCategory(item: ActivityItem) {
+    categoryMutation.reset();
+    pending = { item, categoryId: item.categoryId ?? "other" };
   }
   function chooseCategory(flow: "income" | "expense", category: string) {
     byCategory = false;
@@ -1134,6 +1136,7 @@
   function openDetail(item: ActivityItem) {
     manualDeleteConfirmKey = null;
     manualDeleteMutation.reset();
+    pending = null;
     detailKey = activityKey(item);
     // 明細有自己的 history entry，返回鍵與 iOS 主畫面 App 的系統右滑都會經 popstate 關閉；
     // 不要再加自訂右滑，否則兩種手勢會同時拖動畫面。
@@ -1912,6 +1915,9 @@
             class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-7 md:py-6"
           >
             <TransactionSummary
+              onCategory={transaction
+                ? () => detailItem && openCategory(detailItem)
+                : undefined}
               item={detailItem}
               rates={rateValues}
               exchangeRates={rates.data}
@@ -2077,19 +2083,16 @@
                           : "此來源目前不支援調整"}
                       </p>{/if}
                   </div>
-                  {#if detailItem.transactionId}<Select
+                  {#if transaction}<button
+                      type="button"
                       aria-label={`更新 ${detailItem.title} 分類`}
-                      class="h-11 w-40 shrink-0 font-medium text-steel"
-                      value={detailItem.categoryId}
-                      onchange={(event: Event) =>
-                        openCategory(
-                          detailItem,
-                          (event.currentTarget as HTMLSelectElement).value,
-                        )}
-                      >{#each categoryOptions as category (category.id)}<option
-                          value={category.id}>{category.label}</option
-                        >{/each}</Select
-                    >{:else}<CategoryBadge
+                      class="flex min-h-11 max-w-[60%] items-center gap-2 rounded-xl bg-steel/5 px-3 font-medium text-steel"
+                      onclick={() => openCategory(detailItem)}
+                    >
+                      <span class="truncate">{detailItem.category}</span><span
+                        aria-hidden="true">›</span
+                      >
+                    </button>{:else}<CategoryBadge
                       label={detailItem.category}
                       categoryId={detailItem.categoryId}
                       ai={detailItem.classificationSource === "ai"}
@@ -2194,11 +2197,11 @@
         </div>
       </div>
     {/if}
-    {#if pending}
+    {#if pending && detailItem && transactionForItem(pending.item)}
       <CategoryUpdateDialog
         update={pending}
         {categories}
-        matchCount={countMatches(pending)}
+        transactions={activityBankTransactions}
         submitting={categoryMutation.isPending}
         failed={categoryMutation.isError}
         onCancel={() => (pending = null)}
