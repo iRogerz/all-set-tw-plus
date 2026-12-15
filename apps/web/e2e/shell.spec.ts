@@ -810,3 +810,87 @@ test("keeps showing the cached overview when reopening while API requests fail",
   await expect(netWorth).toBeVisible();
   await expect(page.getByText("無法載入總覽")).toHaveCount(0);
 });
+
+test("我的集中排程報告與同步所有，略過忙碌來源並保留其他來源的送出結果", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requested: string[] = [];
+  await page.route(isApiPath("/api/bank/bills"), (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route(isApiPath("/api/runtime"), (route) =>
+    route.fulfill({ json: { demoMode: false } }),
+  );
+  await page.route(isApiPath("/api/notifications/config"), (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.route(isApiPath("/api/classification/ai"), (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
+  await page.route(isApiPath("/api/sync-reports/latest"), (route) =>
+    route.fulfill({
+      json: {
+        id: "batch",
+        completedAt: "2026-12-15T02:00:00Z",
+        status: "success",
+        sources: [],
+        sourceSummary: { total: 1, success: 1, failed: 0, needsUserAction: 0 },
+        newRecords: {
+          bankTransactions: 2,
+          invoices: 0,
+          investmentTransactions: 0,
+        },
+      },
+    }),
+  );
+  await page.route(isApiPath("/api/sync-jobs"), (route) =>
+    route.fulfill({
+      json: [
+        { connectorId: "tdcc", scope: "all", configured: true, running: true },
+        { connectorId: "max", scope: "all", configured: false },
+        { connectorId: "esun", scope: "all", configured: true },
+        { connectorId: "einvoice", scope: "all", configured: true },
+        { connectorId: "einvoice", scope: "all", configured: true },
+        { connectorId: "cathaybk", scope: "all", configured: true },
+      ],
+    }),
+  );
+  await page.route("**/api/connectors/*/sync", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    requested.push(req.method() + " " + path);
+    return path.includes("esun")
+      ? route.fulfill({
+          status: 503,
+          json: { error: { code: "BROWSER_BUSY", message: "稍後再試" } },
+        })
+      : route.fulfill({ status: 202, json: { queued: true } });
+  });
+  await page.goto("/#/overview");
+  await expect(page.getByText("本月收支", { exact: true })).toBeVisible();
+  const button = page.getByRole("button", { name: "同步所有" });
+  const report = page.getByRole("region", { name: "最近一次排程同步" });
+  await expect(report).toHaveCount(0);
+  await expect(button).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "主要導覽" })
+    .getByRole("button", { name: "我的", exact: true })
+    .click();
+  await expect(report).toBeVisible();
+  await expect(button).toBeEnabled();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await button.click();
+  expect(requested).toEqual([]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await button.click();
+  await expect(page.getByText(/本次已送出 2 個來源，略過 1 個/)).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "玉山銀行" }),
+  ).toBeVisible();
+  expect(requested).toEqual([
+    "POST /api/connectors/esun/sync",
+    "POST /api/connectors/einvoice/sync",
+    "POST /api/connectors/cathaybk/sync",
+  ]);
+});

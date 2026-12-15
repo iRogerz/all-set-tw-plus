@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SyncCenter from "./components/SyncCenter.svelte";
   import { tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { createQuery } from "@tanstack/svelte-query";
@@ -673,6 +674,12 @@
         </p>
       </section>
 
+      <SyncCenter
+        {api}
+        {demoMode}
+        jobs={syncJobRows}
+        unavailable={syncJobsState !== "ready"}
+      />
       <div
         class="grid min-w-0 gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]"
       >

@@ -54,7 +54,6 @@
     formatDateTime,
     rateMap,
   } from "@/shared/format/financial";
-  import LatestSyncReportCard from "./components/LatestSyncReportCard.svelte";
   import {
     PAYMENT_REMINDER_DAYS,
     collectPaymentReminders,
@@ -123,7 +122,7 @@
   } = $props();
 
   const sync = createAssetSync(() => api);
-  const { jobs, latestSyncReport } = sync;
+  const { jobs } = sync;
   const today = $derived(sync.today);
   const comparisonRange = $derived(monthRangeEndingAt(today.slice(0, 7), 2));
   const monthlyBank = createQuery(() =>
@@ -853,10 +852,5 @@
         {/if}
       </section>
     </div>
-    <LatestSyncReportCard
-      {api}
-      report={latestSyncReport.data}
-      loading={latestSyncReport.isPending}
-    />
   </div>
 {/if}

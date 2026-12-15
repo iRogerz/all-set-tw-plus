@@ -76,7 +76,7 @@
     {
       key: "bank" as const,
       label: "銀行與現金",
-      color: "var(--color-steel)",
+      color: "var(--allocation-bank)",
       available: summary.depositAccountCount > 0,
       value: summary.bankTotal,
       detail: `${summary.depositAccountCount} 個帳戶`,
@@ -84,7 +84,7 @@
     {
       key: "investments" as const,
       label: "投資",
-      color: "var(--chart-stock, #6574cd)",
+      color: "var(--allocation-stock)",
       available: summary.securityPositions.length > 0,
       value: summary.investmentTotal,
       detail: `${summary.holdingCount} 個持倉`,
@@ -94,7 +94,7 @@
           {
             key: "crypto" as const,
             label: "加密貨幣",
-            color: "var(--chart-crypto, #c0703a)",
+            color: "var(--allocation-crypto)",
             available: true,
             value: summary.cryptoTotal,
             detail: `${summary.cryptoHoldingCount} 個持倉`,
@@ -104,7 +104,7 @@
     {
       key: "manual-assets" as const,
       label: "其他資產",
-      color: "var(--chart-manual, #b5853f)",
+      color: "var(--allocation-other)",
       available: summary.manualCount > 0,
       value: summary.manualTotal,
       detail: `${summary.manualCount} 筆`,
@@ -199,13 +199,16 @@
   <div class={trend && !expanded ? "hidden md:block" : ""}>
     {#if showShares}
       <div
-        class="mt-5 flex h-2 overflow-hidden rounded-full"
+        class="mt-5 flex h-2.5 overflow-hidden rounded-full"
         aria-hidden="true"
       >
         {#each allocation as item (item.key)}
           <span
             style:background-color={item.color}
             style:width={(100 * item.value) / summary.grossAssets + "%"}
+            style:box-shadow={item.value > 0
+              ? "inset -1px 0 var(--color-card)"
+              : undefined}
           ></span>
         {/each}
       </div>

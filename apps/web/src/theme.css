@@ -10,6 +10,10 @@
 }
 @layer utilities {
   :root:not([data-theme="dark"]) {
+    --allocation-bank: #00796b;
+    --allocation-stock: #5446ce;
+    --allocation-crypto: #db8200;
+    --allocation-other: #c02b67;
     --background: 195 20% 95%;
     --primary: 184 100% 24%;
     --secondary: 190 22% 94%;
@@ -18,6 +22,10 @@
     --ring: 184 100% 24%;
   }
   [data-theme="dark"] {
+    --allocation-bank: #32d6b3;
+    --allocation-stock: #a69bff;
+    --allocation-crypto: #ffbc43;
+    --allocation-other: #ff74aa;
     --color-moss: #50d9a3;
     --color-coral: #ff8991;
     --color-steel: #64d6dc;

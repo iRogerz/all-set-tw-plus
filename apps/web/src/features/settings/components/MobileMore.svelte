@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SyncCenter from "./SyncCenter.svelte";
   import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import {
     Bot,
@@ -10,7 +11,6 @@
     WalletCards,
   } from "@lucide/svelte";
   import Card from "@/shared/ui/Card.svelte";
-  import CardContent from "@/shared/ui/CardContent.svelte";
   import {
     canOfferInstallGuide,
     installState,
@@ -73,33 +73,31 @@
       class="w-fit rounded-full bg-steel/10 px-3 py-1 text-sm font-semibold text-steel"
       >Demo 資料</span
     >{/if}
-  <Card
-    ><CardContent class="pt-3.5"
-      ><p class="text-sm font-semibold text-subtle">資料健康度</p>
-      <p class="mt-2 text-2xl font-bold">
-        {#if jobsLoading}
-          同步狀態載入中…
-        {:else if jobsError}
-          無法載入同步狀態
-        {:else if configuredSources.length === 0}
-          尚未設定資料來源
-        {:else}
-          {healthy.length} / {configuredSources.length} 已設定來源正常
-        {/if}
+  <SyncCenter {api} {demoMode} {jobs} unavailable={jobsLoading || jobsError}>
+    <p class="text-sm font-semibold text-subtle">資料健康度</p>
+    <p class="mt-1 text-base font-bold">
+      {#if jobsLoading}
+        同步狀態載入中…
+      {:else if jobsError}
+        無法載入同步狀態
+      {:else if configuredSources.length === 0}
+        尚未設定資料來源
+      {:else}
+        {healthy.length} / {configuredSources.length} 來源正常
+      {/if}
+    </p>
+    {#if jobsError}
+      <p class="mt-2 text-sm font-semibold text-coral">請稍後再試。</p>
+    {:else if unhealthy.length}
+      <p class="mt-2 text-sm font-semibold text-coral">
+        {unhealthy.length} 個來源需要處理
       </p>
-      {#if jobsError}
-        <p class="mt-2 text-sm font-semibold text-coral">請稍後再試。</p>
-      {:else if unhealthy.length}
-        <p class="mt-2 text-sm font-semibold text-coral">
-          {unhealthy.length} 個來源需要處理
-        </p>
-      {:else if pending.length}
-        <p class="mt-2 text-sm font-semibold text-amber-700">
-          {pending.length} 個來源等待首次同步
-        </p>
-      {/if}</CardContent
-    ></Card
-  >
+    {:else if pending.length}
+      <p class="mt-2 text-sm font-semibold text-amber-700">
+        {pending.length} 個來源等待首次同步
+      </p>
+    {/if}
+  </SyncCenter>
   <AiClassificationCard
     {api}
     {demoMode}
