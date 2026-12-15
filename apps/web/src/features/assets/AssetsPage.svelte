@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AccountDisclosure from "./components/AccountDisclosure.svelte";
+  import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import { createQuery } from "@tanstack/svelte-query";
   import { ChevronRight } from "@lucide/svelte";
@@ -162,10 +164,7 @@
 </script>
 
 {#if loading}
-  <EmptyState
-    title="載入資產清冊中"
-    body="正在彙整銀行、信用卡、投資與其他資產。"
-  />
+  <FinanceSkeleton layout="assets" label="載入資產清冊中" />
 {:else if failed}
   <EmptyState
     alert
@@ -452,10 +451,10 @@
                     </small>
                   </span>
                   <ChevronRight
-                    class={`size-4 text-subtle transition ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
+                    class={`size-4 text-subtle transition-transform duration-200 motion-reduce:transition-none ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
                   />
                 </button>
-                {#if mobileExpandedKey === group.key}
+                <AccountDisclosure expanded={mobileExpandedKey === group.key}>
                   <div class="border-t border-ink/8 pb-5 pl-4 pt-3">
                     <InstitutionDetails
                       {group}
@@ -467,7 +466,7 @@
                       compact
                     />
                   </div>
-                {/if}
+                </AccountDisclosure>
               </div>
             {/each}
           </section>

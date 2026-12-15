@@ -297,7 +297,24 @@ test.beforeEach(async ({ page }) => {
 
 test("資產清冊區分待繳與未知金額，並可新增手動資產", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/bank/accounts*", async (route) => {
+    await ready;
+    await route.fallback();
+  });
   await page.goto("/#/assets");
+  const loading = page
+    .getByRole("status")
+    .filter({ hasText: "載入資產清冊中" });
+  try {
+    await expect(loading).toHaveCount(1);
+  } finally {
+    release();
+  }
+  await expect(loading).toHaveCount(0);
 
   await expect(
     page.getByRole("heading", { name: "資產清冊", exact: true }),
@@ -445,6 +462,14 @@ test("配置以總資產為分母，桌面選取清冊、手機從帳戶直接�
   ).toContainText("3.1%");
   await page.getByRole("button", { name: "隱藏金額" }).click();
   await expect(allocation).not.toContainText("%");
+  const bank = ledger.getByRole("button", { name: /^台新銀行/ });
+  await bank.click();
+  await expect(
+    ledger.getByText("薪轉戶", { exact: true }).first(),
+  ).toBeVisible();
+  await bank.click();
+  await expect(bank).toHaveAttribute("aria-expanded", "false");
+  await expect(ledger.getByText("薪轉戶", { exact: true })).toHaveCount(0);
   await allocation.getByRole("button", { name: /投資/ }).click();
   const title = ledger.getByRole("heading", { name: "投資", exact: true });
   await expect(title).toBeFocused();

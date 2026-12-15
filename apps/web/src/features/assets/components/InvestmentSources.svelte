@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AccountDisclosure from "./AccountDisclosure.svelte";
   import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import { ChevronRight } from "@lucide/svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -57,12 +58,12 @@
             : 'text-steel'}">{formatCurrency(group.totalTwd)}</strong
         >
         <ChevronRight
-          class="size-4 text-subtle transition-transform motion-reduce:transition-none {expanded
+          class="size-4 text-subtle transition-transform duration-200 motion-reduce:transition-none {expanded
             ? 'rotate-90'
             : ''}"
         />
       </button>
-      {#if expanded}
+      <AccountDisclosure {expanded}>
         <div class="border-t border-ink/8 pb-2 pl-3">
           {#if kind === "security"}
             <InvestmentWorkspace
@@ -85,7 +86,7 @@
             />
           {/if}
         </div>
-      {/if}
+      </AccountDisclosure>
     </div>
   {/each}
 </div>

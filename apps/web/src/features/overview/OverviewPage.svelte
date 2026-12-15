@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import {
     ChartNoAxesCombined,
     ChevronDown,
@@ -9,6 +10,7 @@
   import { createQuery } from "@tanstack/svelte-query";
   import {
     buildNetWorthChartData,
+    filterNetWorthTimeframe,
     NET_WORTH_DEFAULT_ASSETS,
   } from "./model/net-worth-chart";
   import MiniTrend from "./components/MiniTrend.svelte";
@@ -153,7 +155,10 @@
   const rates = createQuery(() => exchangeRatesQuery(() => api));
   const history = createQuery(() => netWorthHistoryQuery(() => api));
   const trend = $derived(
-    buildNetWorthChartData(history.data ?? [], NET_WORTH_DEFAULT_ASSETS, "1M"),
+    filterNetWorthTimeframe(
+      buildNetWorthChartData(history.data ?? [], NET_WORTH_DEFAULT_ASSETS),
+      "1M",
+    ),
   );
 
   // 本月到期的帳單通常屬於上一或上上期別。
@@ -528,7 +533,7 @@
 {/snippet}
 
 {#if loading}
-  <EmptyState title="載入總覽中" body="正在讀取最新紀錄。" />
+  <FinanceSkeleton layout="overview" label="載入總覽中" />
 {:else if failed}
   <EmptyState
     alert
@@ -649,11 +654,7 @@
         id="asset-history"
       >
         {#await chartPromise}
-          <div
-            class="flex h-[300px] items-center justify-center rounded-xl border border-ink/8 bg-paper text-sm text-subtle"
-          >
-            載入資產走勢圖中…
-          </div>
+          <FinanceSkeleton layout="chart" label="載入資產走勢圖中" />
         {:then chartModule}
           {@const NetWorthHistoryChart = chartModule.default}
           <NetWorthHistoryChart

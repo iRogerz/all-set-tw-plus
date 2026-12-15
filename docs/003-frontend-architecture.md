@@ -18,6 +18,8 @@ apps/web/src/
 
 `theme.css` 載入官方 `styles.css` 並集中管理配色、手機尺寸與共用樣式。`app/mobile-navigation.svelte.ts` 管理手機分頁與轉場。收支頁將摘要、切換與逐筆列表交給 `ReportSummary`、`ReportSwitch` 與 `ActivityRows`，分類圖由 `ReportCategoryChart` 呈現。帳戶頁的 `InvestmentSources` 管理個別展開狀態，`withTradeSources` 補上僅有歷史交易的來源。畫面元件沿用官方查詢、分類及持倉計算。上游改動相同頁面時，需核對傳入資料與事件，保留同步腳本的衝突檢查。
 
+交易詳情由 `TransactionSummary` 呈現分類、金額與入帳狀態，沿用 `ActivityAmount` 的外幣換算與隱私遮罩。帳戶清冊共用 `AccountDisclosure` 控制展開動畫，載入時以 `FinanceSkeleton` 提示進度。兩者皆遵循減少動態效果偏好。
+
 ## 相依方向
 
 `apps/web/src/shared/` 提供前端共用 UI 與工具；根目錄的 `shared/` 提供前後端共用契約與純邏輯，透過 `@taiwan-fin-hub/shared` 引用。

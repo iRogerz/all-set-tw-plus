@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import { onMount, type ComponentProps } from "svelte";
   import {
     ChevronLeft,
@@ -25,6 +26,7 @@
   } from "@/shared/format/financial";
   import {
     buildNetWorthChartData,
+    filterNetWorthTimeframe,
     getNetWorthComparison,
     getAvailableNetWorthAssets,
     getStockUnrealizedPnl,
@@ -65,11 +67,9 @@
   const assetOptions = $derived(
     NET_WORTH_ASSET_SERIES.filter(({ key }) => availableAssets.has(key)),
   );
+  const comparisonData = $derived(buildNetWorthChartData(data, includedAssets));
   const chartData = $derived(
-    buildNetWorthChartData(data, includedAssets, timeframe),
-  );
-  const comparisonData = $derived(
-    buildNetWorthChartData(data, includedAssets, "ALL"),
+    filterNetWorthTimeframe(comparisonData, timeframe),
   );
   const firstValue = $derived(chartData[0]?.selectedTotal ?? 0);
   const latestValue = $derived(chartData.at(-1)?.selectedTotal ?? 0);
@@ -366,9 +366,7 @@
   </div>
   <div class="min-w-0 overflow-hidden">
     {#if loading}
-      <div class="flex h-64 items-center justify-center text-sm text-subtle">
-        載入趨勢中…
-      </div>
+      <FinanceSkeleton layout="chart" label="載入趨勢中" />
     {:else if chartData.length === 0}
       <div
         class="flex h-64 items-center justify-center rounded-lg bg-ink/2 text-sm text-subtle"

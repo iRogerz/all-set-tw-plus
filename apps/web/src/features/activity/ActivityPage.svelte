@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import ActivityRows from "./components/ActivityRows.svelte";
   import ReportSwitch from "./components/ReportSwitch.svelte";
   import ReportSummary from "./components/ReportSummary.svelte";
@@ -30,7 +31,7 @@
   } from "@lucide/svelte";
   import Button from "@/shared/ui/Button.svelte";
   import Checkbox from "@/shared/ui/Checkbox.svelte";
-  import EmptyState from "@/shared/ui/EmptyState.svelte";
+
   import Badge from "@/shared/ui/Badge.svelte";
   import Input from "@/shared/ui/Input.svelte";
   import Select from "@/shared/ui/Select.svelte";
@@ -45,7 +46,7 @@
   import ActivityAmountFilter from "./components/ActivityAmountFilter.svelte";
   import ActivitySearchFilters from "./components/ActivitySearchFilters.svelte";
   import SearchHighlight from "./components/SearchHighlight.svelte";
-  import CategoryIcon from "./components/CategoryIcon.svelte";
+  import TransactionSummary from "./components/TransactionSummary.svelte";
   import CategoryBadge from "./components/CategoryBadge.svelte";
   import ActivityAmount from "./components/ActivityAmount.svelte";
   import ReportCategoryChart from "./components/ReportCategoryChart.svelte";
@@ -85,7 +86,6 @@
     activityDateKey,
     activityStatusLabel,
     currentActivityMonthKey,
-    formatActivityDate,
     formatActivityDateGroup,
     formatActivityTime,
     groupActivitiesByDate,
@@ -1528,7 +1528,7 @@
     </div>
   {/if}
   {#if monthlyLoading}
-    <EmptyState title="載入活動中" body="正在整理銀行、投資與發票資料。" />
+    <FinanceSkeleton layout="activity" label="載入活動中" />
   {:else}
     <section
       class="ledger-panel finance-panel max-w-full scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] md:scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
@@ -1860,7 +1860,6 @@
       />
     {/if}
     {#if detailItem}
-      {@const amount = activityDisplayAmount(detailItem)}
       {@const transaction = transactionForItem(detailItem)}
       {@const invoice = invoiceForItem(detailItem)}
       <div
@@ -1903,63 +1902,31 @@
                 活動明細
               </h2>
             </div>
-            <span class="text-caption font-medium text-subtle"
+            <span
+              class="max-w-[45%] truncate text-caption font-medium text-subtle"
               >{sourceLabel(detailItem)}</span
             >
           </header>
 
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-7 md:py-6">
-            <section class="border-b border-ink/10 pb-5">
-              <div
-                class="flex flex-col items-start justify-between gap-3 sm:flex-row"
-              >
-                <div class="flex min-w-0 items-center gap-2.5">
-                  <CategoryIcon categoryId={detailItem.categoryId} />
-                  <div class="min-w-0">
-                    <h3 class="break-words text-xl font-semibold leading-snug">
-                      {detailItem.title}
-                    </h3>
-                    <p class="mt-1 text-sm text-subtle">
-                      {formatActivityDate(detailItem)}{#if transaction}
-                        · {mappingAccount(transaction)}
-                      {/if}
-                    </p>
-                  </div>
-                </div>
-                <p
-                  class={`max-w-full break-words pt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-lg ${detailItem.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : detailItem.source !== "invoice" ? "text-moss" : ""}`}
-                >
-                  <ActivityAmount
-                    item={detailItem}
-                    rates={rateValues}
-                    exchangeRates={rates.data}
-                    detail
-                  />
-                </p>
-              </div>
-              <CategoryBadge
-                label={detailItem.category}
-                categoryId={detailItem.categoryId}
-                ai={detailItem.classificationSource === "ai"}
-                class="mt-3"
-              />
-              {#if detailItem.stalePending}<Badge
-                  variant="secondary"
-                  class="ml-2 mt-3">逾期未入帳</Badge
-                >{/if}
-              {#if detailItem.excludedFromCalculation}<Badge
-                  variant="secondary"
-                  class="ml-2 mt-3">已排除計算</Badge
+          <div
+            class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-7 md:py-6"
+          >
+            <TransactionSummary
+              item={detailItem}
+              rates={rateValues}
+              exchangeRates={rates.data}
+            >
+              {#if detailItem.excludedFromCalculation}<Badge variant="secondary"
+                  >已排除計算</Badge
                 >{/if}
               {#if transaction && invoice && itemMappingDifference(detailItem) > 0}<Badge
                   variant="secondary"
-                  class="ml-2 mt-3 bg-amber-50 text-amber-800"
+                  class="bg-amber-50 text-amber-800"
                   >差額 {formatCurrency(
                     itemMappingDifference(detailItem),
                   )}</Badge
                 >{/if}
-            </section>
-
+            </TransactionSummary>
             {#if detailItem.transactionId}
               {@const transactionId = detailItem.transactionId}
               {#key activityKey(detailItem)}<ActivityNoteEditor
@@ -2057,11 +2024,10 @@
 
             {#if invoice}<section class="border-b border-ink/10 py-5">
                 <h3 class="text-base font-semibold">發票細項</h3>
-                {#if detailInvoice.isPending}<p
-                    class="mt-3 rounded-xl bg-paper p-4 text-sm text-subtle"
-                  >
-                    載入發票細項中。
-                  </p>{:else if detailInvoice.isError}<p
+                {#if detailInvoice.isPending}<FinanceSkeleton
+                    layout="invoice"
+                    label="載入發票細項中"
+                  />{:else if detailInvoice.isError}<p
                     class="mt-3 rounded-xl bg-coral/10 p-4 text-sm text-coral"
                   >
                     無法載入發票細項，請稍後再試。
