@@ -141,3 +141,46 @@ it("標籤跨月去重、換匯、退款、分攤與排除", () => {
   ]);
   expect(tagsOf("abc#abc #旅遊住宿 #旅遊")).toEqual(["旅遊住宿", "旅遊"]);
 });
+
+import { monthlyInvestments } from "./investment-report";
+import { investmentFlow } from "@taiwan-fin-hub/shared";
+it("以已入帳本金計算跨月投入，預扣、退還、重複成交與未入帳不加總", () => {
+  const investment = (
+    id: string,
+    amount: number,
+    description: string,
+    patch: Partial<ActivityItem> = {},
+  ) =>
+    item({
+      id,
+      transactionId: id,
+      amount,
+      excludedFromCalculation: true,
+      investmentFlow: investmentFlow(
+        { description, amount, status: "posted" },
+        { categoryId: "investment", source: "override" },
+      ),
+      ...patch,
+    });
+  const first = investment("first", -100, "手機轉帳", { currency: "USD" });
+  const [july, aug] = monthlyInvestments(
+    [
+      first,
+      first,
+      investment("hold", -40000, "申購預扣"),
+      investment("refund", 39980, "申購退還"),
+      investment("income", 200, "股利"),
+      investment("trade", -3200, "股票款", { source: "investment" }),
+      investment("pending", -700, "定期買股", { status: "pending" }),
+      investment("later", -1000, "定期買股", {
+        date: "2026-08-31",
+        currency: "JPY",
+      }),
+    ],
+    ["2026-07", "2026-08"],
+    { USD: 32 },
+  );
+  expect(july).toMatchObject({ total: 3200, count: 1, missing: false });
+  expect(july.rows.map((r) => r.id)).toEqual(["first", "hold", "refund"]);
+  expect(aug).toMatchObject({ count: 1, missing: true });
+});

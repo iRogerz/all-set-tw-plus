@@ -15,6 +15,7 @@ export * from "./api/sync-reports";
 export * from "./activity/types";
 export * from "./activity/list";
 export * from "./activity/flow";
+export * from "./activity/investment-flow";
 export * from "./activity/filter";
 export * from "./activity/items";
 export * from "./payment-reminders";

@@ -51,6 +51,7 @@
   import CategoryBadge from "./components/CategoryBadge.svelte";
   import ActivityAmount from "./components/ActivityAmount.svelte";
   import ReportCategoryChart from "./components/ReportCategoryChart.svelte";
+  import InvestmentReport from "./components/InvestmentReport.svelte";
   import TagReport from "./components/TagReport.svelte";
   import TagEditor from "./components/TagEditor.svelte";
   import { tagsOf } from "./model/tags";
@@ -694,9 +695,12 @@
   const detailItem = $derived(
     rawItems.find((item) => activityKey(item) === detailKey),
   );
-  let showTags = $state(false);
+  let analysisMode = $state<"收支" | "投資" | "標籤">("收支");
+  const investmentView = $derived(
+    activityView === "analysis" && analysisMode === "投資" && !searching,
+  );
   const tagView = $derived(
-    activityView === "analysis" && showTags && !searching,
+    activityView === "analysis" && analysisMode === "標籤" && !searching,
   );
   const tagged = createQuery(() =>
     taggedTransactionsQuery(api, tagView || !!detailItem?.transactionId),
@@ -1488,16 +1492,22 @@
         </p>{/if}
       {#if activityView === "analysis"}
         <div class="mt-3">
-          <ReportSwitch
-            label="分析方式"
-            first="收支"
-            second="標籤"
-            selectedSecond={showTags}
-            onChange={(v) => (showTags = v)}
-          />
+          <div
+            role="group"
+            aria-label="分析方式"
+            class="grid grid-cols-3 rounded-xl bg-ink/[0.07] p-1"
+          >
+            {#each ["收支", "投資", "標籤"] as const as mode}
+              <button
+                class="min-h-10 rounded-lg text-sm font-medium text-subtle aria-pressed:bg-card aria-pressed:text-steel aria-pressed:shadow-sm"
+                aria-pressed={analysisMode === mode}
+                onclick={() => (analysisMode = mode)}>{mode}</button
+              >
+            {/each}
+          </div>
         </div>
       {/if}
-      {#if !tagView}
+      {#if !tagView && !investmentView}
         <ReportSummary
           analysis={activityView === "analysis"}
           month={selectedMonth === initialSelectedMonth
@@ -1791,7 +1801,17 @@
         {/if}
       </div>
     </section>
-    {#if tagView}
+    {#if investmentView}
+      <InvestmentReport
+        items={rawItems}
+        months={cashFlowMonths}
+        {selectedMonth}
+        rates={rateValues}
+        incomplete={activitySummaryIncomplete}
+        onSelect={chooseMonth}
+        {openDetail}
+      />
+    {:else if tagView}
       {#if tagged.isError}<button
           class="p-4 text-coral"
           onclick={() => tagged.refetch()}>標籤載入失敗，點此重試</button

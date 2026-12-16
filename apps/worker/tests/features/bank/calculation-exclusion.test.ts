@@ -1100,3 +1100,60 @@ describe("即時授權逾期未入帳自動排除計算（隔離 D1）", () => {
     });
   });
 });
+
+it("投資本金在區間與單筆查詢預設排除，保留手動計入、正向配息與手續費", async () => {
+  const harness = await createTestD1();
+  const db = harness.binding;
+  try {
+    const now = "2026-02-01T00:00:00Z";
+    const rows: [string, number, string][] = [
+      ["principal", -5000, "手機轉帳"],
+      ["included", -200, "手機轉帳"],
+      ["income", 500, "股利"],
+      ["fee", -20, "交易手續費"],
+    ];
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO bank_accounts (id,connector_id,source_id,institution_name,account_type,currency,created_at,updated_at) VALUES ('s','ctbc','s','測試','savings','TWD',?,?)",
+        )
+        .bind(now, now),
+      ...rows.map(([id, amount, title]) =>
+        db
+          .prepare(
+            "INSERT INTO bank_transactions (id,connector_id,account_id,source_id,posted_date,status,amount,currency,description,created_at,updated_at) VALUES (?,'ctbc','s',?,'2026-02-01','posted',?,'TWD',?,?,?)",
+          )
+          .bind(id, id, amount, title, now, now),
+      ),
+      ...rows.map(([id]) =>
+        db
+          .prepare(
+            "INSERT INTO classification_overrides (id,target_type,target_id,category_id,created_at,updated_at) VALUES (?,'bank_transaction',?,'investment',?,?)",
+          )
+          .bind("override:" + id, id, now, now),
+      ),
+      db
+        .prepare(
+          "INSERT INTO bank_transaction_preferences (transaction_id,excluded_from_calculation,created_at,updated_at) VALUES ('included',0,?,?)",
+        )
+        .bind(now, now),
+    ]);
+    const { transactions } = await getBankRange(db, {
+      from: "2026-02-01",
+      to: "2026-03-01",
+    });
+    expect(
+      Object.fromEntries(
+        transactions.map((t) => [t.id, t.excludedFromCalculation]),
+      ),
+    ).toEqual({ principal: true, included: false, income: false, fee: false });
+    expect(
+      (await getBankTransactionsByIds(db, ["principal"]))[0],
+    ).toMatchObject({
+      excludedFromCalculation: true,
+      classification: { categoryId: "investment" },
+    });
+  } finally {
+    await harness.mf.dispose();
+  }
+}, 60000);

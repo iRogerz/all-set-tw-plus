@@ -1,3 +1,4 @@
+import { investmentFlow } from "./investment-flow";
 import { MANUAL_CONNECTOR_ID } from "../api/manual-transactions";
 import type { ActivityItem } from "./types";
 import { compareActivityItems, isActivityDateTime } from "./list";
@@ -177,6 +178,7 @@ export function buildActivityItems(
         classificationRuleId: t.classification?.ruleId,
         refund: t.classification?.refund,
         transactionId: t.id,
+        investmentFlow: investmentFlow(t, t.classification),
         manual: t.connectorId === MANUAL_CONNECTOR_ID ? true : undefined,
         note: t.note ?? undefined,
         invoiceId: matchedInvoice?.id,

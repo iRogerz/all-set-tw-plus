@@ -1306,3 +1306,48 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   await expect(report.getByRole("button", { name: /春季旅行/ })).toBeVisible();
   expect(rows.map((r) => r.note)).toEqual(["原文 #春季旅行", "原文 #春季旅行"]);
 });
+
+test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金額", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-09-21T12:00:00+08:00"));
+  const transactions = [
+    ["2026-09-20", -5000, "投資轉出"],
+    ["2026-09-11", -17720, "申購預扣"],
+    ["2026-08-10", -9200, "定期買股"],
+  ].map(([postedDate, amount, description], i) => ({
+    id: "pay" + i,
+    accountId: "deposit",
+    connectorId: "firstbank",
+    sourceId: "record" + i,
+    currency: "TWD",
+    postedDate,
+    amount,
+    description,
+    status: "posted",
+    excludedFromCalculation: true,
+    classification: {
+      categoryId: "investment",
+      label: "投資",
+      source: "override",
+    },
+  }));
+  await page.route(
+    (url) => url.pathname === "/api/bank",
+    (route) => route.fulfill({ json: { transactions, accounts: [] } }),
+  );
+  await page.goto("/#/activity");
+  await page.getByRole("button", { name: "分析", exact: true }).click();
+  await page
+    .getByRole("group", { name: "分析方式" })
+    .getByText("投資", { exact: true })
+    .click();
+  const report = page.getByRole("region", { name: "每月投資" });
+  await expect(report.getByText("NT$5,000", { exact: true })).toBeVisible();
+  await expect(report).toContainText("申購預扣（另列）");
+  await report.getByRole("button", { name: /2026-08 投入/ }).click();
+  await expect(report.getByText("NT$9,200", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "隱藏金額" }).click();
+  await expect(report).not.toContainText("NT$");
+  await report.getByText("定期買股", { exact: true }).click();
+  await expect(page.getByText("活動明細", { exact: true })).toBeVisible();
+});

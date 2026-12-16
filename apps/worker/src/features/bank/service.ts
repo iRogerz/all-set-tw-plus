@@ -1,3 +1,4 @@
+import { investmentFlow } from "@taiwan-fin-hub/shared";
 import {
   deletePaymentAccountOverride,
   listBankAccounts,
@@ -372,6 +373,16 @@ async function presentBankTransactions(
         paymentAccountByCardId: matching.paymentAccountByCardId,
       });
       for (const id of matched) automaticTransferIds.add(id);
+    }
+  }
+  // 先完成本人互轉配對，再排除投資本金。單筆手動計入仍由 resolveCalculationExclusion 優先處理。
+  for (const tx of transactionsForClassification) {
+    const category = classificationMap.get(tx.id);
+    if (category && investmentFlow(tx, category)) {
+      classificationMap.set(tx.id, {
+        ...category,
+        excludedFromCalculation: true,
+      });
     }
   }
   const calculatedTransactions = transactionsForClassification.filter(

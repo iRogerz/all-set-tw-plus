@@ -215,6 +215,8 @@ Schema 與預設資料只透過 `apps/worker/migrations/` 管理，由 Wrangler 
 
 ### 交易引用與使用者決定
 
+銀行交易在本人互轉配對後使用 shared/activity/investment-flow.ts 辨識已入帳投資本金與申購暫扣，預設排除日常收支。逐筆計入偏好優先。活動與銀行服務共用同一判斷，避免重複統計證券成交。
+
 使用者對交易的決定（計入或排除、發票連結或保持分開、備註、分類）無法從銀行資料重建，合併或刪除交易時必須保留。
 
 - `bank_transaction_preferences.transaction_id`、`invoice_transaction_preferences` 的 `invoice_id`／`transaction_id`，以及 `bank_transactions` 的 `transfer_peer_id`、`matched_transaction_id` 都是 `NO ACTION` FK。不使用 CASCADE 或 SET NULL，避免刪除時悄悄抹掉決定，或改變待入帳的可見性與定存計算。
