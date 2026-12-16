@@ -38,6 +38,7 @@
   import TabsList from "@/shared/ui/TabsList.svelte";
   import TabsTrigger from "@/shared/ui/TabsTrigger.svelte";
   import {
+    taggedTransactionsQuery,
     activityBoundsQuery,
     activitySearchQuery,
     type ActivitySearchPage,
@@ -50,6 +51,9 @@
   import CategoryBadge from "./components/CategoryBadge.svelte";
   import ActivityAmount from "./components/ActivityAmount.svelte";
   import ReportCategoryChart from "./components/ReportCategoryChart.svelte";
+  import TagReport from "./components/TagReport.svelte";
+  import TagEditor from "./components/TagEditor.svelte";
+  import { tagsOf } from "./model/tags";
   import ActivityNoteEditor from "./components/ActivityNoteEditor.svelte";
   import CalculationUpdateDialog from "./components/CalculationUpdateDialog.svelte";
   import CategoryUpdateDialog from "./components/CategoryUpdateDialog.svelte";
@@ -690,6 +694,16 @@
   const detailItem = $derived(
     rawItems.find((item) => activityKey(item) === detailKey),
   );
+  let showTags = $state(false);
+  const tagView = $derived(
+    activityView === "analysis" && showTags && !searching,
+  );
+  const tagged = createQuery(() =>
+    taggedTransactionsQuery(api, tagView || !!detailItem?.transactionId),
+  );
+  const tagNames = $derived([
+    ...new Set((tagged.data ?? rawItems).flatMap((t) => tagsOf(t.note))),
+  ]);
   const detailInvoiceId = $derived(detailItem?.invoiceId ?? null);
   const detailInvoice = createQuery(() =>
     invoiceDetailQuery(() => api, detailInvoiceId),
@@ -1472,31 +1486,44 @@
       {#if activityDataStatus.hasFailure}<p class="text-caption text-coral">
           資料尚未完整載入
         </p>{/if}
-      <ReportSummary
-        analysis={activityView === "analysis"}
-        month={selectedMonth === initialSelectedMonth
-          ? "本月"
-          : selectedMonthLabel}
-        active={byCategory ? reportFlow : flow}
-        {incomeTotal}
-        {expenseTotal}
-        {activitySummaryIncomplete}
-        onSelect={activityView === "analysis" ? showTransactions : selectFlow}
-      />
-      {#if !activitySummaryIncomplete && excludedMonthlyCount > 0}<div
-          class="mt-4 flex min-w-0 items-center justify-between gap-3 border-t border-ink/8 pt-3"
-        >
-          <p class="min-w-0 text-caption text-subtle">
-            另有 {excludedMonthlyCount} 筆不計入收支<span
-              class="hidden md:inline">（如互轉、繳卡費、證券交割）</span
-            >
-          </p>
-          <button
-            class="min-h-8 shrink-0 px-2 text-caption font-semibold text-steel"
-            aria-pressed={excludedOnly}
-            onclick={showExcludedActivities}>查看</button
+      {#if activityView === "analysis"}
+        <div class="mt-3">
+          <ReportSwitch
+            label="分析方式"
+            first="收支"
+            second="標籤"
+            selectedSecond={showTags}
+            onChange={(v) => (showTags = v)}
+          />
+        </div>
+      {/if}
+      {#if !tagView}
+        <ReportSummary
+          analysis={activityView === "analysis"}
+          month={selectedMonth === initialSelectedMonth
+            ? "本月"
+            : selectedMonthLabel}
+          active={byCategory ? reportFlow : flow}
+          {incomeTotal}
+          {expenseTotal}
+          {activitySummaryIncomplete}
+          onSelect={activityView === "analysis" ? showTransactions : selectFlow}
+        />
+        {#if !activitySummaryIncomplete && excludedMonthlyCount > 0}<div
+            class="mt-4 flex min-w-0 items-center justify-between gap-3 border-t border-ink/8 pt-3"
           >
-        </div>{/if}
+            <p class="min-w-0 text-caption text-subtle">
+              另有 {excludedMonthlyCount} 筆不計入收支<span
+                class="hidden md:inline">（如互轉、繳卡費、證券交割）</span
+              >
+            </p>
+            <button
+              class="min-h-8 shrink-0 px-2 text-caption font-semibold text-steel"
+              aria-pressed={excludedOnly}
+              onclick={showExcludedActivities}>查看</button
+            >
+          </div>{/if}
+      {/if}
     </section>
 
     <div
@@ -1764,7 +1791,22 @@
         {/if}
       </div>
     </section>
-    {#if !searching && (activityView === "analysis" || byCategory)}
+    {#if tagView}
+      {#if tagged.isError}<button
+          class="p-4 text-coral"
+          onclick={() => tagged.refetch()}>標籤載入失敗，點此重試</button
+        >
+      {:else if !tagged.data}<FinanceSkeleton
+          layout="activity"
+          label="載入標籤中"
+        />
+      {:else}<TagReport
+          {api}
+          items={tagged.data}
+          rates={rateValues}
+          month={selectedMonth}
+        />{/if}
+    {:else if !searching && (activityView === "analysis" || byCategory)}
       <aside
         aria-label={byCategory && activityView === "list"
           ? "收支分類"
@@ -1935,7 +1977,15 @@
             </TransactionSummary>
             {#if detailItem.transactionId}
               {@const transactionId = detailItem.transactionId}
-              {#key activityKey(detailItem)}<ActivityNoteEditor
+              {#key JSON.stringify([activityKey(detailItem), detailItem.note])}
+                <TagEditor
+                  note={detailItem.note}
+                  suggestions={tagNames}
+                  busy={noteMutation.isPending}
+                  onSave={(note) =>
+                    noteMutation.mutateAsync({ transactionId, note })}
+                />
+                <ActivityNoteEditor
                   note={detailItem.note}
                   title={detailItem.title}
                   submitting={noteMutation.isPending &&

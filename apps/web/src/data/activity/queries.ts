@@ -107,3 +107,33 @@ export function writeManualRecurring(
     ? api.put<{ id: string }>(manualPath + "/" + change.id, change.input)
     : api.post<{ id: string }>(manualPath, change.input);
 }
+
+// 標籤跨月份，收到最後一頁才提供合計。
+export function taggedTransactionsQuery(api: ApiClient, enabled: boolean) {
+  return queryOptions({
+    queryKey: ["bank", "tagged-transactions"],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const items: ActivityItem[] = [];
+      const seen = new Set<string>();
+      const params = new URLSearchParams({
+        q: "#",
+        source: "all",
+        flow: "all",
+      });
+      while (!signal.aborted) {
+        const page = await api.get<ActivitySearchPage>(
+          "/api/activity/search?" + params,
+        );
+        items.push(
+          ...page.items.filter((t) => t.transactionId && t.note?.includes("#")),
+        );
+        if (!page.nextCursor) return items;
+        if (seen.has(page.nextCursor)) throw new Error("重複的交易游標");
+        seen.add(page.nextCursor);
+        params.set("cursor", page.nextCursor);
+      }
+      throw new Error("已取消載入");
+    },
+  });
+}

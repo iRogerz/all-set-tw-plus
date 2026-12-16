@@ -1,0 +1,46 @@
+import type { ActivityItem } from "./types";
+import { activityAmountTwd, activityFlowTotalTwd } from "./chart";
+
+const tokens = /(^|\s)#([\p{L}\p{N}\p{M}_-]+)(?=\s|$)/gu;
+export function tagsOf(note = "") {
+  return [...new Set(Array.from(note.matchAll(tokens), (m) => m[2]))];
+}
+export function validTag(name: string) {
+  return /^[\p{L}\p{N}\p{M}_-]{1,24}$/u.test(name);
+}
+export function changeTag(note: string, old: string, name: string) {
+  const keep = note
+    .replace(tokens, (token, space, tag) => (tag === old ? space : token))
+    .trim();
+  return name && !tagsOf(keep).includes(name)
+    ? [keep, "#" + name].filter(Boolean).join(" ")
+    : keep;
+}
+export function tagTotals(
+  items: ActivityItem[],
+  rates: Record<string, number>,
+) {
+  const groups = new Map<string, ActivityItem[]>();
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!item.transactionId || seen.has(item.transactionId)) continue;
+    seen.add(item.transactionId);
+    for (const tag of tagsOf(item.note)) {
+      const group = groups.get(tag) ?? [];
+      group.push(item);
+      groups.set(tag, group);
+    }
+  }
+  return [...groups]
+    .map(([name, rows]) => ({
+      name,
+      rows,
+      missing: rows.some(
+        (t) =>
+          !t.excludedFromCalculation && activityAmountTwd(t, rates) == null,
+      ),
+      expense: activityFlowTotalTwd(rows, "expense", rates),
+      income: activityFlowTotalTwd(rows, "income", rates),
+    }))
+    .sort((a, b) => b.expense - a.expense || a.name.localeCompare(b.name));
+}

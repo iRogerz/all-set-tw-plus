@@ -93,3 +93,51 @@ describe("activity category chart", () => {
     expect(activityFlowTotalTwd(items, "income", {})).toBe(0);
   });
 });
+
+import { tagTotals, changeTag, tagsOf } from "./tags";
+it("標籤跨月去重、換匯、退款、分攤與排除", () => {
+  const row = item({
+    transactionId: "a",
+    amount: -100,
+    currency: "USD",
+    note: "原文 #旅遊 #旅遊 #購物",
+  });
+  const groups = tagTotals(
+    [
+      row,
+      row,
+      item({
+        transactionId: "b",
+        date: "2026-08-03",
+        amount: 500,
+        note: "#旅遊",
+      }),
+      item({ transactionId: "c", amount: 120, refund: true, note: "#旅遊" }),
+      item({
+        transactionId: "d",
+        amount: -1000,
+        excludedFromCalculation: true,
+        note: "#旅遊",
+      }),
+      item({
+        transactionId: "e",
+        amount: -100,
+        currency: "JPY",
+        note: "#外幣",
+      }),
+    ],
+    { USD: 32 },
+  );
+  expect(groups.find((g) => g.name === "旅遊")).toMatchObject({
+    expense: 3080,
+    income: 500,
+    missing: false,
+  });
+  expect(groups.find((g) => g.name === "購物")?.expense).toBe(3200);
+  expect(groups.find((g) => g.name === "外幣")?.missing).toBe(true);
+  expect(changeTag(row.note!, "旅遊", "購物").trim().split(/\s+/)).toEqual([
+    "原文",
+    "#購物",
+  ]);
+  expect(tagsOf("abc#abc #旅遊住宿 #旅遊")).toEqual(["旅遊住宿", "旅遊"]);
+});

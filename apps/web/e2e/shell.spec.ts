@@ -22,6 +22,11 @@ test.beforeEach(async ({ page }) => {
     else if (path === "/api/investments") body = [];
     else if (path === "/api/investment-transactions") body = [];
     else if (path === "/api/invoices") body = [];
+    else if (
+      path === "/api/activity/search" &&
+      new URL(route.request().url()).searchParams.get("q") === "#"
+    )
+      body = { items: [], nextCursor: null };
     else if (path === "/api/activity/bounds") body = { earliestMonth: null };
     else if (path === "/api/activity/invoice-mappings") body = [];
     else if (path === "/api/activity/invoice-matching-rules") body = [];
@@ -1250,4 +1255,54 @@ test("定期支出可查看扣款、保留名稱及復原取消決定", async ({
   await page.goBack();
   await expect(summary).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
+});
+
+test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rows = [-1500, 600].map((amount, i) => ({
+    transactionId: String(i),
+    id: String(i),
+    date: i ? "2025-03-01" : "2025-02-01",
+    source: "bank",
+    title: i ? "分攤款" : "訂房",
+    amount,
+    currency: "TWD",
+    note: "原文 #出遊",
+    category: "旅遊",
+    status: "posted",
+  }));
+  await page.route(isApiPath("/api/activity/search"), (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("q")).toBe("#");
+    const second = params.has("cursor");
+    return route.fulfill({
+      json: {
+        items: [rows[second ? 1 : 0]],
+        nextCursor: second ? null : "next",
+      },
+    });
+  });
+  await page.route(isApiPath("/api/bank/transactions"), (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: [rows[Number(url.searchParams.get("ids"))]],
+      });
+    const row = rows[Number(url.pathname.split("/").at(-2))];
+    row.note = route.request().postDataJSON().note;
+    return route.fulfill({ json: { note: row.note } });
+  });
+  await page.goto("/#/activity");
+  await page.getByRole("button", { name: "分析", exact: true }).click();
+  await page.getByRole("button", { name: "標籤", exact: true }).click();
+  const report = page.getByRole("region", { name: "標籤統計" });
+  await report.getByRole("button", { name: /出遊.*1,500/ }).click();
+  await expect(report).toContainText("NT$900");
+  await expect(report).toContainText("訂房");
+  await report.getByText("管理標籤").click();
+  await report.getByLabel("新標籤名稱").fill("春季旅行");
+  page.once("dialog", (dialog) => dialog.accept());
+  await report.getByText("改名", { exact: true }).click();
+  await expect(report.getByRole("button", { name: /春季旅行/ })).toBeVisible();
+  expect(rows.map((r) => r.note)).toEqual(["原文 #春季旅行", "原文 #春季旅行"]);
 });

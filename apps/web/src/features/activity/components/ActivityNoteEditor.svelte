@@ -52,7 +52,7 @@
     <label class="grid gap-1" for={inputId}>
       <span class="text-base font-semibold">備註</span>
       <span class="text-caption text-subtle"
-        >可用搜尋找到，AI 助理也能讀取。</span
+        >以空格分隔的 #標籤 會同步到分析頁。</span
       >
     </label>
     <Textarea
