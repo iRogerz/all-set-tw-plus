@@ -438,3 +438,13 @@ describe("sinopac App JSON parser", () => {
     expect(parse([counter])["測試臨櫃繳款"]).toBe(forward["測試臨櫃繳款"]);
   });
 });
+
+import { billShape } from "../../../src/sources/sinopac/connector";
+it("帳單預覽只列欄位與筆數，不回傳卡號、金額或店名", () => {
+  expect(
+    billShape([{ Detail: [{ MEMO: "店名", AMT: 123, CARDNO: "private" }] }]),
+  ).toEqual({
+    bill: { count: 1, fields: ["Detail"] },
+    "bill.Detail": { count: 1, fields: ["MEMO", "AMT", "CARDNO"] },
+  });
+});

@@ -267,6 +267,34 @@ export function createSinopacConnector(
   };
 }
 
+export async function previewCardHistory(session: string, userId: string) {
+  return new SinopacAppClient(session, userId, fetch).history();
+}
+
+// Only return field names and counts. Never expose bank response values.
+export function billShape(data: unknown) {
+  const arrays = new Map<string, { count: number; fields: string[] }>();
+  function walk(item: unknown, path: string) {
+    if (Array.isArray(item)) {
+      const first: unknown = item[0];
+      arrays.set(path, {
+        count: item.length,
+        fields: isRecord(first)
+          ? Object.keys(first).filter((k) =>
+              /^[A-Za-z_]{1,40}[0-9]{0,2}$/.test(k),
+            )
+          : [],
+      });
+      if (first) walk(first, path);
+    } else if (isRecord(item)) {
+      for (const [k, v] of Object.entries(item))
+        if (/^[A-Za-z_]{1,40}[0-9]{0,2}$/.test(k)) walk(v, path + "." + k);
+    }
+  }
+  walk(data, "bill");
+  return Object.fromEntries(arrays);
+}
+
 class SinopacAppClient {
   private readonly cookieHeader: string;
   private readonly sinoCardCookies: Map<string, string>;
@@ -298,6 +326,16 @@ class SinopacAppClient {
     );
   }
 
+  async history() {
+    const read = (m: string) =>
+      this.post(`${CARD_BILLS_PATH}?TxDate=${m}&TxType=01`, "近期帳單");
+    const current = await read("default");
+    const months = extractAdvertisedBillMonths(current);
+    const results = [{ month: months[0], shape: billShape(current) }];
+    for (const m of new Set(months.slice(1, 6)))
+      results.push({ month: m, shape: billShape(await read(m)) });
+    return results;
+  }
   async fetchCreditCards(): Promise<SinopacApiPayloads> {
     const summary = await this.fetchSummary();
     if (summary === undefined)

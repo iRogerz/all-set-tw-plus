@@ -158,6 +158,8 @@ const ENDPOINT_NOTES: Record<string, string> = {
   "POST /connectors/tdcc/sync/investments": "只同步集保持倉，body 同上。",
   "POST /connectors/tdcc/sync/bank": "只同步集保交割帳戶，body 同上。",
   "POST /connectors/tdcc/sync/trades": "只同步集保交易，body 同上。",
+  "POST /connectors/sinopac/history-preview":
+    "手動檢查永豐近期帳單可用欄位，不寫入交易。body 為 {months:6}。",
   "GET /sync-schedule": "預設排程。",
   "PUT /sync-schedule": `修改預設排程。body：intervalMinutes、preferredTime、preferredWeekdays（${SCHEDULE_FIELDS}）。`,
   "GET /sync-jobs":
