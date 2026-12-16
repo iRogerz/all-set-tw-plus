@@ -91,6 +91,8 @@ test.beforeEach(async ({ page }) => {
     let body: unknown;
     if (path === "/api/runtime") body = { demoMode: true };
     else if (path === "/api/sync-jobs") body = [];
+    else if (path === "/api/activity/recurring-expenses")
+      body = { active: [], missing: [] };
     else if (path === "/api/sync-reports/latest") body = null;
     else if (path === "/api/bank") body = bankData;
     else if (

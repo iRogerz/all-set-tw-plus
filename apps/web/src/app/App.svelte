@@ -8,6 +8,8 @@
   import {
     Search,
     Plus,
+    ArrowLeft,
+    Repeat2,
     Eye,
     EyeOff,
     RefreshCw,
@@ -133,6 +135,16 @@
   // overview page and fire its queries first.
   const initialRoute = parseRouteHash(window.location.hash);
   let view = $state<View>(initialRoute?.view ?? "overview");
+  let recurring = $state(initialRoute?.recurring ?? false);
+  let recurringPanel =
+    $state<
+      ReturnType<
+        typeof import("@/features/activity/components/RecurringExpenses.svelte").default
+      >
+    >();
+
+  // 只保留已開啟的來源頁，直接載入子頁時不查詢背景的交易或總覽。
+  let retainParent = $state(!initialRoute?.recurring);
   let connectorTarget = $state<ConnectorId | null>(
     initialRoute?.connectorId ?? null,
   );
@@ -142,7 +154,8 @@
   let runtime = $state<RuntimeInfo>({ demoMode: false });
   let runtimeResolved = $state(false);
   const showInstallBanner = $derived(
-    view === "overview" &&
+    !recurring &&
+      view === "overview" &&
       runtimeResolved &&
       !runtime.demoMode &&
       !installState.dismissed &&
@@ -177,6 +190,16 @@
       return;
     }
     const panel = next === "analysis" ? "analysis" : "list";
+    if (recurring && view === "activity") {
+      if (recurringPanel?.dismissDialog()) return;
+      recurring = false;
+      retainParent = true;
+      window.history.replaceState(
+        { activityEntry: panel },
+        "",
+        routeHash("activity"),
+      );
+    }
     if (view === "activity" && activityPage) {
       activityPage.selectPanel(panel);
       scrollToTop();
@@ -217,7 +240,7 @@
   }
 
   const activeLazyKey = $derived<PageKey | null>(
-    view === "overview" ? null : pageKey(view as LazyView),
+    view === "overview" || !retainParent ? null : pageKey(view as LazyView),
   );
   const loadedPageModule = $derived(
     activeLazyKey ? loadedPages[activeLazyKey] : undefined,
@@ -267,6 +290,7 @@
     return null;
   }
   function saveCurrentScroll() {
+    if (recurring) return;
     const key = scrollKeyFor(view, connectorTarget);
     if (key) scrollPositions.set(key, getScrollTop());
   }
@@ -278,6 +302,28 @@
     const key = resetScroll ? null : scrollKeyFor(targetView, targetConnector);
     const saved = key ? (scrollPositions.get(key) ?? 0) : 0;
     void tick().then(() => setScrollTop(saved, "instant"));
+  }
+
+  function openRecurring() {
+    saveCurrentScroll();
+    window.history.pushState(
+      { recurringParent: view },
+      "",
+      routeHash(view, null, true),
+    );
+    recurring = true;
+    restoreScrollFor(view, null, true);
+  }
+  function closeRecurring() {
+    if (recurringPanel?.dismissDialog()) return;
+    if (window.history.state?.recurringParent === view) {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(null, "", routeHash(view));
+    recurring = false;
+    retainParent = true;
+    restoreScrollFor(view, null);
   }
 
   const PULL_REFRESH_MIN_MS = 450;
@@ -319,23 +365,30 @@
         `${window.location.pathname}${window.location.search}${hash}`,
       );
     };
-    const canonicalHash = routeHash(view, connectorTarget);
+    const canonicalHash = routeHash(view, connectorTarget, recurring);
     if (!initialRoute || window.location.hash !== canonicalHash)
       replaceHash(canonicalHash);
 
     const handleHashChange = () => {
       const next = parseRouteHash(window.location.hash);
       if (!next) return;
-      const nextHash = routeHash(next.view, next.connectorId);
+      const nextHash = routeHash(next.view, next.connectorId, next.recurring);
       if (window.location.hash !== nextHash) replaceHash(nextHash);
       if (versionReload.flushPending()) return;
-      if (next.view === view && next.connectorId === connectorTarget) return;
+      if (
+        next.view === view &&
+        next.connectorId === connectorTarget &&
+        !!next.recurring === recurring
+      )
+        return;
       saveCurrentScroll();
+      recurring = !!next.recurring;
+      retainParent = !recurring || next.view === view;
       view = next.view;
       connectorTarget = next.connectorId;
       connectorFromAddSource = false;
       void versionReload.check();
-      restoreScrollFor(next.view, next.connectorId);
+      restoreScrollFor(next.view, next.connectorId, recurring);
     };
     window.addEventListener("hashchange", handleHashChange);
     const stopVersionReload = versionReload.start();
@@ -395,6 +448,7 @@
     const nextConnector =
       next === "data-sources" ? (targetConnector ?? null) : null;
     if (next === view && nextConnector === connectorTarget) {
+      if (recurring) return closeRecurring();
       scrollToTop();
       return;
     }
@@ -402,6 +456,8 @@
       isMobileSetting(next) &&
       !(view === "data-sources" && connectorTarget && next === "data-sources");
     saveCurrentScroll();
+    recurring = false;
+    retainParent = true;
     view = next;
     connectorTarget = nextConnector;
     connectorFromAddSource = Boolean(connectorTarget && options?.fromAddSource);
@@ -522,7 +578,34 @@
     >
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
-          {#if headerSetting}
+          {#if headerView === "activity" && !recurring}
+            <button
+              aria-label="定期支出"
+              class="inline-flex min-h-10 items-center gap-1 rounded-full px-1.5 text-sm font-semibold text-steel hover:bg-steel/10 md:hidden"
+              onclick={openRecurring}
+            >
+              <Repeat2 class="size-5" /><span class="hidden min-[370px]:inline"
+                >定期</span
+              >
+            </button>
+          {/if}
+          {#if recurring}
+            <div class="flex items-center gap-3">
+              <button
+                class="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-steel"
+                onclick={closeRecurring}
+              >
+                <ArrowLeft class="size-4" />{view === "overview"
+                  ? "返回總覽"
+                  : "返回活動"}</button
+              >
+              <h1
+                class="md:border-l md:border-ink/15 md:pl-3 text-xl font-semibold tracking-tight sm:text-2xl xl:text-3xl"
+              >
+                定期支出
+              </h1>
+            </div>
+          {:else if headerSetting}
             <div class="flex items-center gap-2 md:block">
               <button
                 aria-label={headerView === "data-sources" && headerConnector
@@ -566,13 +649,20 @@
               >
             </h1>
           {/if}
-          <p class="mt-1 hidden text-sm leading-6 text-subtle md:block">
-            {headerSetting?.description ?? headerNav.description}
-          </p>
+          {#if !recurring}<p
+              class="mt-1 hidden text-sm leading-6 text-subtle md:block"
+            >
+              {headerSetting?.description ?? headerNav.description}
+            </p>{/if}
         </div>
         {#if headerView !== "about" && headerView !== "ai-assistant"}
           <div class="flex shrink-0 items-center gap-2">
-            {#if headerView === "activity"}
+            {#if headerView === "activity" && !recurring}
+              <button
+                class="hidden min-h-10 items-center gap-1.5 rounded-full bg-steel/10 px-3 text-sm font-semibold text-steel hover:bg-steel/15 md:inline-flex"
+                onclick={openRecurring}
+                ><Repeat2 class="size-4" />定期支出</button
+              >
               <button
                 aria-label="切換搜尋列"
                 class="grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10 md:hidden"
@@ -618,7 +708,7 @@
   {:else if view === "activity"}
     {@const Page =
       module.default as typeof import("@/features/activity/ActivityPage.svelte").default}
-    <Page bind:this={activityPage} {api} />
+    <Page bind:this={activityPage} {api} subpageOpen={recurring} />
   {:else}
     {@const Page =
       module.default as typeof import("@/features/settings/SettingsPage.svelte").default}
@@ -642,17 +732,19 @@
   <div
     class="min-h-screen bg-paper text-ink xl:grid xl:grid-cols-[240px_minmax(0,1fr)]"
     use:swipeBack={{
-      enabled: isStandalone() && backTarget !== null,
-      onBack: mobileLayout.current
-        ? () => settlePage(true)
-        : () => navigateBack(),
-      onDrag: mobileLayout.current ? dragPage : undefined,
+      enabled: isStandalone() && (recurring || backTarget !== null),
+      onBack: recurring
+        ? closeRecurring
+        : mobileLayout.current
+          ? () => settlePage(true)
+          : () => navigateBack(),
+      onDrag: mobileLayout.current && !recurring ? dragPage : undefined,
       onCancel: () => settlePage(false),
     }}
     use:pullToRefresh={{
       enabled: isStandalone() && !pageSwipe,
       getScrollTop,
-      avoidLeftEdge: backTarget !== null,
+      avoidLeftEdge: recurring || backTarget !== null,
       onPull: (distance, ready) => {
         pullDistance = distance;
         pullReady = ready;
@@ -806,7 +898,7 @@
         </div>
       {/if}
 
-      {#if mobileLayout.current && view === "overview" && updateAvailable && dismissedUpdate !== versions[0].version}
+      {#if mobileLayout.current && !recurring && view === "overview" && updateAvailable && dismissedUpdate !== versions[0].version}
         <div
           class="mx-4 mt-3 flex items-center rounded-xl bg-steel/10 text-steel sm:mx-6"
         >
@@ -868,56 +960,80 @@
         bind:this={mainContent}
         class="mx-auto max-w-[1440px] px-3 pb-5 pt-0 md:px-6 md:py-5 xl:px-8 xl:py-6"
       >
-        {#if view === "overview"}
-          <Overview
-            {api}
-            {navigate}
-            openAsset={(assetSection) => {
-              navigate("assets", undefined, { resetScroll: true });
-              window.history.replaceState(
-                { ...window.history.state, assetSection },
-                "",
-              );
-            }}
-            openActivity={(activityEntry, activityMonth, expenseCategory) => {
-              navigate("activity", undefined, { resetScroll: true });
-              window.history.replaceState(
-                {
-                  ...window.history.state,
+        {#if recurring}
+          <div class="grid min-w-0 grid-cols-1 gap-4 pt-3 md:pt-0">
+            {#await import("@/features/activity/components/RecurringExpenses.svelte")}
+              <EmptyState title="載入定期支出中" body="正在準備內容。" />
+            {:then module}
+              {@const RecurringExpenses = module.default}
+              <RecurringExpenses {api} bind:this={recurringPanel} />
+            {:catch}
+              <Button onclick={retryPage}>重新載入定期支出</Button>
+            {/await}
+          </div>
+        {/if}
+        {#if retainParent}
+          <div hidden={recurring}>
+            {#if view === "overview"}
+              <Overview
+                {api}
+                {openRecurring}
+                {navigate}
+                openAsset={(assetSection) => {
+                  navigate("assets", undefined, { resetScroll: true });
+                  window.history.replaceState(
+                    { ...window.history.state, assetSection },
+                    "",
+                  );
+                }}
+                openActivity={(
                   activityEntry,
                   activityMonth,
                   expenseCategory,
-                },
-                "",
-              );
-            }}
-          />
-        {:else if loadedPageModule}
-          {@render lazyPageContent(loadedPageModule)}
-        {:else}
-          {#await pagePromise}
-            <EmptyState title="載入頁面中" body="正在準備內容。" />
-          {:then module}
-            {#if module}
-              {@render lazyPageContent(module)}
-            {/if}
-          {:catch error}
-            {@const recovered = recoverFromChunkLoadError(error)}
-            {#if recovered}
-              <EmptyState title="偵測到新版本" body="正在重新整理頁面。" />
+                ) => {
+                  navigate("activity", undefined, { resetScroll: true });
+                  window.history.replaceState(
+                    {
+                      ...window.history.state,
+                      activityEntry,
+                      activityMonth,
+                      expenseCategory,
+                    },
+                    "",
+                  );
+                }}
+              />
+            {:else if loadedPageModule}
+              {@render lazyPageContent(loadedPageModule)}
             {:else}
-              <section class="min-w-0 py-16" role="alert" aria-live="assertive">
-                <h2 class="text-base font-semibold tracking-tight">
-                  頁面載入失敗
-                </h2>
-                <p class="mt-2 text-caption text-subtle">請再試一次。</p>
-                <Button class="mt-5" variant="outline" onclick={retryPage}
-                  >重新載入</Button
-                >
-              </section>
+              {#await pagePromise}
+                <EmptyState title="載入頁面中" body="正在準備內容。" />
+              {:then module}
+                {#if module}
+                  {@render lazyPageContent(module)}
+                {/if}
+              {:catch error}
+                {@const recovered = recoverFromChunkLoadError(error)}
+                {#if recovered}
+                  <EmptyState title="偵測到新版本" body="正在重新整理頁面。" />
+                {:else}
+                  <section
+                    class="min-w-0 py-16"
+                    role="alert"
+                    aria-live="assertive"
+                  >
+                    <h2 class="text-base font-semibold tracking-tight">
+                      頁面載入失敗
+                    </h2>
+                    <p class="mt-2 text-caption text-subtle">請再試一次。</p>
+                    <Button class="mt-5" variant="outline" onclick={retryPage}
+                      >重新載入</Button
+                    >
+                  </section>
+                {/if}
+              {/await}
             {/if}
-          {/await}
-        {/if}
+          </div>{/if}
       </main>
       <footer
         class="mx-auto hidden max-w-[1440px] border-t border-ink/8 px-4 py-6 sm:px-6 md:block xl:px-8"
