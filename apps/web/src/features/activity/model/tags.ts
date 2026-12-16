@@ -1,3 +1,4 @@
+import { plainNote, readProfit, withProfit } from "./investment-profit";
 import type { ActivityItem } from "./types";
 import { activityAmountTwd, activityFlowTotalTwd } from "./chart";
 
@@ -9,12 +10,15 @@ export function validTag(name: string) {
   return /^[\p{L}\p{N}\p{M}_-]{1,24}$/u.test(name);
 }
 export function changeTag(note: string, old: string, name: string) {
-  const keep = note
+  const keep = plainNote(note)
     .replace(tokens, (token, space, tag) => (tag === old ? space : token))
     .trim();
-  return name && !tagsOf(keep).includes(name)
-    ? [keep, "#" + name].filter(Boolean).join(" ")
-    : keep;
+  return withProfit(
+    name && !tagsOf(keep).includes(name)
+      ? [keep, "#" + name].filter(Boolean).join(" ")
+      : keep,
+    readProfit(note),
+  );
 }
 export function tagTotals(
   items: ActivityItem[],
@@ -26,6 +30,8 @@ export function tagTotals(
     if (!item.transactionId || seen.has(item.transactionId)) continue;
     seen.add(item.transactionId);
     for (const tag of tagsOf(item.note)) {
+      if (item.investmentFlow && ["加密貨幣", "股票", "不計投資"].includes(tag))
+        continue;
       const group = groups.get(tag) ?? [];
       group.push(item);
       groups.set(tag, group);

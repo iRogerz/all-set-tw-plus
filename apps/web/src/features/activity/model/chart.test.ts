@@ -249,3 +249,90 @@ it("成交金額按方向及匯率去重，集保占位價不當作買進金額"
   });
   expect(aug).toMatchObject({ buyMissing: true, missing: true, count: 1 });
 });
+
+import { trackedBank, trackedTrades } from "./investment-report";
+import { investmentAsset } from "@taiwan-fin-hub/shared";
+import { withProfit, readProfit, plainNote } from "./investment-profit";
+it("新起點、雙標籤、重複移轉與已實現損益分開統計", () => {
+  const note = withProfit("原文 #加密貨幣", { net: 1100, cost: 1200 });
+  const crypto = item({
+    date: "2026-12-16",
+    transactionId: "a",
+    investmentFlow: "sale",
+    investmentAsset: investmentAsset("匯款", note),
+    amount: 800,
+    note,
+  });
+  const stock = item({
+    date: "2026-12-16",
+    transactionId: "b",
+    investmentFlow: "purchase",
+    investmentAsset: investmentAsset("股票款"),
+    amount: -350,
+  });
+  const rows = [
+    crypto,
+    crypto,
+    stock,
+    { ...stock, transactionId: "c", date: "2026-12-15" },
+    { ...crypto, transactionId: "d", note: "#不計投資" },
+  ];
+  const [m] = monthlyInvestments(trackedBank(rows, "全部"), ["2026-12"], {});
+  expect(m).toMatchObject({
+    total: -450,
+    profit: -100,
+    profitCount: 1,
+    sale: 800,
+    purchase: 350,
+    count: 2,
+  });
+  expect(trackedBank(rows, "股票")).toEqual([stock]);
+  expect(investmentAsset("股票款", "#股票 #加密貨幣")).toBe("其他");
+  expect(plainNote(changeTag(note, "", "旅遊"))).toBe("原文 #加密貨幣 #旅遊");
+  expect(readProfit(changeTag(note, "加密貨幣", "股票"))?.profit).toBe(-100);
+  expect(readProfit(withProfit(note))).toBeUndefined();
+  const sale = {
+    amount: 1000,
+    description: "台幣匯款 · 範例加密貨幣交易所",
+    status: "posted",
+    postedDate: "2026-12-16",
+  };
+  expect(
+    investmentFlow(sale, { categoryId: "investment", source: "user_rule" }),
+  ).toBe("sale");
+  expect(
+    investmentFlow(
+      { ...sale, postedDate: "2026-12-15" },
+      { categoryId: "investment", source: "user_rule" },
+    ),
+  ).toBeUndefined();
+});
+it("券商只計有損益的賣出，缺成本不推算，歷史與重複成交不累加", () => {
+  const t = {
+    id: "a",
+    accountId: "b",
+    sourceId: "c",
+    connectorId: "sinotrade" as const,
+    assetType: "etf" as const,
+    transactionName: "賣出",
+    amount: 300,
+    currency: "USD",
+    realizedPnl: 25,
+    tradeDate: "2026-12-16",
+  };
+  const rows = trackedTrades(
+    [
+      t,
+      t,
+      { ...t, id: "b", realizedPnl: null },
+      { ...t, id: "c", tradeDate: "2026-12-15" },
+    ],
+    "股票",
+  );
+  expect(monthlyTrades(rows, ["2026-12"], { USD: 32 })[0]).toMatchObject({
+    profit: 800,
+    profitCount: 1,
+    unpriced: 1,
+    count: 2,
+  });
+});

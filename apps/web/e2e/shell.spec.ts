@@ -1309,13 +1309,15 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
 
 test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金額", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.setFixedTime(new Date("2026-09-21T12:00:00+08:00"));
+  await page.clock.setFixedTime(new Date("2027-01-25T12:00:00+08:00"));
   const transactions = [
-    ["2026-09-20", -5000, "股票款"],
-    ["2026-09-22", 6500, "基金贖回"],
-    ["2026-09-11", -17720, "申購預扣"],
-    ["2026-08-10", -9200, "定期買股"],
+    ["2027-01-20", -5000, "股票款"],
+    ["2027-01-22", 6500, "範例加密貨幣交易所"],
+    ["2027-01-11", -17720, "申購預扣"],
+    ["2026-12-15", -3000, "股票款"],
+    ["2026-12-20", -9200, "定期買股"],
   ].map(([postedDate, amount, description], i) => ({
+    note: i === 1 ? "匯回 #加密貨幣" : "",
     id: "pay" + i,
     accountId: "deposit",
     connectorId: "firstbank",
@@ -1343,7 +1345,7 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
           id: "trade1",
           connectorId: "tdcc",
           name: "範例股票",
-          tradeDate: "2026-09-17",
+          tradeDate: "2027-01-17",
           currency: "TWD",
           transactionName: "買　　進",
           price: 1,
@@ -1353,6 +1355,10 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
       ],
     }),
   );
+  await page.route("**/api/bank/transactions/pay1/note", (route) => {
+    transactions[1].note = route.request().postDataJSON().note;
+    return route.fulfill({ json: { note: transactions[1].note } });
+  });
   await page.goto("/#/activity");
   await page.getByRole("button", { name: "分析", exact: true }).click();
   await page
@@ -1364,11 +1370,27 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   await expect(report).toContainText("申購預扣（另列）");
   await expect(report).toContainText("−NT$1,500");
   await expect(report).toContainText("淨回收");
+  await report.getByRole("button", { name: "股票", exact: true }).click();
+  await expect(report).not.toContainText("現代財富");
+  await report.getByRole("button", { name: "加密貨幣", exact: true }).click();
+  await expect(report).toContainText("−NT$6,500");
+  await report.getByText("範例加密貨幣交易所", { exact: true }).click();
+  await page.getByRole("button", { name: "記錄損益" }).click();
+  await page.getByLabel(/賣出淨額/).fill("6600");
+  await page.getByLabel(/對應買入成本/).fill("5900");
+  await page.getByRole("button", { name: "儲存損益" }).click();
+  await expect(
+    page.getByRole("dialog").getByText("NT$700", { exact: true }),
+  ).toBeVisible();
+  expect(transactions[1].note).toContain("匯回 #加密貨幣");
+  await page.getByRole("button", { name: "返回活動列表" }).click();
+  await expect(report).toContainText("NT$700");
+  await report.getByRole("button", { name: "全部", exact: true }).click();
   await report.getByText("券商成交", { exact: true }).click();
   await expect(report).toContainText("買入 1 筆");
   await expect(report).toContainText("缺少金額");
   await report.getByText("銀行入帳", { exact: true }).click();
-  await report.getByRole("button", { name: /2026-08 淨投入/ }).click();
+  await report.getByRole("button", { name: /2026-12 淨投入/ }).click();
   await expect(
     report.getByText("NT$9,200", { exact: true }).first(),
   ).toBeVisible();

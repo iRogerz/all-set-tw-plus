@@ -12,11 +12,13 @@
   import ActivityAmount from "./ActivityAmount.svelte";
   import TagEditor from "./TagEditor.svelte";
   let {
+    onAsset,
     api,
     items,
     month,
     rates,
   }: {
+    onAsset: (a: "股票" | "加密貨幣") => void;
     api: ApiClient;
     items: ActivityItem[];
     month: string;
@@ -94,6 +96,18 @@
 </script>
 
 <section class="grid min-w-0 gap-3" aria-label="標籤統計">
+  <div class="finance-panel">
+    <h2 class="font-semibold">投資標籤</h2>
+    <div class="mt-2 flex gap-2">
+      {#each ["股票", "加密貨幣"] as const as a}<button
+          class="min-h-11 rounded-full bg-steel/10 px-4 text-sm font-semibold text-steel"
+          onclick={() => onAsset(a)}>#{a} →</button
+        >{/each}
+    </div>
+    <p class="mt-2 text-caption text-subtle">
+      前往投資分析查看自動辨識與手動標記的資金流向。
+    </p>
+  </div>
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="flex items-center gap-2 font-semibold">
       <Tags class="text-steel" size={19} />標籤花費

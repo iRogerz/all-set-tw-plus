@@ -21,7 +21,13 @@
   async function update(old: string, next: string) {
     if (busy) return;
     error = "";
-    const value = changeTag(note, old, next);
+    let value: string;
+    try {
+      value = changeTag(note, old, next);
+    } catch {
+      error = "備註長度不足，請先縮短備註";
+      return;
+    }
     if (value.length > BANK_TRANSACTION_NOTE_MAX_LENGTH) {
       error = "備註長度不足，請先縮短備註";
       return;

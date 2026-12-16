@@ -1,4 +1,8 @@
-import { investmentFlow } from "./investment-flow";
+import {
+  investmentFlow,
+  investmentAsset,
+  INVESTMENT_START,
+} from "./investment-flow";
 import { MANUAL_CONNECTOR_ID } from "../api/manual-transactions";
 import type { ActivityItem } from "./types";
 import { compareActivityItems, isActivityDateTime } from "./list";
@@ -178,6 +182,15 @@ export function buildActivityItems(
         classificationRuleId: t.classification?.ruleId,
         refund: t.classification?.refund,
         transactionId: t.id,
+        ...(t.classification?.categoryId === "investment" &&
+        (t.postedDate ?? t.authorizedAt ?? "").slice(0, 10) >= INVESTMENT_START
+          ? {
+              investmentAsset: investmentAsset(
+                t.description || t.counterparty || "",
+                t.note,
+              ),
+            }
+          : {}),
         investmentFlow: investmentFlow(t, t.classification),
         manual: t.connectorId === MANUAL_CONNECTOR_ID ? true : undefined,
         note: t.note ?? undefined,

@@ -3,9 +3,50 @@ import {
   activityAmountTwd,
   normalizeFinancialDate,
   type ActivityItem,
+  type InvestmentAsset,
+  INVESTMENT_START,
 } from "@taiwan-fin-hub/shared";
 import type { InvestmentTransactionRow } from "@/data/investments/types";
 
+import { readProfit } from "./investment-profit";
+import { tagsOf } from "./tags";
+export type AssetFilter = InvestmentAsset | "全部";
+export function tradeAsset(t: InvestmentTransactionRow): InvestmentAsset {
+  if (t.connectorId === "max" || t.connectorId === "binance") return "加密貨幣";
+  if (
+    t.assetType === "stock" ||
+    t.assetType === "etf" ||
+    (!t.assetType &&
+      (t.connectorId === "tdcc" || t.connectorId === "sinotrade"))
+  )
+    return "股票";
+  return "其他";
+}
+export function bankAsset(t: ActivityItem): InvestmentAsset {
+  return t.investmentAsset ?? "其他";
+}
+export function trackedBank(items: ActivityItem[], asset: AssetFilter) {
+  return items.filter(
+    (t) =>
+      t.investmentFlow &&
+      activityDateKey(t) >= INVESTMENT_START &&
+      !tagsOf(t.note).includes("不計投資") &&
+      (asset === "全部" || bankAsset(t) === asset),
+  );
+}
+export function trackedTrades(
+  trades: InvestmentTransactionRow[],
+  asset: AssetFilter,
+) {
+  return trades.filter(
+    (t) =>
+      normalizeFinancialDate(t.tradeDate ?? t.postedDate ?? undefined).slice(
+        0,
+        10,
+      ) >= INVESTMENT_START &&
+      (asset === "全部" || tradeAsset(t) === asset),
+  );
+}
 export function monthlyInvestments(
   items: ActivityItem[],
   months: string[],
@@ -16,6 +57,9 @@ export function monthlyInvestments(
     month,
     rows: [] as ActivityItem[],
     total: 0,
+    profit: 0,
+    profitCount: 0,
+    unpriced: 0,
     purchase: 0,
     other: 0,
     sale: 0,
@@ -39,6 +83,13 @@ export function monthlyInvestments(
     point.rows.push(item);
     if (kind === "hold" || kind === "release") continue;
     point.count++;
+    if (kind === "sale") {
+      const recorded = readProfit(item.note);
+      if (recorded) {
+        point.profit += recorded.profit;
+        point.profitCount++;
+      } else point.unpriced++;
+    }
     const amount = activityAmountTwd(item, rates);
     if (amount == null) {
       point.missing = true;
@@ -63,6 +114,9 @@ export function monthlyTrades(
     purchase: 0,
     sale: 0,
     total: 0,
+    profit: 0,
+    profitCount: 0,
+    unpriced: 0,
     other: 0,
     missing: false,
     count: 0,
@@ -75,6 +129,8 @@ export function monthlyTrades(
       name: string;
       date: string;
       buy: boolean;
+      asset: InvestmentAsset;
+      profit?: number;
       amount?: number;
       quantity?: number;
     }[],
@@ -103,7 +159,23 @@ export function monthlyTrades(
       rate > 0
         ? Math.abs(t.amount) * rate
         : undefined;
+    const profit =
+      !buy &&
+      t.realizedPnl != null &&
+      Number.isFinite(t.realizedPnl) &&
+      Number.isFinite(rate) &&
+      rate > 0
+        ? t.realizedPnl * rate
+        : undefined;
+    if (!buy) {
+      if (profit != null) {
+        p.profit += profit;
+        p.profitCount++;
+      } else p.unpriced++;
+    }
     p.rows.push({
+      asset: tradeAsset(t),
+      profit,
       id: t.id,
       name: t.name || t.symbol || "證券交易",
       date,

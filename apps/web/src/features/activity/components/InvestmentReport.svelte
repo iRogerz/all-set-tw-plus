@@ -6,12 +6,18 @@
   import type { ActivityItem } from "../model/types";
   import { activityDateKey } from "../model/list";
   import {
+    bankAsset,
+    trackedBank,
+    trackedTrades,
+    type AssetFilter,
     monthlyInvestments,
     monthlyTrades,
   } from "../model/investment-report";
+  import { INVESTMENT_START } from "@taiwan-fin-hub/shared";
   import ActivityAmount from "./ActivityAmount.svelte";
   import ReportSwitch from "./ReportSwitch.svelte";
   let {
+    selectedAsset = $bindable(),
     items,
     trades,
     months,
@@ -21,6 +27,7 @@
     onSelect,
     openDetail,
   }: {
+    selectedAsset: AssetFilter;
     items: ActivityItem[];
     trades: InvestmentTransactionRow[];
     months: string[];
@@ -31,8 +38,16 @@
     openDetail: (item: ActivityItem) => void;
   } = $props();
   let byTrade = $state(false);
-  const bank = $derived(monthlyInvestments(items, months, rates));
-  const broker = $derived(monthlyTrades(trades, months, rates));
+  const assets = ["全部", "股票", "加密貨幣", "其他"] as const;
+  const activeMonths = $derived(
+    months.filter((m) => m >= INVESTMENT_START.slice(0, 7)),
+  );
+  const bank = $derived(
+    monthlyInvestments(trackedBank(items, selectedAsset), activeMonths, rates),
+  );
+  const broker = $derived(
+    monthlyTrades(trackedTrades(trades, selectedAsset), activeMonths, rates),
+  );
   const points = $derived(byTrade ? broker : bank);
   const current = $derived(points.find((p) => p.month === selectedMonth));
   const cash = $derived(bank.find((p) => p.month === selectedMonth));
@@ -41,9 +56,9 @@
     Math.max(1, ...points.map((p) => (p.missing ? 0 : Math.abs(p.total)))),
   );
   const labels = {
-    principal: "其他投入",
-    purchase: "買入扣款",
-    sale: "賣出回收",
+    principal: "投資投入",
+    purchase: "投資投入",
+    sale: "投資回收",
     hold: "申購預扣",
     release: "申購退還",
   };
@@ -63,6 +78,16 @@
         selectedSecond={byTrade}
         onChange={(v) => (byTrade = v)}
       />
+      <div role="group" aria-label="資產類型" class="mt-3 flex flex-wrap gap-1">
+        {#each assets as a}<button
+            aria-pressed={selectedAsset === a}
+            class="min-h-10 rounded-full px-2.5 text-sm font-medium text-subtle aria-pressed:bg-steel aria-pressed:text-white"
+            onclick={() => (selectedAsset = a)}>{a}</button
+          >{/each}
+      </div>
+      <p class="mt-2 text-caption text-subtle">
+        自 {INVESTMENT_START} 起追蹤 · {byTrade ? "成交日" : "銀行入帳"}
+      </p>
       <div
         class="mt-4 flex items-center justify-between gap-2 text-sm text-subtle"
       >
@@ -85,17 +110,17 @@
       <div class="mt-3 grid grid-cols-2 gap-2">
         <div class="min-w-0 rounded-xl bg-steel/5 p-3">
           <span class="flex items-center gap-1 text-xs text-steel"
-            ><ArrowUpRight size={15} />{byTrade ? "買入金額" : "買入扣款"}</span
+            ><ArrowUpRight size={15} />投資投入</span
           >
           <strong class="mt-1 block break-all tabular-nums"
             >{incomplete || (byTrade ? fills.buyMissing : cash.missing)
               ? "—"
-              : formatCurrency(current.purchase)}</strong
+              : formatCurrency(current.purchase + current.other)}</strong
           >
         </div>
         <div class="min-w-0 rounded-xl bg-moss/5 p-3">
           <span class="flex items-center gap-1 text-xs text-moss"
-            ><ArrowDownLeft size={15} />賣出回收</span
+            ><ArrowDownLeft size={15} />投資回收</span
           >
           <strong class="mt-1 block break-all tabular-nums"
             >{incomplete || (byTrade ? fills.saleMissing : cash.missing)
@@ -104,20 +129,34 @@
           >
         </div>
       </div>
-      {#if !byTrade && cash.rows.some((t) => t.investmentFlow === "principal")}<div
-          class="mt-2 flex flex-wrap justify-between gap-2 px-3 text-sm"
-        >
-          <span>其他投入</span><span class="font-semibold"
-            >{unavailable ? "—" : formatCurrency(cash.other)}</span
+      <div class="mt-3 rounded-xl border border-ink/10 p-3 text-sm">
+        <div class="flex flex-wrap justify-between gap-2">
+          <span
+            >已實現損益{current.unpriced && current.profitCount
+              ? "（部分）"
+              : ""}</span
+          ><strong class="tabular-nums"
+            >{incomplete || !current.profitCount
+              ? "—"
+              : formatCurrency(current.profit)}</strong
           >
-        </div>{/if}
+        </div>
+        <p class="mt-1 text-caption text-subtle">
+          {byTrade
+            ? "僅統計券商提供的已實現損益。"
+            : "點選投資回收可記錄賣出淨額與對應成本。"}{current.unpriced &&
+          !incomplete
+            ? "尚有 " + current.unpriced + " 筆未提供損益。"
+            : ""}
+        </p>
+      </div>
       {#if current.missing}<p class="mt-2 text-caption text-coral">
           {byTrade
             ? "部分成交缺少金額或匯率，無法計算完整淨額。請切回銀行入帳核對。"
             : "缺少匯率，暫不顯示合計。"}
         </p>{/if}
       <div class="mt-4 flex justify-between text-caption text-subtle">
-        <span>六個月淨投入</span><span
+        <span>每月淨投入</span><span
           ><span class="text-steel">● 投入</span>　<span class="text-moss"
             >● 回收</span
           ></span
@@ -125,8 +164,11 @@
       </div>
       <div
         role="group"
-        aria-label="六個月淨投入趨勢"
-        class="mt-2 grid grid-cols-6 gap-1"
+        aria-label="每月淨投入趨勢"
+        class="mt-2 grid gap-1"
+        style:grid-template-columns={"repeat(" +
+          points.length +
+          ", minmax(0,1fr))"}
       >
         {#each points as p (p.month)}
           <button
@@ -159,8 +201,8 @@
       </div>
       <p class="mt-3 text-caption leading-relaxed text-subtle">
         {byTrade
-          ? "依成交日計算買入減賣出。只計券商與集保的買賣紀錄，不加計銀行交割。"
-          : "依入帳日計算買入扣款加其他投入，再扣除賣出與贖回。交割款可能已抵銷同日買賣。申購預扣及退還另列。"}
+          ? "依成交日計算買入減賣出。只計已同步的成交，不加計銀行交割。"
+          : "投資投入減去投資回收即為淨投入。只計銀行端資金，不加計成交。申購預扣與退還另列。重複的資金移轉可標記 #不計投資。"}
       </p>
     </div>
     <div class="finance-panel min-w-0">
@@ -180,8 +222,10 @@
                   ? "買入"
                   : "賣出"}{t.quantity != null && !moneyState.hidden
                   ? " · " + formatNumber(Math.abs(t.quantity)) + " 股"
-                  : ""}</span
-              ></span
+                  : ""} · {t.asset}</span
+              >{#if t.profit != null}<span class="block text-caption text-steel"
+                  >已實現損益 {formatCurrency(t.profit)}</span
+                >{/if}</span
             >
             <span class="tabular-nums"
               >{t.amount == null ? "—" : formatCurrency(t.amount)}</span
@@ -203,8 +247,9 @@
                 >{row.trade?.name || row.title}</span
               >
               <span class="block text-caption text-subtle"
-                >{activityDateKey(row).slice(5).replace("-", "/")} · {row.institutionName ??
-                  "帳戶"} · {labels[row.investmentFlow!]}{separate
+                >{activityDateKey(row).slice(5).replace("-", "/")} · {bankAsset(
+                  row,
+                )} · {labels[row.investmentFlow!]}{separate
                   ? "（另列）"
                   : !row.excludedFromCalculation
                     ? "（已計入日常）"
@@ -222,5 +267,12 @@
           </p>{/each}
       {/if}
     </div>
+  </section>
+{:else}
+  <section
+    class="finance-panel text-center text-sm text-subtle"
+    aria-label="每月投資"
+  >
+    從 {INVESTMENT_START} 開始追蹤。這個月的歷史交易仍可在明細查看。
   </section>
 {/if}

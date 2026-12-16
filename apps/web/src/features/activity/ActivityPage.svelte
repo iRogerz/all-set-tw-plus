@@ -53,6 +53,12 @@
   import ReportCategoryChart from "./components/ReportCategoryChart.svelte";
   import InvestmentReport from "./components/InvestmentReport.svelte";
   import TagReport from "./components/TagReport.svelte";
+  import ProfitEditor from "./components/ProfitEditor.svelte";
+  import { plainNote, readProfit, withProfit } from "./model/investment-profit";
+  import {
+    INVESTMENT_START,
+    type InvestmentAsset,
+  } from "@taiwan-fin-hub/shared";
   import TagEditor from "./components/TagEditor.svelte";
   import { tagsOf } from "./model/tags";
   import ActivityNoteEditor from "./components/ActivityNoteEditor.svelte";
@@ -696,6 +702,7 @@
     rawItems.find((item) => activityKey(item) === detailKey),
   );
   let analysisMode = $state<"收支" | "投資" | "標籤">("收支");
+  let selectedAsset = $state<InvestmentAsset | "全部">("全部");
   const investmentView = $derived(
     activityView === "analysis" && analysisMode === "投資" && !searching,
   );
@@ -706,7 +713,13 @@
     taggedTransactionsQuery(api, tagView || !!detailItem?.transactionId),
   );
   const tagNames = $derived([
-    ...new Set((tagged.data ?? rawItems).flatMap((t) => tagsOf(t.note))),
+    ...new Set([
+      "股票",
+      "加密貨幣",
+      "投資回收",
+      "不計投資",
+      ...(tagged.data ?? rawItems).flatMap((t) => tagsOf(t.note)),
+    ]),
   ]);
   const detailInvoiceId = $derived(detailItem?.invoiceId ?? null);
   const detailInvoice = createQuery(() =>
@@ -1735,7 +1748,7 @@
                               />
                             </p>
                           {/if}
-                          {#if item.note}<p
+                          {#if plainNote(item.note)}<p
                               class="mt-1 flex min-w-0 items-center gap-1 text-caption text-subtle"
                             >
                               <StickyNote
@@ -1743,7 +1756,7 @@
                                 class="size-3.5 shrink-0"
                               /><span class="truncate"
                                 ><SearchHighlight
-                                  text={item.note}
+                                  text={plainNote(item.note)}
                                   query={submittedSearch}
                                 /></span
                               >
@@ -1803,6 +1816,7 @@
     </section>
     {#if investmentView}
       <InvestmentReport
+        bind:selectedAsset
         trades={tradeData ?? []}
         items={rawItems}
         months={cashFlowMonths}
@@ -1822,6 +1836,10 @@
           label="載入標籤中"
         />
       {:else}<TagReport
+          onAsset={(a) => {
+            selectedAsset = a;
+            analysisMode = "投資";
+          }}
           {api}
           items={tagged.data}
           rates={rateValues}
@@ -1999,6 +2017,19 @@
             {#if detailItem.transactionId}
               {@const transactionId = detailItem.transactionId}
               {#key JSON.stringify([activityKey(detailItem), detailItem.note])}
+                {#if detailItem.investmentFlow === "sale" && activityDateKey(detailItem) >= INVESTMENT_START && !tagsOf(detailItem.note).includes("不計投資")}
+                  <ProfitEditor
+                    note={detailItem.note}
+                    busy={noteMutation.isPending}
+                    onSave={(note) =>
+                      noteMutation.mutateAsync({ transactionId, note })}
+                  />
+                {/if}
+                {#if detailItem.investmentAsset && detailItem.investmentAsset !== "其他" && !tagsOf(detailItem.note).includes(detailItem.investmentAsset)}
+                  <p class="mt-3 text-sm text-steel">
+                    #{detailItem.investmentAsset} · 自動辨識
+                  </p>
+                {/if}
                 <TagEditor
                   note={detailItem.note}
                   suggestions={tagNames}
@@ -2006,15 +2037,19 @@
                   onSave={(note) =>
                     noteMutation.mutateAsync({ transactionId, note })}
                 />
+                {@const profit = readProfit(detailItem.note)}
                 <ActivityNoteEditor
-                  note={detailItem.note}
+                  note={plainNote(detailItem.note)}
                   title={detailItem.title}
                   submitting={noteMutation.isPending &&
                     noteMutation.variables?.transactionId === transactionId}
                   failed={noteMutation.isError &&
                     noteMutation.variables?.transactionId === transactionId}
                   onSave={(note) =>
-                    noteMutation.mutateAsync({ transactionId, note })}
+                    noteMutation.mutateAsync({
+                      transactionId,
+                      note: withProfit(note, profit),
+                    })}
                 />{/key}
             {/if}
 
