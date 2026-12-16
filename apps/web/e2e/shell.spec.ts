@@ -1311,7 +1311,8 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-09-21T12:00:00+08:00"));
   const transactions = [
-    ["2026-09-20", -5000, "投資轉出"],
+    ["2026-09-20", -5000, "股票款"],
+    ["2026-09-22", 6500, "基金贖回"],
     ["2026-09-11", -17720, "申購預扣"],
     ["2026-08-10", -9200, "定期買股"],
   ].map(([postedDate, amount, description], i) => ({
@@ -1335,6 +1336,23 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
     (url) => url.pathname === "/api/bank",
     (route) => route.fulfill({ json: { transactions, accounts: [] } }),
   );
+  await page.route(isApiPath("/api/investment-transactions"), (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "trade1",
+          connectorId: "tdcc",
+          name: "範例股票",
+          tradeDate: "2026-09-17",
+          currency: "TWD",
+          transactionName: "買　　進",
+          price: 1,
+          quantity: 100,
+          amount: null,
+        },
+      ],
+    }),
+  );
   await page.goto("/#/activity");
   await page.getByRole("button", { name: "分析", exact: true }).click();
   await page
@@ -1344,8 +1362,16 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   const report = page.getByRole("region", { name: "每月投資" });
   await expect(report.getByText("NT$5,000", { exact: true })).toBeVisible();
   await expect(report).toContainText("申購預扣（另列）");
-  await report.getByRole("button", { name: /2026-08 投入/ }).click();
-  await expect(report.getByText("NT$9,200", { exact: true })).toBeVisible();
+  await expect(report).toContainText("−NT$1,500");
+  await expect(report).toContainText("淨回收");
+  await report.getByText("券商成交", { exact: true }).click();
+  await expect(report).toContainText("買入 1 筆");
+  await expect(report).toContainText("缺少金額");
+  await report.getByText("銀行入帳", { exact: true }).click();
+  await report.getByRole("button", { name: /2026-08 淨投入/ }).click();
+  await expect(
+    report.getByText("NT$9,200", { exact: true }).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "隱藏金額" }).click();
   await expect(report).not.toContainText("NT$");
   await report.getByText("定期買股", { exact: true }).click();

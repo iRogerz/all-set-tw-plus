@@ -142,7 +142,7 @@ it("標籤跨月去重、換匯、退款、分攤與排除", () => {
   expect(tagsOf("abc#abc #旅遊住宿 #旅遊")).toEqual(["旅遊住宿", "旅遊"]);
 });
 
-import { monthlyInvestments } from "./investment-report";
+import { monthlyInvestments, monthlyTrades } from "./investment-report";
 import { investmentFlow } from "@taiwan-fin-hub/shared";
 it("以已入帳本金計算跨月投入，預扣、退還、重複成交與未入帳不加總", () => {
   const investment = (
@@ -183,4 +183,69 @@ it("以已入帳本金計算跨月投入，預扣、退還、重複成交與未�
   expect(july).toMatchObject({ total: 3200, count: 1, missing: false });
   expect(july.rows.map((r) => r.id)).toEqual(["first", "hold", "refund"]);
   expect(aug).toMatchObject({ count: 1, missing: true });
+});
+
+it("銀行交割與手動註記回收按月相減，保留負淨投入", () => {
+  const row = (id: string, amount: number, description: string, note = "") =>
+    item({
+      transactionId: id,
+      amount,
+      excludedFromCalculation: true,
+      investmentFlow: investmentFlow(
+        { amount, description, note, status: "posted" },
+        { categoryId: "investment", source: "override" },
+      ),
+    });
+  const [m] = monthlyInvestments(
+    [
+      row("a", -400, "股票款"),
+      row("b", -200, "定期買股"),
+      row("c", -100, "手機轉帳"),
+      row("d", 900, "台幣匯款", "賣出 #投資回收"),
+      row("e", 80, "申購退還"),
+      row("f", 100, "配息"),
+      row("g", 200, "台幣匯款", "#投資回收測試"),
+    ],
+    ["2026-07"],
+    {},
+  );
+  expect(m).toMatchObject({
+    purchase: 600,
+    other: 100,
+    sale: 900,
+    total: -200,
+    count: 4,
+  });
+});
+it("成交金額按方向及匯率去重，集保占位價不當作買進金額", () => {
+  const base = {
+    connectorId: "tdcc" as const,
+    accountId: "account",
+    sourceId: "source",
+    currency: "USD",
+    tradeDate: "2026-07-31",
+    postedDate: "2026-08-03",
+    transactionName: "買　進",
+    amount: 100,
+    id: "a",
+  };
+  const [july, aug] = monthlyTrades(
+    [
+      base,
+      base,
+      { ...base, id: "b", transactionName: "賣　出", amount: 120 },
+      { ...base, id: "c", tradeDate: "2026-08-01", price: 1 },
+      { ...base, id: "d", transactionName: "配息" },
+    ],
+    ["2026-07", "2026-08"],
+    { USD: 32 },
+  );
+  expect(july).toMatchObject({
+    purchase: 3200,
+    sale: 3840,
+    total: -640,
+    count: 2,
+    missing: false,
+  });
+  expect(aug).toMatchObject({ buyMissing: true, missing: true, count: 1 });
 });

@@ -1803,6 +1803,7 @@
     </section>
     {#if investmentView}
       <InvestmentReport
+        trades={tradeData ?? []}
         items={rawItems}
         months={cashFlowMonths}
         {selectedMonth}

@@ -1110,6 +1110,9 @@ it("投資本金在區間與單筆查詢預設排除，保留手動計入、正�
       ["principal", -5000, "手機轉帳"],
       ["included", -200, "手機轉帳"],
       ["income", 500, "股利"],
+      ["sale", 3200, "股票款"],
+      ["redemption", 1200, "基金贖回"],
+      ["uncertain", 100, "台幣匯款"],
       ["fee", -20, "交易手續費"],
     ];
     await db.batch([
@@ -1146,7 +1149,15 @@ it("投資本金在區間與單筆查詢預設排除，保留手動計入、正�
       Object.fromEntries(
         transactions.map((t) => [t.id, t.excludedFromCalculation]),
       ),
-    ).toEqual({ principal: true, included: false, income: false, fee: false });
+    ).toEqual({
+      principal: true,
+      included: false,
+      income: false,
+      fee: false,
+      sale: true,
+      redemption: true,
+      uncertain: false,
+    });
     expect(
       (await getBankTransactionsByIds(db, ["principal"]))[0],
     ).toMatchObject({

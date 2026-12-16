@@ -6,6 +6,7 @@ export function investmentFlow(
     amount: number;
     status: string;
     description?: string | null;
+    note?: string | null;
     counterparty?: string | null;
   },
   classification?: {
@@ -29,15 +30,26 @@ export function investmentFlow(
   )
     return;
   if (transaction.amount > 0 && /申購退還/.test(text)) return "release";
-  if (transaction.amount >= 0) return;
+  if (transaction.amount > 0) {
+    if (/退款|退費|退回|退還|折讓|回饋|申購|預扣|借款|融資撥款/.test(text))
+      return;
+    if (transaction.note?.split(/\s+/).includes("#投資回收")) return "sale";
+    if (/股票款|證券款|交割款|證券交割|賣出|賣股|贖回|投資回收/.test(text))
+      return "sale";
+    return;
+  }
+  if (transaction.amount === 0) return;
   if (/申購預扣/.test(text)) return "hold";
   if (
-    classification.source === "override" ||
-    classification.source === "user_rule" ||
     classification.ruleId === "system:bank:securities-settlement" ||
     /股票款|證券款|交割款|定期買股|定期定額扣款|申購扣款|基金申購|買入|買進/.test(
       text,
     )
+  )
+    return "purchase";
+  if (
+    classification.source === "override" ||
+    classification.source === "user_rule"
   )
     return "principal";
 }

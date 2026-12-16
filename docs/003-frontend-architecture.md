@@ -135,7 +135,7 @@ npm run verify:web
 
 ## 活動
 
-InvestmentReport 與收支分析共用月份及交易範圍，按交易 ID 去重並使用 investmentFlow 判斷投入及申購暫扣。只有入帳扣款計入投入，缺匯率的月份不顯示總額。
+InvestmentReport 共用收支分析月份，銀行入帳按交易 ID 去重，以 investmentFlow 辨識買入、其他投入、回收與另列的申購。券商成交以交易日期分月，使用獨立成交資料，以免與交割重複。集保價格 1 為占位值，缺少有效成交金額或匯率時不顯示該側合計及淨額。
 
 TagEditor 在有銀行交易 ID 的明細中以空白分隔的 #名稱 儲存標籤。TagReport 透過 taggedTransactionsQuery 以 # 搜尋並讀完分頁，再依交易 ID 去重，沿用共用收支計算。跨月改名與移除會逐筆核對最新備註及更新，失敗時保留已成功項目並重新查詢。
 
