@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  periodDetail,
-  parseSinopacCardData,
-} from "../../../src/sources/sinopac/connector";
+import { parseSinopacCardData } from "../../../src/sources/sinopac/connector";
 
 const summaryPayload = [
   {
@@ -42,6 +39,41 @@ const billPayload = [
 ];
 
 describe("sinopac App JSON parser", () => {
+  it("多期帳單摘要不產生支出，同日同額刷卡在重查時保留獨立且穩定的識別碼", () => {
+    const item = {
+      TXDATE: "2026/09/22",
+      DEDATE: "2026/09/24",
+      MEMO: "測試旅館",
+      AMT: "1234",
+      CurrencyCode: "000",
+      CardNoLast4: "1234",
+    };
+    const read = () =>
+      parseSinopacCardData({
+        summary: summaryPayload,
+        bills: [
+          billPayload,
+          billPayload.map((b) => ({
+            ...b,
+            CreditDetail: b.CreditDetail.map((d) => ({
+              ...d,
+              DataValue1: "115/08",
+            })),
+          })),
+        ],
+        latest: { Result: { Items: [] } },
+        outstanding: {
+          Result: { Detail: [item, item, { ...item, AMT: "-100" }] },
+        },
+      });
+    const result = read();
+    expect(result.creditCardBills).toHaveLength(2);
+    const rows = result.bankTransactions;
+    expect(rows.map((r) => r.amount)).toEqual([-1234, -1234, 100]);
+    const ids = rows.map((r) => r.sourceId);
+    expect(new Set(ids).size).toBe(3);
+    expect(read().bankTransactions.map((r) => r.sourceId)).toEqual(ids);
+  });
   it.each([
     ["0", -10000, false],
     ["3000", -7000, false],
@@ -440,23 +472,4 @@ describe("sinopac App JSON parser", () => {
     expect(parse([counter, autoDebit])).toEqual(forward);
     expect(parse([counter])["測試臨櫃繳款"]).toBe(forward["測試臨櫃繳款"]);
   });
-});
-
-it("拒絕忽略結帳日的當期回應，保留同店同日的兩筆消費與退款方向", () => {
-  const item = {
-    TXDATE: "2026/09/22",
-    DEDATE: "2026/09/24",
-    MEMO: "測試旅館",
-    AMT: "1234",
-    CurrencyCode: "000",
-    CardNoLast4: "1234",
-  };
-  const payload = {
-    Result: { Detail: [item, item, { ...item, AMT: "-100" }] },
-  };
-  const detail = periodDetail(payload, "2026-10-12", "2026-09-13");
-  expect(detail.rows.map((r) => r.amount)).toEqual([-1234, -1234, 100]);
-  expect(new Set(detail.rows.map((r) => r.sourceId)).size).toBe(3);
-  expect(periodDetail(payload, "2026-09-13", "2026-08-12").rows).toEqual([]);
-  expect(periodDetail(payload, "2026-11-12", "2026-10-12").rows).toEqual([]);
 });

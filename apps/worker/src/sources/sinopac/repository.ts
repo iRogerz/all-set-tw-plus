@@ -126,16 +126,3 @@ export function reconcileSinopacCardStaleStatements(
     WHERE stale.fresh = 0 AND current.fresh = 1`,
   );
 }
-
-export async function statementDates(db: D1Database) {
-  const { results } = await db
-    .prepare(
-      `SELECT DISTINCT statement_closing_date AS closing FROM credit_card_bills
- WHERE connector_id='sinopac' AND currency='TWD' AND statement_closing_date IS NOT NULL AND statement_closing_date>=date('now','+8 hours','-6 months')
- ORDER BY closing DESC LIMIT 6`,
-    )
-    .all<{ closing: string }>();
-  return results
-    .map((r) => r.closing)
-    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
-}

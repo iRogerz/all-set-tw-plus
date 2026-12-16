@@ -12,7 +12,6 @@ import { decryptJson, encryptJson } from "../../platform/crypto";
 import { configEncryptionKey } from "../../platform/config";
 import { parseSinopacConfig } from "./protocol";
 import {
-  previewCardHistory,
   prepareSinopacCaptcha,
   createSinopacConnector,
   SinopacVerificationRequiredError,
@@ -24,7 +23,6 @@ import {
   linkCanonicalBankAccountsStatement,
 } from "../../features/sync/connector-repository";
 import {
-  statementDates,
   reconcileSinopacCardPaymentStatements,
   reconcileSinopacCardStaleStatements,
   reconcileSinopacLegacyTransactionStatements,
@@ -54,39 +52,6 @@ import { logSinopacSyncSummary } from "./summary-log";
 export type SinopacSyncOverrides = {
   captcha?: string;
 };
-
-export async function previewSinopacHistory(env: SyncEnv) {
-  const settings = await requireConnectorSettings(env.DB, "sinopac");
-  const stored = await decryptJson<Record<string, unknown>>(
-    settings.encrypted_config,
-    configEncryptionKey(env),
-  );
-  const config = parseSinopacConfig({
-    ...stored,
-    ...parsePublicConnectorConfig("sinopac", settings.public_config),
-  });
-  if (!config.userId) throw new Error("缺少永豐設定");
-  const dates = await statementDates(env.DB);
-  if (!dates.length) return [];
-  if (config.sessionCookies && config.protocol) {
-    try {
-      return await previewCardHistory(
-        config.sessionCookies,
-        config.userId,
-        dates,
-      );
-    } catch (error) {
-      if (!(error instanceof SinopacVerificationRequiredError)) throw error;
-    }
-  }
-  const session = await loginSinopacWithOcr(
-    env.BROWSER,
-    config,
-    async (bytes) =>
-      (await recognizeValidateNumber(env.AI, bytes, "image/jpeg")).number,
-  );
-  return previewCardHistory(session.sessionCookies, config.userId, dates);
-}
 
 export async function prepareSinopacCaptchaSession(env: SyncEnv) {
   const connectorId = "sinopac";

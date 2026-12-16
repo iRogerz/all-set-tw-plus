@@ -1,5 +1,3 @@
-import { withManualChallengeLock } from "../sync/manual-challenge";
-import { previewSinopacHistory } from "../../sources/sinopac/sync";
 import type { Hono } from "hono";
 import type {
   ConnectorDataSummaryResponse,
@@ -34,16 +32,6 @@ export const connectorRoutes = honoFactory.createApp();
 registerConnectorSettingsRoutes(connectorRoutes);
 
 function registerConnectorSettingsRoutes(api: Hono<AppBindings>) {
-  api.post(
-    "/connectors/sinopac/history-preview",
-    zValidator("json", z.object({ months: z.literal(6) }).strict()),
-    async (c) =>
-      c.json(
-        await withManualChallengeLock(c.env, "sinopac", previewSinopacHistory, {
-          recordFailure: false,
-        }),
-      ),
-  );
   api.get("/connectors/:connectorId/settings", async (c) =>
     c.json(
       (await getConnectorSettingsView(

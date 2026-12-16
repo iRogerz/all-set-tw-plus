@@ -267,47 +267,6 @@ export function createSinopacConnector(
   };
 }
 
-export async function previewCardHistory(
-  session: string,
-  userId: string,
-  dates: string[],
-) {
-  return new SinopacAppClient(session, userId, fetch).history(dates);
-}
-
-export function periodDetail(
-  payload: unknown,
-  closing: string,
-  previous: string,
-) {
-  const rows = parseSinoCardTransactions(
-    { Result: { Items: [] } },
-    payload,
-  ).transactions;
-  // Reject default/current or cumulative results, never infer missing booking dates.
-  const dates = rows.map((t) => t.authorizedAt?.slice(0, 10) ?? "").sort();
-  const valid =
-    rows.length > 0 &&
-    rows.every(
-      (t) =>
-        t.postedDate &&
-        t.authorizedAt &&
-        t.authorizedAt <= t.postedDate &&
-        t.postedDate > previous &&
-        t.postedDate <= closing &&
-        t.currency === "TWD" &&
-        t.description !== "永豐信用卡消費",
-    );
-  return {
-    closing,
-    count: rows.length,
-    first: dates[0],
-    last: dates.at(-1),
-    valid,
-    rows: valid ? rows : [],
-  };
-}
-
 class SinopacAppClient {
   private readonly cookieHeader: string;
   private readonly sinoCardCookies: Map<string, string>;
@@ -339,38 +298,6 @@ class SinopacAppClient {
     );
   }
 
-  async history(dates: string[]) {
-    const sso = await this.postSinoCard(CARD_SSO_PATH, "信用卡單一登入", {});
-    const customerId = sinoCardCustomerId(sso) ?? this.userId;
-    await this.postSinoCard(CARD_AUTH_PATH, "信用卡授權", {}, customerId);
-    const results = [];
-    for (const [i, closing] of dates.entries()) {
-      const previous =
-        dates[i + 1] ??
-        new Date(Date.parse(closing) - 32 * 86400000)
-          .toISOString()
-          .slice(0, 10);
-      try {
-        const payload = await this.postSinoCard(
-          CARD_OUTSTANDING_DETAIL_PATH,
-          "已請款消費明細",
-          {
-            IsExcludePaidUp: false,
-            ID: customerId,
-            DateYYYYMMDD: closing.replaceAll("-", ""),
-          },
-          customerId,
-        );
-        const { rows, ...summary } = periodDetail(payload, closing, previous);
-        results.push({ ...summary, eligible: rows.length });
-      } catch (error) {
-        if (error instanceof SinopacVerificationRequiredError) throw error;
-        results.push({ closing, valid: false, unavailable: true });
-        break;
-      }
-    }
-    return results;
-  }
   async fetchCreditCards(): Promise<SinopacApiPayloads> {
     const summary = await this.fetchSummary();
     if (summary === undefined)
