@@ -24,6 +24,7 @@ import {
   linkCanonicalBankAccountsStatement,
 } from "../../features/sync/connector-repository";
 import {
+  statementDates,
   reconcileSinopacCardPaymentStatements,
   reconcileSinopacCardStaleStatements,
   reconcileSinopacLegacyTransactionStatements,
@@ -65,9 +66,15 @@ export async function previewSinopacHistory(env: SyncEnv) {
     ...parsePublicConnectorConfig("sinopac", settings.public_config),
   });
   if (!config.userId) throw new Error("缺少永豐設定");
+  const dates = await statementDates(env.DB);
+  if (!dates.length) return [];
   if (config.sessionCookies && config.protocol) {
     try {
-      return await previewCardHistory(config.sessionCookies, config.userId);
+      return await previewCardHistory(
+        config.sessionCookies,
+        config.userId,
+        dates,
+      );
     } catch (error) {
       if (!(error instanceof SinopacVerificationRequiredError)) throw error;
     }
@@ -78,7 +85,7 @@ export async function previewSinopacHistory(env: SyncEnv) {
     async (bytes) =>
       (await recognizeValidateNumber(env.AI, bytes, "image/jpeg")).number,
   );
-  return previewCardHistory(session.sessionCookies, config.userId);
+  return previewCardHistory(session.sessionCookies, config.userId, dates);
 }
 
 export async function prepareSinopacCaptchaSession(env: SyncEnv) {

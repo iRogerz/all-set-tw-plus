@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseSinopacCardData } from "../../../src/sources/sinopac/connector";
+import {
+  periodDetail,
+  parseSinopacCardData,
+} from "../../../src/sources/sinopac/connector";
 
 const summaryPayload = [
   {
@@ -439,12 +442,21 @@ describe("sinopac App JSON parser", () => {
   });
 });
 
-import { billShape } from "../../../src/sources/sinopac/connector";
-it("帳單預覽只列欄位與筆數，不回傳卡號、金額或店名", () => {
-  expect(
-    billShape([{ Detail: [{ MEMO: "店名", AMT: 123, CARDNO: "private" }] }]),
-  ).toEqual({
-    bill: { count: 1, fields: ["Detail"] },
-    "bill.Detail": { count: 1, fields: ["MEMO", "AMT", "CARDNO"] },
-  });
+it("拒絕忽略結帳日的當期回應，保留同店同日的兩筆消費與退款方向", () => {
+  const item = {
+    TXDATE: "2026/09/22",
+    DEDATE: "2026/09/24",
+    MEMO: "測試旅館",
+    AMT: "1234",
+    CurrencyCode: "000",
+    CardNoLast4: "1234",
+  };
+  const payload = {
+    Result: { Detail: [item, item, { ...item, AMT: "-100" }] },
+  };
+  const detail = periodDetail(payload, "2026-10-12", "2026-09-13");
+  expect(detail.rows.map((r) => r.amount)).toEqual([-1234, -1234, 100]);
+  expect(new Set(detail.rows.map((r) => r.sourceId)).size).toBe(3);
+  expect(periodDetail(payload, "2026-09-13", "2026-08-12").rows).toEqual([]);
+  expect(periodDetail(payload, "2026-11-12", "2026-10-12").rows).toEqual([]);
 });
