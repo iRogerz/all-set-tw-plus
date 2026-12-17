@@ -1408,6 +1408,12 @@ test("定期支出可查看扣款、保留名稱及復原取消決定", async ({
 
 test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  let entry = { id: "example", title: "外部住宿", tag: "出遊", amount: 300 };
+  await page.route(isApiPath("/api/activity/tag-expenses"), (route) => {
+    if (route.request().method() === "PUT")
+      entry = route.request().postDataJSON();
+    return route.fulfill({ json: [entry] });
+  });
   const rows = [-1500, 600].map((amount, i) => ({
     transactionId: String(i),
     id: String(i),
@@ -1450,8 +1456,9 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   );
   await expect(report.getByText("分攤款")).toHaveCount(0);
   await expect(report.getByText("投資標籤")).toHaveCount(0);
-  await report.getByRole("button", { name: /出遊.*1,500/ }).click();
-  await expect(report).toContainText("NT$900");
+  await report.getByRole("button", { name: /出遊.*1,800/ }).click();
+  await expect(report).toContainText("NT$1,200");
+  await expect(report).toContainText("外部住宿");
   await expect(report).toContainText("訂房");
   await expect(report).toContainText("分攤款");
   await report.getByText("管理標籤").click();
@@ -1459,6 +1466,7 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   page.once("dialog", (dialog) => dialog.accept());
   await report.getByText("改名", { exact: true }).click();
   await expect(report.getByRole("button", { name: /春季旅行/ })).toBeVisible();
+  expect(entry.tag).toBe("春季旅行");
   expect(rows.map((r) => r.note)).toEqual(["原文 #春季旅行", "原文 #春季旅行"]);
 });
 

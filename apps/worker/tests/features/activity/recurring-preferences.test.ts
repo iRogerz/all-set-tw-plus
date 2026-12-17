@@ -428,3 +428,28 @@ it("單筆扣款立即建立預估，授權轉入帳後以原交易合併自動�
     await mf.dispose();
   }
 }, 60000);
+
+it("標籤支出重送只保留一筆，不寫入任何帳戶或交易", async () => {
+  const { binding: db, mf } = await createTestD1();
+  try {
+    const request = (init?: RequestInit) =>
+      activityRoutes.request("/activity/tag-expenses", init, { DB: db });
+    const entry = { id: "example", tag: "出遊", title: "旅館", amount: 1200 };
+    const save = (amount: number) =>
+      request({
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...entry, amount }),
+      });
+    expect((await save(-1)).status).toBe(400);
+    expect((await save(1200)).ok).toBe(true);
+    expect((await save(1200)).ok).toBe(true);
+    expect(await (await request()).json()).toEqual([entry]);
+    for (const table of ["bank_transactions", "bank_accounts"])
+      expect(
+        await db.prepare("SELECT count(*) AS n FROM " + table).first("n"),
+      ).toBe(0);
+  } finally {
+    await mf.dispose();
+  }
+});

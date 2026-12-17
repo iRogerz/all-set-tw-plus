@@ -1,4 +1,5 @@
 import {
+  tagExpenses,
   createDrizzle,
   isNotSupersededInvestmentTransaction,
   bankAccounts,
@@ -25,6 +26,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  type TagExpense,
   activityDateKey,
   STALE_CARD_AUTHORIZATION_MAX_DAYS,
   MANUAL_INVOICE_MATCH_MAX_DAYS,
@@ -494,4 +496,18 @@ export async function finishRecurringSnapshot(
       .bind(nextToken),
   ]);
   return result.meta.changes > 0;
+}
+
+export function listTagExpenses(db: D1Database) {
+  return createDrizzle(db).select().from(tagExpenses).all();
+}
+export async function saveTagExpense(db: D1Database, item: TagExpense) {
+  const { tag, title, amount } = item;
+  await createDrizzle(db).insert(tagExpenses).values(item).onConflictDoUpdate({
+    target: tagExpenses.id,
+    set: { tag, title, amount },
+  });
+}
+export async function removeTagExpense(db: D1Database, id: string) {
+  await createDrizzle(db).delete(tagExpenses).where(eq(tagExpenses.id, id));
 }

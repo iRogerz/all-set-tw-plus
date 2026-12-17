@@ -25,6 +25,9 @@ import {
 import { validationHook } from "../../platform/validation";
 import { activitySearchCursorSchema, searchActivity } from "./search-service";
 import {
+  listTagExpenses,
+  saveTagExpense,
+  removeTagExpense,
   deleteInvoiceMatchingRule,
   findEarliestActivityMonth,
   listInvoiceMatchingRules,
@@ -150,6 +153,57 @@ function registerActivityRoutes(api: Hono<AppBindings>) {
     await deleteManualRecurring(c.env.DB, c.req.param("id"));
     return c.json({ ok: true });
   });
+  const tagId = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
+  const tagExpense = z
+    .object({
+      id: tagId,
+      tag: z
+        .string()
+        .trim()
+        .regex(/^[\p{L}\p{N}\p{M}_-]{1,24}$/u)
+        .refine(
+          (t) =>
+            ![
+              "投資",
+              "投資投入",
+              "投資回收",
+              "不計投資",
+              "股票",
+              "加密貨幣",
+            ].includes(t),
+        ),
+      title: z.string().trim().min(1).max(120),
+      amount: z.int().positive().max(1e10),
+    })
+    .strict();
+  api.get("/activity/tag-expenses", async (c) =>
+    c.json(await listTagExpenses(c.env.DB)),
+  );
+  api.put(
+    "/activity/tag-expenses",
+    zValidator(
+      "json",
+      tagExpense,
+      validationHook("INVALID_REQUEST", "Invalid tag expense."),
+    ),
+    async (c) => {
+      const item = c.req.valid("json");
+      await saveTagExpense(c.env.DB, item);
+      return c.json(item);
+    },
+  );
+  api.delete(
+    "/activity/tag-expenses/:id",
+    zValidator(
+      "param",
+      z.object({ id: tagId }),
+      validationHook("INVALID_REQUEST", "Invalid tag expense id."),
+    ),
+    async (c) => {
+      await removeTagExpense(c.env.DB, c.req.valid("param").id);
+      return c.json({ success: true });
+    },
+  );
   api.get("/activity/recurring-expenses", async (c) =>
     c.json(await getRecurringExpenses(c.env.DB)),
   );

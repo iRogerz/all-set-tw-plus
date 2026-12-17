@@ -99,6 +99,10 @@ const ENDPOINT_NOTES: Record<string, string> = {
   "PATCH /activity/recurring-preferences":
     "修改單一定期支出偏好。body 包含 key（沿用查詢回傳的辨識鍵）及 changes（name、kind、manualId（合併）、distinctId（分開）、excluded、cancelledAt 中要變更的欄位）。日期為最後扣款日，名稱、類型與日期可用 null 清除。onlyIfMissing 僅供匯入舊設定。",
   "GET /activity/bounds": "最早的活動月份（YYYY-MM），沒有活動時為 null。",
+  "GET /activity/tag-expenses": "僅供標籤統計的獨立支出，不出現在收支或帳戶。",
+  "PUT /activity/tag-expenses":
+    "新增或更新標籤獨立支出，body 包含 id（穩定識別碼，英數、底線或連字號）、tag（不含 #）、title、amount（台幣正整數）。",
+  "DELETE /activity/tag-expenses/:id": "刪除一筆標籤獨立支出。",
   "GET /activity/search":
     "搜尋活動。query：q、minAmount?、maxAmount?（台幣絕對值，關鍵字與金額至少提供一項）、cashFlowInclusion?（all 全部、included 計入收支、excluded 不計入收支）、from?、to?（YYYY-MM-DD）、source?（all、bank、card、invoice、manual）、flow?（all、income、expense）、category?、cursor?。",
   "GET /activity/invoice-mappings": `發票與交易的手動配對。${MONTH_RANGE}`,

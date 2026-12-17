@@ -8,10 +8,10 @@
 
 ## 目錄
 
-- Tables：40
+- Tables：41
 - Explicit indexes：54
 - Other objects：6
-- Migrations：88
+- Migrations：89
 
 ## Tables
 
@@ -55,6 +55,7 @@
 | [`sync_jobs`](#sync_jobs) | 每個連接器與同步範圍的排程、鎖定狀態與最近執行結果。 | 22 | 0 | 1 |
 | [`sync_schedule_settings`](#sync_schedule_settings) | 所有使用 inherit 模式之同步工作的全域預設排程。 | 7 | 0 | 0 |
 | [`sync_write_staging`](#sync_write_staging) | 同步流程寫入正式資料表前的暫存資料。 | 5 | 0 | 1 |
+| [`tag_expenses`](#tag_expenses) | 只計入標籤總額的獨立支出，不計入月報或資產餘額。 | 4 | 0 | 0 |
 | [`tdcc_sync_run_items`](#tdcc_sync_run_items) | 集保持久化同步中，依帳戶、任務與分頁拆分的工作及取得結果。 | 18 | 1 | 2 |
 | [`tdcc_sync_runs`](#tdcc_sync_runs) | 集保 e 存摺跨 Queue invocation 執行的持久化同步記錄與接續狀態。 | 25 | 2 | 2 |
 
@@ -1907,6 +1908,38 @@ CREATE TABLE sync_write_staging (
 )
 ```
 
+### `tag_expenses`
+
+> 用途：只計入標籤總額的獨立支出，不計入月報或資產餘額。
+
+#### Columns
+
+| 順序 | 欄位 | 意義 | SQLite type | 可為 NULL | 預設值 | PK 順序 | Generated |
+| ---: | --- | --- | --- | :---: | --- | ---: | --- |
+| 1 | `id` | 呼叫端提供的穩定識別碼，重送時更新同一筆。 | TEXT | NO | — | 1 | — |
+| 2 | `tag` | 所屬標籤名稱，不含井字號。 | TEXT | NO | — | — | — |
+| 3 | `title` | 標籤明細中顯示的項目名稱。 | TEXT | NO | — | — | — |
+| 4 | `amount` | 新台幣支出，正整數。 | INTEGER | NO | — | — | — |
+
+#### Foreign keys
+
+—
+
+#### Indexes
+
+—
+
+#### DDL
+
+```sql
+CREATE TABLE tag_expenses (
+  id TEXT PRIMARY KEY NOT NULL,
+  tag TEXT NOT NULL,
+  title TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0)
+)
+```
+
 ### `tdcc_sync_run_items`
 
 > 用途：集保持久化同步中，依帳戶、任務與分頁拆分的工作及取得結果。
@@ -2170,6 +2203,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0088_recurring_source_handoff.sql`](../apps/worker/migrations/0088_recurring_source_handoff.sql)
 - [`0089_recurring_source_reconciliation.sql`](../apps/worker/migrations/0089_recurring_source_reconciliation.sql)
 - [`0090_personal_investment_opening.sql`](../apps/worker/migrations/0090_personal_investment_opening.sql)
+- [`0091_tag_expenses.sql`](../apps/worker/migrations/0091_tag_expenses.sql)
 
 ## 程式碼導覽
 

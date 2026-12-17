@@ -346,3 +346,14 @@ export const recurringExpenseSnapshot = sqliteTable(
     check("recurring_expense_snapshot_check_1", sql`${table.id} = 1`),
   ],
 );
+
+export const tagExpenses = sqliteTable(
+  "tag_expenses",
+  {
+    id: text("id").primaryKey().notNull(),
+    tag: text("tag").notNull(),
+    title: text("title").notNull(),
+    amount: integer("amount").notNull(),
+  },
+  (t) => [check("tag_expense_positive", sql`${t.amount}>0`)],
+);

@@ -1,3 +1,4 @@
+import type { TagExpense } from "@taiwan-fin-hub/shared";
 import { plainNote, readProfit, withProfit } from "./investment-profit";
 import type { ActivityItem } from "./types";
 import { activityAmountTwd, activityFlowTotalTwd } from "./chart";
@@ -35,6 +36,7 @@ export function isInvestmentTag(name: string) {
 export function tagTotals(
   items: ActivityItem[],
   rates: Record<string, number>,
+  expenses: TagExpense[] = [],
 ) {
   const groups = new Map<string, ActivityItem[]>();
   const seen = new Set<string>();
@@ -48,6 +50,13 @@ export function tagTotals(
       groups.set(tag, group);
     }
   }
+  const standalone = new Map<string, TagExpense[]>();
+  for (const expense of expenses) {
+    if (!groups.has(expense.tag)) groups.set(expense.tag, []);
+    const entries = standalone.get(expense.tag) ?? [];
+    entries.push(expense);
+    standalone.set(expense.tag, entries);
+  }
   return [...groups]
     .map(([name, rows]) => ({
       name,
@@ -56,7 +65,10 @@ export function tagTotals(
         (t) =>
           !t.excludedFromCalculation && activityAmountTwd(t, rates) == null,
       ),
-      expense: activityFlowTotalTwd(rows, "expense", rates),
+      extras: standalone.get(name) ?? [],
+      expense:
+        activityFlowTotalTwd(rows, "expense", rates) +
+        (standalone.get(name)?.reduce((total, t) => total + t.amount, 0) ?? 0),
       income: activityFlowTotalTwd(rows, "income", rates),
     }))
     .sort((a, b) => b.expense - a.expense || a.name.localeCompare(b.name));

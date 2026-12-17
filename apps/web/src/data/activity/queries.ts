@@ -1,4 +1,5 @@
 import type {
+  TagExpense,
   ManualRecurringInput,
   RecurringExpensesResponse,
   RecurringPreferenceUpdate,
@@ -127,6 +128,12 @@ export function writeManualRecurring(
 }
 
 // 標籤跨月份，收到最後一頁才提供合計。
+export const tagExpensesQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ["bank", "tag-expenses"] as const,
+    queryFn: () => api.get<TagExpense[]>("/api/activity/tag-expenses"),
+  });
+
 export function taggedTransactionsQuery(api: ApiClient, enabled: boolean) {
   return queryOptions({
     queryKey: ["bank", "tagged-transactions"],

@@ -1,5 +1,14 @@
 {
   "tables": {
+    "tag_expenses": {
+      "description": "只計入標籤總額的獨立支出，不計入月報或資產餘額。",
+      "columns": {
+        "id": "呼叫端提供的穩定識別碼，重送時更新同一筆。",
+        "tag": "所屬標籤名稱，不含井字號。",
+        "title": "標籤明細中顯示的項目名稱。",
+        "amount": "新台幣支出，正整數。"
+      }
+    },
     "investment_opening": {
       "description": "投資追蹤起始日前的累計淨投入，以新台幣整數記錄。",
       "columns": {

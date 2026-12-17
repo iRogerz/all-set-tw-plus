@@ -78,3 +78,11 @@ export interface RecurringExpensesResponse {
   count: number;
   missing: string[];
 }
+
+/** 僅供標籤統計的台幣支出，沒有帳戶或交易日期。 */
+export interface TagExpense {
+  id: string;
+  tag: string;
+  title: string;
+  amount: number;
+}
