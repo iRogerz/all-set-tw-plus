@@ -1,5 +1,14 @@
 {
   "tables": {
+    "investment_opening": {
+      "description": "投資追蹤起始日前的累計淨投入，以新台幣整數記錄。",
+      "columns": {
+        "id": "固定為 1，每個部署只有一組設定。",
+        "stock": "股票期初淨投入。",
+        "crypto": "加密貨幣期初淨投入。",
+        "other": "其他資產期初淨投入。"
+      }
+    },
     "bank_accounts": {
       "description": "各銀行與信用卡連接器同步回來的帳戶主檔；同一個實體帳戶可能同時存在多個來源記錄。",
       "notes": "canonical_account_id 為 NULL 的記錄是主要帳戶；有值的記錄是用於跨連接器對應的來源帳戶。",

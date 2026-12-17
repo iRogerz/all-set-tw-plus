@@ -8,10 +8,10 @@
 
 ## 目錄
 
-- Tables：39
+- Tables：40
 - Explicit indexes：54
 - Other objects：6
-- Migrations：87
+- Migrations：88
 
 ## Tables
 
@@ -32,6 +32,7 @@
 | [`einvoice_sync_run_items`](#einvoice_sync_run_items) | 電子發票持久化同步中，每張發票的明細擷取工作與待寫入資料。 | 17 | 1 | 1 |
 | [`einvoice_sync_runs`](#einvoice_sync_runs) | 電子發票跨 Queue invocation 執行的持久化同步記錄。 | 21 | 2 | 2 |
 | [`exchange_rates`](#exchange_rates) | 將外幣換算為新台幣時使用的最新匯率。 | 3 | 0 | 0 |
+| [`investment_opening`](#investment_opening) | 投資追蹤起始日前的累計淨投入，以新台幣整數記錄。 | 4 | 0 | 0 |
 | [`investment_positions`](#investment_positions) | 投資帳戶在特定日期的持倉、成本、損益與資產市值快照。 | 19 | 0 | 6 |
 | [`investment_transactions`](#investment_transactions) | 投資帳戶的買賣、配息或其他證券交易明細。 | 23 | 0 | 3 |
 | [`invoice_line_items`](#invoice_line_items) | 電子發票底下的商品或服務明細。 | 13 | 1 | 2 |
@@ -862,6 +863,38 @@ CREATE TABLE "exchange_rates" (
   currency TEXT NOT NULL PRIMARY KEY,
   rate_to_twd REAL NOT NULL,
   updated_at TEXT NOT NULL
+)
+```
+
+### `investment_opening`
+
+> 用途：投資追蹤起始日前的累計淨投入，以新台幣整數記錄。
+
+#### Columns
+
+| 順序 | 欄位 | 意義 | SQLite type | 可為 NULL | 預設值 | PK 順序 | Generated |
+| ---: | --- | --- | --- | :---: | --- | ---: | --- |
+| 1 | `id` | 固定為 1，每個部署只有一組設定。 | INTEGER | NO | — | 1 | — |
+| 2 | `stock` | 股票期初淨投入。 | INTEGER | NO | — | — | — |
+| 3 | `crypto` | 加密貨幣期初淨投入。 | INTEGER | NO | — | — | — |
+| 4 | `other` | 其他資產期初淨投入。 | INTEGER | NO | — | — | — |
+
+#### Foreign keys
+
+—
+
+#### Indexes
+
+—
+
+#### DDL
+
+```sql
+CREATE TABLE investment_opening (
+ id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+ stock INTEGER NOT NULL,
+ crypto INTEGER NOT NULL,
+ other INTEGER NOT NULL
 )
 ```
 
@@ -2136,6 +2169,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0087_recurring_source.sql`](../apps/worker/migrations/0087_recurring_source.sql)
 - [`0088_recurring_source_handoff.sql`](../apps/worker/migrations/0088_recurring_source_handoff.sql)
 - [`0089_recurring_source_reconciliation.sql`](../apps/worker/migrations/0089_recurring_source_reconciliation.sql)
+- [`0090_personal_investment_opening.sql`](../apps/worker/migrations/0090_personal_investment_opening.sql)
 
 ## 程式碼導覽
 

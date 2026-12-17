@@ -83,6 +83,7 @@ export function investmentAsset(
     )
   )
     return "加密貨幣";
+  if (/ACH\s*代付\s*[·:：-]?\s*00\d{3,4}[A-Z]*\b/i.test(text)) return "股票";
   if (
     /股票款|證券款|證券交割|定期買股|股票申購|新股申購|ETF|買股|賣股/i.test(
       text,

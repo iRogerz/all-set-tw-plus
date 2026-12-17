@@ -152,3 +152,21 @@ export async function listInvestmentTransactionsInRange(
     )
     .all();
 }
+
+import { investmentOpening } from "../../db";
+import type { InvestmentOpening } from "@taiwan-fin-hub/shared";
+export async function readOpening(db: D1Database): Promise<InvestmentOpening> {
+  const row = await createDrizzle(db).select().from(investmentOpening).get();
+  return {
+    stock: row?.stock ?? 0,
+    crypto: row?.crypto ?? 0,
+    other: row?.other ?? 0,
+  };
+}
+export async function saveOpening(db: D1Database, data: InvestmentOpening) {
+  await createDrizzle(db)
+    .insert(investmentOpening)
+    .values({ id: 1, ...data })
+    .onConflictDoUpdate({ target: investmentOpening.id, set: data });
+  return data;
+}

@@ -1,3 +1,4 @@
+import type { InvestmentOpening } from "@taiwan-fin-hub/shared";
 import { queryOptions } from "@tanstack/svelte-query";
 import type { CreateQueryOptions } from "@tanstack/svelte-query";
 import type { ApiClient } from "@/shared/api/client";
@@ -7,6 +8,11 @@ import type { InvestmentRow, InvestmentTransactionRow } from "./types";
 
 type ApiProvider = () => ApiClient;
 
+export const openingQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ["investment-opening"] as const,
+    queryFn: () => api.get<InvestmentOpening>("/api/investment-opening"),
+  });
 export const investmentsQuery = (getApi: ApiProvider) =>
   queryOptions({
     queryKey: queryKeys.investments,

@@ -257,6 +257,9 @@ it("新起點、雙標籤、重複移轉與已實現損益分開統計", () => {
     count: 2,
   });
   expect(trackedBank(rows, "股票")).toEqual([stock]);
+  expect(investmentAsset("ACH代付 · 00123")).toBe("股票");
+  expect(investmentAsset("ACH代付 · 00123AFUN")).toBe("股票");
+  expect(investmentAsset("ACH代付 · 就保給付")).toBe("其他");
   expect(investmentAsset("股票款", "#股票 #加密貨幣")).toBe("其他");
   expect(plainNote(changeTag(note, "", "旅遊"))).toBe("原文 #加密貨幣 #旅遊");
   expect(readProfit(changeTag(note, "加密貨幣", "股票"))?.profit).toBe(-100);

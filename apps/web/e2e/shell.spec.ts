@@ -1465,6 +1465,12 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
 test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金額", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2027-02-25T12:00:00+08:00"));
+  let opening = { stock: 0, crypto: 0, other: 0 };
+  await page.route(isApiPath("/api/investment-opening"), (route) => {
+    if (route.request().method() === "PUT")
+      opening = route.request().postDataJSON();
+    return route.fulfill({ json: opening });
+  });
   const transactions = [
     ["2027-01-20", -5000, "股票款"],
     ["2027-01-22", 6500, "範例加密貨幣交易所"],
@@ -1540,6 +1546,10 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   const cumulative = report.getByRole("region", { name: "累計投資" });
   await expect(cumulative).toContainText("NT$18,200");
   await expect(cumulative).toContainText("NT$11,700");
+  await cumulative.getByText("設定期初投入").click();
+  await cumulative.getByLabel("股票期初淨投入").fill("100000");
+  await cumulative.getByText("儲存期初投入").click();
+  await expect(cumulative).toContainText("NT$111,700");
   await expect(report.getByText("NT$5,000", { exact: true })).toBeVisible();
   await expect(report).toContainText("申購預扣（另列）");
   await expect(report).toContainText("−NT$1,500");

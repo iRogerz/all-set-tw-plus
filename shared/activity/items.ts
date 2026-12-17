@@ -186,7 +186,7 @@ export function buildActivityItems(
         (t.postedDate ?? t.authorizedAt ?? "").slice(0, 10) >= INVESTMENT_START
           ? {
               investmentAsset: investmentAsset(
-                t.description || t.counterparty || "",
+                [t.description, t.counterparty].filter(Boolean).join(" · "),
                 t.note,
               ),
             }

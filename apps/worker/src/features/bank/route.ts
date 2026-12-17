@@ -1,3 +1,4 @@
+import { statementSchema, importStatement } from "./statement-import";
 import type { Hono } from "hono";
 import type {
   BankAccountResponse,
@@ -73,6 +74,19 @@ export const bankRoutes = honoFactory.createApp();
 registerBankRoutes(bankRoutes);
 
 function registerBankRoutes(api: Hono<AppBindings>) {
+  api.post(
+    "/bank/sinopac-statement",
+    zValidator(
+      "json",
+      statementSchema,
+      validationHook("INVALID_REQUEST", "Invalid statement."),
+    ),
+    async (c) => {
+      const result = await importStatement(c.env.DB, c.req.valid("json"));
+      if (result.error) return jsonError("INVALID_REQUEST", result.error, 409);
+      return c.json(result);
+    },
+  );
   // Pages that only show balances skip transaction classification.
   api.get("/bank/accounts", async (c) =>
     c.json((await getBankAccounts(c.env.DB)) satisfies BankAccountResponse[]),

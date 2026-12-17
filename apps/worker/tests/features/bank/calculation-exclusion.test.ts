@@ -1168,3 +1168,65 @@ it("投資本金在區間與單筆查詢預設排除，保留手動計入、正�
     await harness.mf.dispose();
   }
 }, 60000);
+
+import {
+  importStatement,
+  statementSchema,
+} from "../../../src/features/bank/statement-import";
+import {
+  readOpening,
+  saveOpening,
+} from "../../../src/features/investments/repository";
+it("補登預覽不寫入，保留同額兩筆和退款，重送不改偏好與期初", async () => {
+  const h = await createTestD1();
+  const db = h.binding;
+  try {
+    await db
+      .prepare(
+        "INSERT INTO bank_accounts(id,connector_id,source_id,institution_name,account_type,currency,created_at,updated_at) VALUES ('sinopac:credit:sinopac:main','sinopac','credit:sinopac:main','測試','credit','TWD','t','t')",
+      )
+      .run();
+    const row = {
+      date: "2025-01-01",
+      posted: "2025-01-03",
+      charge: 25,
+      description: "搭車",
+      note: "#旅行",
+      categoryId: "transport",
+    };
+    const input = statementSchema.parse({
+      cardLast4: "1234",
+      rows: [row, row, { ...row, charge: -10 }],
+    });
+    expect((await importStatement(db, input)).added).toBe(3);
+    expect(
+      await db
+        .prepare("SELECT count(*) FROM bank_transactions")
+        .first("count(*)"),
+    ).toBe(0);
+    input.commit = true;
+    expect((await importStatement(db, input)).added).toBe(3);
+    expect((await importStatement(db, input)).skipped).toBe(3);
+    expect(
+      await db
+        .prepare(
+          "SELECT SUM(amount) AS total FROM bank_transactions JOIN bank_transaction_preferences ON transaction_id=id WHERE note='#旅行'",
+        )
+        .first("total"),
+    ).toBe(-40);
+    expect(
+      (
+        await importStatement(db, {
+          ...input,
+          rows: [{ ...row, description: "其他" }],
+        })
+      ).error,
+    ).toBeTruthy();
+    expect(await readOpening(db)).toEqual({ stock: 0, crypto: 0, other: 0 });
+    const amounts = { stock: 20000, crypto: -300, other: 0 };
+    await saveOpening(db, amounts);
+    expect(await readOpening(db)).toEqual(amounts);
+  } finally {
+    await h.mf.dispose();
+  }
+});

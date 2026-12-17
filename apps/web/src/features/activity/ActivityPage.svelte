@@ -224,7 +224,10 @@
     }
     searchOpen = !searchOpen;
     if (searchOpen)
-      void tick().then(() => searchPanel?.querySelector("input")?.focus());
+      void tick().then(() => {
+        searchPanel?.querySelector("input")?.focus({ preventScroll: true });
+        searchPanel?.scrollIntoView({ block: "nearest" });
+      });
   }
 
   let monthlySummary = $state<HTMLElement>();
@@ -1405,7 +1408,10 @@
 <div class="grid min-w-0 max-w-full grid-cols-1 gap-3 pt-0 md:gap-5 md:pt-2">
   <div
     bind:this={searchPanel}
-    class="min-w-0 gap-2 md:flex {searchOpen || searching ? 'flex' : 'hidden'}"
+    class="min-w-0 scroll-mt-[calc(var(--mobile-header-height)+env(safe-area-inset-top)+8px)] gap-2 max-md:pt-2 md:flex {searchOpen ||
+    searching
+      ? 'flex'
+      : 'hidden'}"
   >
     <form
       id="activity-search"
@@ -1850,6 +1856,7 @@
     </section>
     {#if investmentView}
       <InvestmentReport
+        {api}
         bind:selectedAsset
         items={rawItems}
         history={olderItems}

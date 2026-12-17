@@ -118,3 +118,14 @@ export const investmentTransactions = sqliteTable(
     ),
   ],
 );
+
+export const investmentOpening = sqliteTable(
+  "investment_opening",
+  {
+    id: integer("id").primaryKey().notNull(),
+    stock: integer("stock").notNull(),
+    crypto: integer("crypto").notNull(),
+    other: integer("other").notNull(),
+  },
+  (t) => [check("investment_opening_singleton", sql`${t.id} = 1`)],
+);

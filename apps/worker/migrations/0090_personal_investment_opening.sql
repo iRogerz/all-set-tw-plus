@@ -1,0 +1,6 @@
+CREATE TABLE investment_opening (
+ id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+ stock INTEGER NOT NULL,
+ crypto INTEGER NOT NULL,
+ other INTEGER NOT NULL
+);
