@@ -225,7 +225,6 @@
   let flow = $state<ActivityFlowFilter>(
     entry === "income" || entry === "expense" ? entry : "all",
   );
-  let excludedOnly = $state(false);
   let source = $state<ActivitySourceFilter>("all");
   let search = $state("");
   type ReportFlow = "income" | "expense";
@@ -359,7 +358,6 @@
     flow: ActivityFlowFilter;
     source: ActivitySourceFilter;
     category: ActivityCategoryFilter | null;
-    excludedOnly: boolean;
     scroll: number;
     rootScroll: number;
   } | null = null;
@@ -370,14 +368,12 @@
       flow,
       source,
       category: selectedCategory,
-      excludedOnly,
       scroll: window.scrollY,
       rootScroll: document.getElementById("root")?.scrollTop ?? 0,
     };
     flow = "all";
     source = "all";
     selectedCategory = null;
-    excludedOnly = false;
     categorySheet.key = null;
     searchTime = "all";
     searchFrom = "";
@@ -398,7 +394,6 @@
       flow = saved.flow;
       source = saved.source;
       selectedCategory = saved.category;
-      excludedOnly = saved.excludedOnly;
       void tick().then(() => {
         window.scrollTo({ top: saved.scroll, behavior: "instant" });
         document
@@ -795,10 +790,6 @@
     ];
   }
   const missingMonthlyRates = $derived(missingRates(monthlyCalculatedItems));
-  const excludedMonthlyCount = $derived(
-    monthlyCalculatedItems.filter((item) => item.excludedFromCalculation)
-      .length,
-  );
   const incomeSlices = $derived(
     buildActivityCategorySlices(monthlyCalculatedItems, "income", rateValues),
   );
@@ -843,7 +834,6 @@
       source,
       search: submittedSearch,
       category: selectedCategory,
-      excludedOnly,
     }),
   );
   const fillingSearchBatch = $derived(
@@ -1122,7 +1112,6 @@
   function chooseFlow(nextFlow: ActivityFlowFilter, clearCategory = true) {
     if (nextFlow !== "all") reportFlow = nextFlow;
     flow = nextFlow;
-    excludedOnly = false;
     if (clearCategory) selectedCategory = null;
   }
   export function currentPanel() {
@@ -1137,15 +1126,6 @@
     activityView = view;
     // 由長列表中段切換時，讓新頁籤從摘要下方開始閱讀。
     monthlySummary?.scrollIntoView({ block: "nearest" });
-  }
-  function showExcludedActivities() {
-    byCategory = false;
-    activityView = "list";
-    chooseFlow("all");
-    excludedOnly = true;
-    void tick().then(() =>
-      activityListEl?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
   }
   function showTransactions(kind: ReportFlow) {
     byCategory = false;
@@ -1553,6 +1533,7 @@
         </div>
         <ActivityMonthPicker
           {firstYear}
+          rangeFrom={tagView && tagAll ? firstYear + "-01" : periodFrom}
           period={tagView && tagAll ? "全部期間" : rangeLabel}
           onRange={chooseRange}
           currentMonth={initialSelectedMonth}
@@ -1642,20 +1623,6 @@
           {activitySummaryIncomplete}
           onSelect={activityView === "analysis" ? showTransactions : selectFlow}
         />
-        {#if !activitySummaryIncomplete && excludedMonthlyCount > 0}<div
-            class="mt-4 flex min-w-0 items-center justify-between gap-3 border-t border-ink/8 pt-3"
-          >
-            <p class="min-w-0 text-caption text-subtle">
-              另有 {excludedMonthlyCount} 筆不計入收支<span
-                class="hidden md:inline">（如互轉、繳卡費、證券交割）</span
-              >
-            </p>
-            <button
-              class="min-h-8 shrink-0 px-2 text-caption font-semibold text-steel"
-              aria-pressed={excludedOnly}
-              onclick={showExcludedActivities}>查看</button
-            >
-          </div>{/if}
       {/if}
     </section>
 
@@ -1705,8 +1672,6 @@
       <header class="grid min-w-0 gap-3 pb-2 empty:pb-0 md:pb-4">
         {#if searching}
           <h2 class="text-base font-semibold">已載入 {filtered.length} 筆</h2>
-        {:else if excludedOnly}
-          <h2 class="font-semibold">{selectedMonthLabel} · 不計入</h2>
         {:else if flow !== "all" && !selectedCategory}
           <div class="flex items-center justify-between">
             <h2 class="font-semibold">
@@ -1729,14 +1694,6 @@
             ><button
               class="min-h-8 px-2 text-caption font-semibold text-steel"
               onclick={clearCategoryFilter}>清除分類</button
-            >
-          </div>{/if}
-        {#if excludedOnly}<div
-            class="flex items-center justify-between border-y border-ink/8 py-2 text-sm"
-          >
-            <span>只顯示不計入收支的活動</span><button
-              class="min-h-8 px-2 text-caption font-semibold text-steel"
-              onclick={() => (excludedOnly = false)}>清除</button
             >
           </div>{/if}
         {#if calculationMutation.isError}<p
@@ -1995,6 +1952,7 @@
               total={reportFlow === "expense" ? expenseTotal : incomeTotal}
               items={monthlyCalculatedItems}
               rates={rateValues}
+              showList={activityView !== "analysis"}
               ring={activityView === "analysis"}
               dataIncomplete={activitySummaryIncomplete}
               onSelect={(category) =>

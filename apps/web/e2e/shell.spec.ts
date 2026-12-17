@@ -214,6 +214,9 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await flow.getByRole("button", { name: "支出" }).click();
   const expense = page.getByRole("button", { name: "查看支出明細" });
   const food = page.getByRole("button", { name: /查看餐飲，占100/ });
+  await expect(
+    page.getByRole("heading", { name: "支出分類", exact: true }),
+  ).toHaveCount(0);
   await food.focus();
   await expect(expense).toContainText("餐飲");
   await expect(expense).toContainText("$30");
@@ -309,7 +312,7 @@ test("歷史月份按需載入，明細與分析共用月份，跨年後可回�
   await expect(trend.getByText(/2024\/11（USD） 缺少匯率/)).toBeVisible();
   await expect(trend.getByText("−NT$1,234")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /100.0% NT\$1,234/ }),
+    page.getByRole("button", { name: /查看.+，占100\.0%/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "下個月" }).click();
   await expect(picker).toContainText("2025 年 1 月");
@@ -445,7 +448,7 @@ test("excludes a bank transaction from activity calculations and restores it", a
 
   await page.goto("/#/activity");
   const expenseSlice = page.getByRole("button", {
-    name: "未分類 100.0% NT$8,318",
+    name: "查看未分類，占100.0%",
   });
   const analysis = page.getByRole("tab", { name: "分析", exact: true });
   const transaction = page.getByRole("button", {
@@ -454,7 +457,7 @@ test("excludes a bank transaction from activity calculations and restores it", a
   await expect(transaction).toBeVisible();
   await analysis.click();
   await expect(expenseSlice).toBeVisible();
-  await expenseSlice.click();
+  await expenseSlice.press("Enter");
   await transaction.click();
   await expect(page.getByRole("heading", { name: "活動明細" })).toBeVisible();
   await page
@@ -483,17 +486,13 @@ test("excludes a bank transaction from activity calculations and restores it", a
     page.getByRole("checkbox", { name: "恢復 台新卡費 的統計計算" }),
   ).toBeChecked();
 
-  // 月收支列出不計入的筆數，「查看」後清單只剩已排除的活動。
+  // 摘要隱藏排除提示，交易仍能在明細中恢復。
   await page.getByRole("button", { name: "關閉活動明細" }).first().click();
   await analysis.click();
   await expect(expenseSlice).toBeHidden();
-  await expect(page.getByText("另有 1 筆不計入收支")).toBeVisible();
-  await page.getByRole("button", { name: "查看", exact: true }).click();
-  await expect(
-    page.getByRole("heading", {
-      name: `${Number(month.slice(5))} 月 · 不計入`,
-    }),
-  ).toBeVisible();
+  await expect(page.getByText("另有 1 筆不計入收支")).toHaveCount(0);
+  await page.getByRole("tab", { name: "明細", exact: true }).click();
+  await page.getByRole("button", { name: "清除分類" }).click();
   await page.getByRole("button", { name: "查看 台新卡費 活動詳情" }).click();
   await page
     .getByRole("checkbox", { name: "恢復 台新卡費 的統計計算" })
@@ -1579,6 +1578,14 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   await report.getByRole("button", { name: /2027-01 淨投入/ }).click();
   await expect(report.getByRole("region", { name: "累計投資" })).toHaveCount(0);
   await page.getByRole("button", { name: /選擇活動月份/ }).click();
+  const startWheel = page.getByRole("spinbutton", { name: "起始月份" });
+  await startWheel.hover();
+  await page.mouse.wheel(0, -40);
+  await expect(startWheel).toHaveAttribute("aria-valuetext", "2026 年 12 月");
+  await page.getByRole("button", { name: "套用期間" }).click();
+  await expect(report).toContainText("2026/12 – 2027/01");
+  await page.getByRole("button", { name: /選擇活動月份/ }).click();
+  await expect(startWheel).toHaveAttribute("aria-valuetext", "2026 年 12 月");
   await page.getByRole("button", { name: "全部期間", exact: true }).click();
   await expect(report).toContainText("NT$18,200");
   await expect(report).toContainText("NT$111,700");

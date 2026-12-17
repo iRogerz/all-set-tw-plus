@@ -2,6 +2,7 @@
   import { Dialog, Popover } from "bits-ui";
   import { ChevronLeft, ChevronRight, X } from "@lucide/svelte";
   import { shiftMonth } from "@/shared/date-range";
+  import MonthWheel from "./MonthWheel.svelte";
   import Button from "@/shared/ui/Button.svelte";
 
   let {
@@ -10,6 +11,7 @@
     selectedMonth,
     desktop,
     onSelect,
+    rangeFrom,
     period = "",
     onRange,
   }: {
@@ -17,6 +19,7 @@
     currentMonth: string;
     selectedMonth: string;
     desktop: boolean;
+    rangeFrom?: string;
     period?: string;
     onRange?: (from: string, to: string, all: boolean) => void;
     onSelect: (month: string) => void;
@@ -42,10 +45,18 @@
   function onOpenChange(next: boolean) {
     if (next) {
       year = Number(selectedMonth.slice(0, 4));
-      start = selectedMonth;
+      start = rangeFrom ?? selectedMonth;
       end = selectedMonth;
     }
   }
+  const rangeMonths = $derived(
+    Array.from(
+      {
+        length: (currentYear - firstYear) * 12 + Number(currentMonth.slice(5)),
+      },
+      (_, i) => shiftMonth(firstYear + "-01", i),
+    ),
+  );
   const months = $derived(
     Array.from(
       { length: 12 },
@@ -134,26 +145,18 @@
         >
       {/each}
     </div>
-    <div class="grid grid-cols-2 gap-2 text-caption">
-      <label class="min-w-0"
-        >起始月份<input
-          type="month"
-          min={firstYear + "-01"}
-          max={currentMonth}
-          bind:value={start}
-          class="block min-h-11 w-full min-w-0 rounded-md bg-paper px-1 text-sm"
-        /></label
+    {#key firstYear}
+      <div class="grid grid-cols-2 gap-2">
+        <MonthWheel label="起始月份" months={rangeMonths} bind:value={start} />
+        <MonthWheel label="結束月份" months={rangeMonths} bind:value={end} />
+      </div>
+    {/key}
+    {#if start > end}<p
+        role="status"
+        class="text-center text-caption text-coral"
       >
-      <label class="min-w-0"
-        >結束月份<input
-          type="month"
-          min={start}
-          max={currentMonth}
-          bind:value={end}
-          class="block min-h-11 w-full min-w-0 rounded-md bg-paper px-1 text-sm"
-        /></label
-      >
-    </div>
+        結束月份不能早於起始月份
+      </p>{/if}
     <button
       class="min-h-11 rounded-xl bg-steel text-white disabled:opacity-40"
       disabled={!start ||
@@ -205,7 +208,7 @@
       <Dialog.Portal>
         <Dialog.Overlay class="fixed inset-0 z-[70] bg-inverse/45" />
         <Dialog.Content
-          class="fixed inset-x-0 bottom-0 overflow-y-auto z-[70] grid max-h-[85dvh] gap-4 overflow-y-auto rounded-t-2xl bg-card px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-card-foreground shadow-2xl outline-none"
+          class="fixed inset-x-0 bottom-0 overflow-y-auto z-[70] grid max-h-[90dvh] gap-2 rounded-t-2xl bg-card px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-card-foreground shadow-2xl outline-none"
         >
           <div class="flex items-center justify-between">
             <Dialog.Title level={2} class="font-semibold"

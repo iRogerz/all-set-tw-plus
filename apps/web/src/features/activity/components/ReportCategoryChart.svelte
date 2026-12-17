@@ -12,6 +12,7 @@
     items,
     rates,
     ring = false,
+    showList = true,
     dataIncomplete,
     onSelect,
     onSelectFlow,
@@ -22,6 +23,7 @@
     items: ActivityItem[];
     rates: Record<string, number>;
     ring?: boolean;
+    showList?: boolean;
     dataIncomplete: boolean;
     onSelect: (category: string) => void;
     onSelectFlow: () => void;
@@ -243,58 +245,67 @@
       </button>
     </div>
   {/if}
-  <h3 class="mt-3 md:mt-4 mb-1 text-sm font-semibold">{label}分類</h3>
-  <div class="grid min-w-0">
-    {#each slices as slice (slice.category)}
-      {@const group = groups.get(slice.category)}
-      <button
-        type="button"
-        class="flex min-h-14 md:min-h-16 items-center gap-2.5 md:gap-3 rounded-lg py-2 text-left hover:bg-ink/5"
-        class:linked={preview === slice && !moneyState.hidden}
-        onpointerenter={(e) => {
-          if (e.pointerType === "mouse") highlighted = slice;
-        }}
-        onpointerleave={clearPreview}
-        onfocus={() => (highlighted = slice)}
-        onblur={clearPreview}
-        onclick={() => onSelect(slice.category)}
-        aria-label={moneyState.hidden
-          ? slice.category
-          : `${slice.category} ${slice.percentage.toFixed(1)}% ${formatCurrency(slice.amount)}`}
-      >
-        <CategoryIcon categoryId={group?.categoryId} color={slice.color} />
-        <span class="grid min-w-0 flex-1 gap-1">
-          <span class="flex flex-wrap items-baseline gap-x-2">
-            <span class="truncate text-sm font-semibold">{slice.category}</span>
-            <span class="text-xs text-subtle">{group?.count ?? 0} 筆明細</span>
-            <span class="ml-auto text-sm font-semibold tabular-nums"
-              >{formatCurrency(
-                flow === "expense" ? -slice.amount : slice.amount,
-              )}</span
-            >
-          </span>
-          {#if !moneyState.hidden}
-            <span class="flex items-center gap-2">
-              <span class="text-xs font-medium tabular-nums"
-                >{slice.percentage.toFixed(1)}%</span
+  {#if showList}
+    <h3 class="mt-3 md:mt-4 mb-1 text-sm font-semibold">{label}分類</h3>
+    <div class="grid min-w-0">
+      {#each slices as slice (slice.category)}
+        {@const group = groups.get(slice.category)}
+        <button
+          type="button"
+          class="flex min-h-14 md:min-h-16 items-center gap-2.5 md:gap-3 rounded-lg py-2 text-left hover:bg-ink/5"
+          class:linked={preview === slice && !moneyState.hidden}
+          onpointerenter={(e) => {
+            if (e.pointerType === "mouse") highlighted = slice;
+          }}
+          onpointerleave={clearPreview}
+          onfocus={() => (highlighted = slice)}
+          onblur={clearPreview}
+          onclick={() => onSelect(slice.category)}
+          aria-label={moneyState.hidden
+            ? slice.category
+            : `${slice.category} ${slice.percentage.toFixed(1)}% ${formatCurrency(slice.amount)}`}
+        >
+          <CategoryIcon categoryId={group?.categoryId} color={slice.color} />
+          <span class="grid min-w-0 flex-1 gap-1">
+            <span class="flex flex-wrap items-baseline gap-x-2">
+              <span class="truncate text-sm font-semibold"
+                >{slice.category}</span
               >
-              <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/8"
-                ><span
-                  class="block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
-                  style:background-color={ring
-                    ? slice.color
-                    : flow === "income"
-                      ? "#10b981"
-                      : "#f8a62e"}
-                  style:width={slice.percentage + "%"}
-                ></span></span
+              <span class="text-xs text-subtle">{group?.count ?? 0} 筆明細</span
+              >
+              <span class="ml-auto text-sm font-semibold tabular-nums"
+                >{formatCurrency(
+                  flow === "expense" ? -slice.amount : slice.amount,
+                )}</span
               >
             </span>
-          {/if}
-        </span>
-      </button>
-    {/each}
-  </div>
+            {#if !moneyState.hidden}
+              <span class="flex items-center gap-2">
+                <span class="text-xs font-medium tabular-nums"
+                  >{slice.percentage.toFixed(1)}%</span
+                >
+                <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/8"
+                  ><span
+                    class="block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                    style:background-color={ring
+                      ? slice.color
+                      : flow === "income"
+                        ? "#10b981"
+                        : "#f8a62e"}
+                    style:width={slice.percentage + "%"}
+                  ></span></span
+                >
+              </span>
+            {/if}
+          </span>
+        </button>
+      {/each}
+    </div>
+  {:else if moneyState.hidden}
+    <p class="py-8 text-center text-caption text-subtle">
+      金額已隱藏，顯示金額後可查看分類占比
+    </p>
+  {/if}
 {/if}
 
 <style>
