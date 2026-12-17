@@ -1986,3 +1986,110 @@ test("分類內容短時不捲動，長明細可捲離日期並保留切換列",
   await tabs.getByText("分類", { exact: true }).click();
   await expect(date).toBeInViewport();
 });
+
+test("首頁淨資產排除解除連結銀行的存款與負債，重新連結計回，保留交易及上月基準", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-17T12:00:00+08:00"));
+  let linked = false;
+  await page.route(isApiPath("/api/sync-jobs"), (route) =>
+    route.fulfill({
+      json: [
+        {
+          scope: "all",
+          connectorId: "taishin",
+          configured: linked,
+          enabled: false,
+        },
+        {
+          scope: "all",
+          connectorId: "sinopac",
+          configured: true,
+          enabled: false,
+        },
+      ],
+    }),
+  );
+  await page.route(isApiPath("/api/sync-reports/latest"), (route) =>
+    route.fulfill({
+      json: { previousMonthNetWorth: { date: "2026-11-30", amount: 50000 } },
+    }),
+  );
+  const accounts = [
+    {
+      id: "kept",
+      connectorId: "sinopac",
+      accountType: "savings",
+      balance: 23000,
+    },
+    {
+      id: "card",
+      connectorId: "sinopac",
+      accountType: "credit",
+      balance: -3000,
+    },
+    {
+      id: "old",
+      connectorId: "taishin",
+      accountType: "savings",
+      balance: 65000,
+    },
+    {
+      id: "credit",
+      connectorId: "taishin",
+      accountType: "credit",
+      balance: -4000,
+    },
+    {
+      id: "loan",
+      connectorId: "taishin",
+      accountType: "loan",
+      balance: -10000,
+    },
+  ].map((a) => ({
+    ...a,
+    currency: "TWD",
+    sourceId: a.id,
+    accountName: a.id,
+    institutionName: a.connectorId,
+  }));
+  await page.route(
+    (url) => url.pathname === "/api/bank",
+    (route) =>
+      route.fulfill({
+        json: {
+          accounts,
+          transactions: [
+            {
+              id: "t",
+              connectorId: "taishin",
+              accountId: "old",
+              sourceId: "t",
+              postedDate: "2026-12-02",
+              amount: -456,
+              currency: "TWD",
+              description: "原有消費",
+              status: "posted",
+            },
+          ],
+        },
+      }),
+  );
+  await page.goto("/#/overview");
+  const summary = page.getByRole("region", { name: "淨資產", exact: true });
+  const spending = page
+    .getByRole("region", { name: "本月收支" })
+    .getByRole("button", { name: /支出/ });
+  await expect(summary).toContainText("NT$20,000");
+  await expect(summary).toContainText("NT$30,000");
+  await expect(spending).toContainText("NT$456");
+  await spending.click();
+  await expect(page.getByText("原有消費", { exact: true })).toBeVisible();
+  linked = true;
+  await page.goBack();
+  await page.reload();
+  await expect(summary).toContainText("NT$71,000");
+  await expect(summary).toContainText("NT$21,000");
+  await expect(spending).toContainText("NT$456");
+});

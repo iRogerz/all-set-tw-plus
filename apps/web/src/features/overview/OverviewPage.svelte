@@ -136,7 +136,11 @@
   const rateValues = $derived(rateMap(rates.data));
   const summary = $derived(
     calculateNetWorth({
-      bank: bankData,
+      // 僅過濾現值，收支與歷史圖表保留完整資料。
+      bank: {
+        accounts: sync.currentAccounts(bankData.accounts),
+        transactions: [],
+      },
       investments: investments.data ?? [],
       manualAssets: manualAssets.data ?? [],
       rates: rates.data,
@@ -198,7 +202,8 @@
   }
   const missingRates = $derived(rates.data ? summary.missingCurrencies : []);
   const loading = $derived(
-    monthlyBank.isPending ||
+    sync.jobs.isPending ||
+      monthlyBank.isPending ||
       monthlyInvoices.isPending ||
       invoiceMappings.isPending ||
       invoiceRules.isPending ||

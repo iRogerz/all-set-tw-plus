@@ -49,19 +49,7 @@
   const sync = createAssetSync(() => api);
   const rates = createQuery(() => exchangeRatesQuery(() => api));
 
-  // 只過濾帳戶頁的清冊和配置，歷史明細仍使用原始帳戶。停用排程不等於解除連結。
-  const disconnected = $derived(
-    new Set<string>(
-      (sync.jobs.data ?? [])
-        .filter((job) => job.scope === "all" && job.configured === false)
-        .map((job) => job.connectorId),
-    ),
-  );
-  const visibleAccounts = $derived(
-    (bank.data ?? []).filter(
-      (account) => !disconnected.has(account.connectorId),
-    ),
-  );
+  const visibleAccounts = $derived(sync.currentAccounts(bank.data ?? []));
   const summary = $derived(
     calculateAssetSummary({
       bank: { accounts: visibleAccounts, transactions: [] },
