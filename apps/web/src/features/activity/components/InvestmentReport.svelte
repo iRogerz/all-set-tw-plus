@@ -9,12 +9,16 @@
     trackedBank,
     type AssetFilter,
     monthlyInvestments,
+    cumulativeInvestments,
   } from "../model/investment-report";
   import { INVESTMENT_START } from "@taiwan-fin-hub/shared";
   import ActivityAmount from "./ActivityAmount.svelte";
   let {
     selectedAsset = $bindable(),
     items,
+    history,
+    historyPending,
+    historyFailed,
     months,
     selectedMonth,
     rates,
@@ -24,6 +28,9 @@
   }: {
     selectedAsset: AssetFilter;
     items: ActivityItem[];
+    history: ActivityItem[];
+    historyPending: boolean;
+    historyFailed: boolean;
     months: string[];
     selectedMonth: string;
     rates: Record<string, number>;
@@ -37,6 +44,13 @@
   );
   const points = $derived(
     monthlyInvestments(trackedBank(items, selectedAsset), activeMonths, rates),
+  );
+  const cumulative = $derived(
+    cumulativeInvestments(
+      trackedBank([...items, ...history], selectedAsset),
+      selectedMonth,
+      rates,
+    ),
   );
   const current = $derived(points.find((p) => p.month === selectedMonth));
   const peak = $derived(
@@ -173,6 +187,51 @@
       <p class="mt-3 text-caption leading-relaxed text-subtle">
         淨投入為銀行投入減回收。申購預扣與退還另列，不計入合計。
       </p>
+      <section aria-label="累計投資" class="mt-4 border-t border-ink/10 pt-4">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold">累計投資</h3>
+          <span class="text-caption text-subtle"
+            >{INVESTMENT_START.slice(0, 7).replace("-", "/")} – {selectedMonth.replace(
+              "-",
+              "/",
+            )}</span
+          >
+        </div>
+        {#if historyPending}<p class="mt-2 text-caption text-subtle">
+            載入歷史紀錄中…
+          </p>
+        {:else if incomplete || historyFailed}<p
+            class="mt-2 text-caption text-coral"
+          >
+            歷史資料不完整，暫不顯示累計。
+          </p>
+        {:else}
+          <dl class="mt-3 grid grid-cols-2 gap-3">
+            {#each [["累計投入", cumulative.invested], ["累計回收", cumulative.returned], ["累計淨投入", cumulative.net], ["累計已實現損益", cumulative.profit]] as const as [label, value]}
+              <div>
+                <dt class="text-caption text-subtle">{label}</dt>
+                <dd class="break-all font-semibold tabular-nums">
+                  {(
+                    label === "累計已實現損益"
+                      ? !cumulative.recorded
+                      : cumulative.missing
+                  )
+                    ? "—"
+                    : formatCurrency(value)}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+          {#if cumulative.missing}<p class="mt-2 text-caption text-coral">
+              缺少匯率，暫不顯示資金合計。
+            </p>{/if}
+          <p class="mt-2 text-caption text-subtle">
+            損益僅含已填成本的回收，共 {cumulative.recorded} 筆。{cumulative.unpriced
+              ? "另有 " + cumulative.unpriced + " 筆未填。"
+              : ""}
+          </p>
+        {/if}
+      </section>
     </div>
     <div class="finance-panel min-w-0">
       <h3 class="mb-2 font-semibold">投資明細</h3>

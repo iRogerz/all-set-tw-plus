@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog, Popover } from "bits-ui";
-  import { ChevronDown, ChevronLeft, ChevronRight, X } from "@lucide/svelte";
+  import { ChevronLeft, ChevronRight, X } from "@lucide/svelte";
   import { shiftMonth } from "@/shared/date-range";
   import Button from "@/shared/ui/Button.svelte";
 
@@ -53,9 +53,6 @@
     class={desktop ? "" : "text-sm font-semibold text-steel"}
     >{desktop ? label : monthRange}</span
   >
-  <ChevronDown
-    class={`size-4 text-subtle transition-transform ${open ? "rotate-180" : ""}`}
-  />
 {/snippet}
 
 {#snippet options()}

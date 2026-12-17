@@ -13,35 +13,30 @@
     changeTag,
     isInvestmentTag,
   } from "../model/tags";
-  import ReportSwitch from "./ReportSwitch.svelte";
+
   import ActivityAmount from "./ActivityAmount.svelte";
   import TagEditor from "./TagEditor.svelte";
   let {
     api,
     items,
-    month,
+
     rates,
   }: {
     api: ApiClient;
     items: ActivityItem[];
-    month: string;
+
     rates: Record<string, number>;
   } = $props();
   const qc = useQueryClient();
-  let all = $state(true);
+
   let selected = $state("");
   let edit = $state("");
   let manage = $state(false);
   let draft = $state("");
   let busy = $state(false);
   let error = $state("");
-  const groups = $derived(
-    tagTotals(
-      all ? items : items.filter((t) => activityDateKey(t).startsWith(month)),
-      rates,
-    ),
-  );
-  const names = $derived(tagTotals(items, rates).map((g) => g.name));
+  const groups = $derived(tagTotals(items, rates));
+  const names = $derived(groups.map((g) => g.name));
   function toggle(name: string) {
     selected = selected === name ? "" : name;
     edit = "";
@@ -108,19 +103,7 @@
     <h2 class="flex items-center gap-2 font-semibold">
       <Tags class="text-steel" size={19} />標籤花費
     </h2>
-    <ReportSwitch
-      compact
-      label="標籤統計期間"
-      first="全部月份"
-      second={Number(month.slice(5)) + " 月"}
-      selectedSecond={!all}
-      onChange={(v) => {
-        if (!busy) {
-          all = !v;
-          toggle(selected);
-        }
-      }}
-    />
+    <span class="text-caption text-subtle">全部月份</span>
   </div>
   <p class="text-caption text-subtle">
     支出已扣除退款。多個標籤分別統計，不會增加帳本支出。
@@ -177,15 +160,15 @@
           class="flex min-h-11 items-center justify-between text-sm font-semibold"
         >
           交易明細
-          {#if all}<button
-              class="min-h-11 text-steel"
-              disabled={busy}
-              onclick={() => {
-                manage = !manage;
-                draft = group.name;
-                edit = "";
-              }}>{manage ? "取消" : "管理標籤"}</button
-            >{/if}
+          <button
+            class="min-h-11 text-steel"
+            disabled={busy}
+            onclick={() => {
+              manage = !manage;
+              draft = group.name;
+              edit = "";
+            }}>{manage ? "取消" : "管理標籤"}</button
+          >
         </div>
         {#if manage}
           <div class="flex gap-2 pb-3 text-sm">
@@ -251,7 +234,7 @@
     </div>
   {:else}
     <div class="finance-panel py-6 text-center">
-      <p class="font-semibold">{all ? "還沒有標籤" : "這個月沒有標籤"}</p>
+      <p class="font-semibold">還沒有標籤</p>
       <p class="mt-2 text-sm text-subtle">
         在明細打開銀行或信用卡交易，點「新增標籤」，就能跨月追蹤旅費與其他支出。
       </p>

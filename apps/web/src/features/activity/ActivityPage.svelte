@@ -79,6 +79,7 @@
   import { exchangeRatesQuery } from "@/data/assets/queries";
   import {
     bankRangeQuery,
+    investmentHistoryQuery,
     bankTransactionsByIdsQuery,
   } from "@/data/bank/queries";
   import type { BankData, BankTransactionRow } from "@/data/bank/types";
@@ -593,6 +594,29 @@
   const investmentView = $derived(
     activityView === "analysis" && analysisMode === "投資" && !searching,
   );
+  const historyStart = INVESTMENT_START.slice(0, 7);
+  const needsHistory = $derived(
+    investmentView && historyStart < matchingRange.from,
+  );
+  const pastInvestments = createQuery(() =>
+    investmentHistoryQuery(
+      () => api,
+      historyStart,
+      matchingRange.from,
+      needsHistory,
+    ),
+  );
+  const olderItems = $derived.by(() => {
+    if (!needsHistory || !pastInvestments.data) return [];
+    const older = deduplicateBankTransactions(pastInvestments.data);
+    return buildActivityItems(
+      older,
+      [],
+      [],
+      bankAccounts,
+      matchInvoicesToTransactions(older, [], [], []),
+    );
+  });
   const activityDataStatus = $derived(
     getActivityDataStatus(
       searching
@@ -1486,24 +1510,28 @@
     <section
       bind:this={monthlySummary}
       class="min-w-0 scroll-mt-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
-      aria-label={`${selectedMonthLabel}收支`}
+      aria-label={tagView ? "標籤分析" : `${selectedMonthLabel}收支`}
     >
-      <div class="flex items-center justify-center gap-1 md:justify-between">
-        <div class="hidden md:block">
-          <h2 class="font-semibold">每月收支</h2>
-          <p class="mt-1 text-caption text-subtle">
-            銀行與信用卡活動，含未配對發票，不計入已排除活動
-          </p>
-        </div>
-        <ActivityMonthPicker
-          {firstYear}
-          currentMonth={initialSelectedMonth}
-          {selectedMonth}
-          desktop={isDesktop.current}
-          onSelect={chooseMonth}
-        />
-      </div>
-      {#if activityDataStatus.hasFailure}<p class="text-caption text-coral">
+      {#if !tagView}<div
+          class="flex items-center justify-center gap-1 md:justify-between"
+        >
+          <div class="hidden md:block">
+            <h2 class="font-semibold">每月收支</h2>
+            <p class="mt-1 text-caption text-subtle">
+              銀行與信用卡活動，含未配對發票，不計入已排除活動
+            </p>
+          </div>
+          <ActivityMonthPicker
+            {firstYear}
+            currentMonth={initialSelectedMonth}
+            {selectedMonth}
+            desktop={isDesktop.current}
+            onSelect={chooseMonth}
+          />
+        </div>{/if}
+      {#if !tagView && activityDataStatus.hasFailure}<p
+          class="text-caption text-coral"
+        >
           資料尚未完整載入
         </p>{/if}
       {#if activityView === "analysis"}
@@ -1824,6 +1852,9 @@
       <InvestmentReport
         bind:selectedAsset
         items={rawItems}
+        history={olderItems}
+        historyPending={needsHistory && pastInvestments.isPending}
+        historyFailed={needsHistory && pastInvestments.isError}
         months={cashFlowMonths}
         {selectedMonth}
         rates={rateValues}
@@ -1840,12 +1871,7 @@
           layout="activity"
           label="載入標籤中"
         />
-      {:else}<TagReport
-          {api}
-          items={tagged.data}
-          rates={rateValues}
-          month={selectedMonth}
-        />{/if}
+      {:else}<TagReport {api} items={tagged.data} rates={rateValues} />{/if}
     {:else if !searching && (activityView === "analysis" || byCategory)}
       <aside
         aria-label={byCategory && activityView === "list"

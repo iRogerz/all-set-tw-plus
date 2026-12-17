@@ -65,7 +65,7 @@ export function investmentFlow(
     return "principal";
 }
 
-export const INVESTMENT_START = "2026-12-16";
+export const INVESTMENT_START = "2026-07-01";
 export type InvestmentAsset = "股票" | "加密貨幣" | "其他";
 export function investmentAsset(
   text: string,

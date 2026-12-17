@@ -1445,10 +1445,15 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   await page.getByRole("button", { name: "分析", exact: true }).click();
   await page.getByRole("button", { name: "標籤", exact: true }).click();
   const report = page.getByRole("region", { name: "標籤統計" });
+  await expect(page.getByRole("button", { name: /選擇活動月份/ })).toHaveCount(
+    0,
+  );
+  await expect(report.getByText("分攤款")).toHaveCount(0);
   await expect(report.getByText("投資標籤")).toHaveCount(0);
   await report.getByRole("button", { name: /出遊.*1,500/ }).click();
   await expect(report).toContainText("NT$900");
   await expect(report).toContainText("訂房");
+  await expect(report).toContainText("分攤款");
   await report.getByText("管理標籤").click();
   await report.getByLabel("新標籤名稱").fill("春季旅行");
   page.once("dialog", (dialog) => dialog.accept());
@@ -1459,13 +1464,15 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
 
 test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金額", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.setFixedTime(new Date("2027-01-25T12:00:00+08:00"));
+  await page.clock.setFixedTime(new Date("2027-02-25T12:00:00+08:00"));
   const transactions = [
     ["2027-01-20", -5000, "股票款"],
     ["2027-01-22", 6500, "範例加密貨幣交易所"],
     ["2027-01-11", -17720, "申購預扣"],
     ["2026-12-15", -3000, "股票款"],
     ["2026-12-20", -9200, "定期買股"],
+    ["2026-07-01", -1000, "股票款"],
+    ["2026-06-30", -9000, "股票款"],
   ].map(([postedDate, amount, description], i) => ({
     note: i === 1 ? "匯回 #加密貨幣" : "",
     id: "pay" + i,
@@ -1486,7 +1493,20 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   }));
   await page.route(
     (url) => url.pathname === "/api/bank",
-    (route) => route.fulfill({ json: { transactions, accounts: [] } }),
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const from = params.get("from") ?? "";
+      const to = params.get("to") ?? "9999-12";
+      return route.fulfill({
+        json: {
+          transactions: transactions.filter((t) => {
+            const m = String(t.postedDate).slice(0, 7);
+            return m >= from && m <= to;
+          }),
+          accounts: [],
+        },
+      });
+    },
   );
   await page.route(isApiPath("/api/investment-transactions"), (route) =>
     route.fulfill({
@@ -1516,6 +1536,10 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
     .getByText("投資", { exact: true })
     .click();
   const report = page.getByRole("region", { name: "每月投資" });
+  await report.getByRole("button", { name: /2027-01 淨投入/ }).click();
+  const cumulative = report.getByRole("region", { name: "累計投資" });
+  await expect(cumulative).toContainText("NT$18,200");
+  await expect(cumulative).toContainText("NT$11,700");
   await expect(report.getByText("NT$5,000", { exact: true })).toBeVisible();
   await expect(report).toContainText("申購預扣（另列）");
   await expect(report).toContainText("−NT$1,500");
@@ -1555,8 +1579,12 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   await expect(report).toContainText("NT$700");
   await expect(report).toContainText("−NT$1,500");
   await report.getByRole("button", { name: /2026-12 淨投入/ }).click();
+  await expect(cumulative).toContainText("NT$13,200");
   await expect(
-    report.getByText("NT$9,200", { exact: true }).first(),
+    report.getByRole("button", { name: /定期買股.*−NT\$9,200/ }),
+  ).toBeVisible();
+  await expect(
+    report.getByText("NT$12,200", { exact: true }).first(),
   ).toBeVisible();
   await page.getByRole("button", { name: "隱藏金額" }).click();
   await expect(report).not.toContainText("NT$");

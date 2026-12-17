@@ -79,3 +79,36 @@ export function monthlyInvestments(
   }
   return points;
 }
+
+export function cumulativeInvestments(
+  items: ActivityItem[],
+  through: string,
+  rates: Record<string, number>,
+) {
+  const months = new Set(
+    items
+      .map((t) => investmentDate(t).slice(0, 7))
+      .filter((m) => m >= INVESTMENT_START.slice(0, 7) && m <= through),
+  );
+  const points = monthlyInvestments(items, [...months], rates);
+  return points.reduce(
+    (sum, p) => ({
+      invested: sum.invested + p.purchase + p.other,
+      returned: sum.returned + p.sale,
+      net: sum.net + p.total,
+      profit: sum.profit + p.profit,
+      recorded: sum.recorded + p.profitCount,
+      unpriced: sum.unpriced + p.unpriced,
+      missing: sum.missing || p.missing,
+    }),
+    {
+      invested: 0,
+      returned: 0,
+      net: 0,
+      profit: 0,
+      recorded: 0,
+      unpriced: 0,
+      missing: false,
+    },
+  );
+}

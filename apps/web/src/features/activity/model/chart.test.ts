@@ -244,7 +244,7 @@ it("新起點、雙標籤、重複移轉與已實現損益分開統計", () => {
     crypto,
     crypto,
     stock,
-    { ...stock, transactionId: "c", date: "2026-12-15" },
+    { ...stock, transactionId: "c", date: "2026-06-30" },
     { ...crypto, transactionId: "d", note: "#不計投資" },
   ];
   const [m] = monthlyInvestments(trackedBank(rows, "全部"), ["2026-12"], {});
@@ -265,14 +265,14 @@ it("新起點、雙標籤、重複移轉與已實現損益分開統計", () => {
     amount: 1000,
     description: "台幣匯款 · 範例加密貨幣交易所",
     status: "posted",
-    postedDate: "2026-12-16",
+    postedDate: "2026-07-01",
   };
   expect(
     investmentFlow(sale, { categoryId: "investment", source: "user_rule" }),
   ).toBe("sale");
   expect(
     investmentFlow(
-      { ...sale, postedDate: "2026-12-15" },
+      { ...sale, postedDate: "2026-06-30" },
       { categoryId: "investment", source: "user_rule" },
     ),
   ).toBeUndefined();
