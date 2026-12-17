@@ -26,6 +26,9 @@ import { validationHook } from "../../platform/validation";
 import { activitySearchCursorSchema, searchActivity } from "./search-service";
 import {
   listTagExpenses,
+  listTagPlans,
+  saveTagPlan,
+  removeTagPlan,
   saveTagExpense,
   removeTagExpense,
   deleteInvoiceMatchingRule,
@@ -176,6 +179,50 @@ function registerActivityRoutes(api: Hono<AppBindings>) {
       amount: z.int().positive().max(1e10),
     })
     .strict();
+  const plan = z
+    .object({
+      tag: tagExpense.shape.tag,
+      startDate: z.iso.date().nullable(),
+      endDate: z.iso.date().nullable(),
+      allocations: z.record(
+        z.string().min(1).max(512),
+        z.string().trim().min(1).max(24),
+      ),
+    })
+    .strict()
+    .refine((p) =>
+      p.startDate === null
+        ? p.endDate === null
+        : p.endDate !== null && p.endDate >= p.startDate,
+    );
+  api.get("/activity/tag-plans", async (c) =>
+    c.json(await listTagPlans(c.env.DB)),
+  );
+  api.put(
+    "/activity/tag-plans",
+    zValidator(
+      "json",
+      plan,
+      validationHook("INVALID_REQUEST", "Invalid tag plan."),
+    ),
+    async (c) => {
+      const item = c.req.valid("json");
+      await saveTagPlan(c.env.DB, item);
+      return c.json(item);
+    },
+  );
+  api.delete(
+    "/activity/tag-plans/:tag",
+    zValidator(
+      "param",
+      z.object({ tag: tagExpense.shape.tag }),
+      validationHook("INVALID_REQUEST", "Invalid tag name."),
+    ),
+    async (c) => {
+      await removeTagPlan(c.env.DB, c.req.valid("param").tag);
+      return c.json({ success: true });
+    },
+  );
   api.get("/activity/tag-expenses", async (c) =>
     c.json(await listTagExpenses(c.env.DB)),
   );

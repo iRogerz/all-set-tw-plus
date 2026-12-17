@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OpeningSettings from "./OpeningSettings.svelte";
   import SyncCenter from "./SyncCenter.svelte";
   import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import {
@@ -73,6 +74,7 @@
       class="w-fit rounded-full bg-steel/10 px-3 py-1 text-sm font-semibold text-steel"
       >Demo 資料</span
     >{/if}
+  <OpeningSettings {api} />
   <SyncCenter {api} {demoMode} {jobs} unavailable={jobsLoading || jobsError}>
     <p class="text-sm font-semibold text-subtle">資料健康度</p>
     <p class="mt-1 text-base font-bold">

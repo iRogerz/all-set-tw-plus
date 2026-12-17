@@ -79,7 +79,6 @@
   import { exchangeRatesQuery } from "@/data/assets/queries";
   import {
     bankRangeQuery,
-    investmentHistoryQuery,
     bankTransactionsByIdsQuery,
   } from "@/data/bank/queries";
   import type { BankData, BankTransactionRow } from "@/data/bank/types";
@@ -180,11 +179,31 @@
   let trendEnd = $state(
     shortcutMonth < recentRange.from ? shortcutMonth : initialSelectedMonth,
   );
+  let rangeStart = $state(""),
+    allPeriod = $state(false),
+    tagAll = $state(true);
+  let filterMode = $state<"include" | "exclude">("include"),
+    filterTags = $state<string[]>([]);
+  const periodFrom = $derived(
+    allPeriod
+      ? (bounds.data?.earliestMonth ?? firstYear + "-01")
+      : rangeStart || selectedMonth,
+  );
+  const rangeLabel = $derived(
+    allPeriod
+      ? "全部期間"
+      : periodFrom !== selectedMonth
+        ? periodFrom.replace("-", "/") + " – " + selectedMonth.replace("-", "/")
+        : "",
+  );
   const activityRange = $derived(monthRangeEndingAt(trendEnd, 6));
   // 手動配對允許發票日前 14 天至後 45 天的交易，跨月時保留兩端候選，不納入所選月份的統計。
   const matchingEnd = $derived(shiftMonth(activityRange.to, 2));
   const matchingRange = $derived({
-    from: shiftMonth(activityRange.from, -1),
+    from: shiftMonth(
+      periodFrom < activityRange.from ? periodFrom : activityRange.from,
+      -1,
+    ),
     to: matchingEnd < initialSelectedMonth ? matchingEnd : initialSelectedMonth,
   });
   const bank = createQuery(() => bankRangeQuery(() => api, matchingRange));
@@ -597,29 +616,6 @@
   const investmentView = $derived(
     activityView === "analysis" && analysisMode === "投資" && !searching,
   );
-  const historyStart = INVESTMENT_START.slice(0, 7);
-  const needsHistory = $derived(
-    investmentView && historyStart < matchingRange.from,
-  );
-  const pastInvestments = createQuery(() =>
-    investmentHistoryQuery(
-      () => api,
-      historyStart,
-      matchingRange.from,
-      needsHistory,
-    ),
-  );
-  const olderItems = $derived.by(() => {
-    if (!needsHistory || !pastInvestments.data) return [];
-    const older = deduplicateBankTransactions(pastInvestments.data);
-    return buildActivityItems(
-      older,
-      [],
-      [],
-      bankAccounts,
-      matchInvoicesToTransactions(older, [], [], []),
-    );
-  });
   const activityDataStatus = $derived(
     getActivityDataStatus(
       searching
@@ -741,8 +737,12 @@
   const tagView = $derived(
     activityView === "analysis" && analysisMode === "標籤" && !searching,
   );
+  let filterPanel = $state(false);
   const tagged = createQuery(() =>
-    taggedTransactionsQuery(api, tagView || !!detailItem?.transactionId),
+    taggedTransactionsQuery(
+      api,
+      tagView || filterPanel || !!detailItem?.transactionId,
+    ),
   );
   const tagNames = $derived([
     ...new Set(
@@ -758,10 +758,23 @@
   const cashFlowMonths = $derived(
     recentMonthKeys(6, new Date(`${trendEnd}-15T12:00:00+08:00`)),
   );
+  const reportItems = $derived(
+    filterTags.length && !searching && !investmentView && !tagView
+      ? rawItems.filter(
+          (t) =>
+            tagsOf(t.note).some((v) => filterTags.includes(v)) ===
+            (filterMode === "include"),
+        )
+      : rawItems,
+  );
+  function inPeriod(t: ActivityItem) {
+    const m = activityDateKey(t).slice(0, 7);
+    return m >= periodFrom && m <= selectedMonth;
+  }
   const monthlyCalculatedItems = $derived(
-    rawItems.filter(
+    reportItems.filter(
       (item) =>
-        activityDateKey(item).startsWith(selectedMonth) &&
+        inPeriod(item) &&
         (item.source === "bank" ||
           item.source === "card" ||
           item.source === "invoice"),
@@ -805,7 +818,7 @@
   );
   const cashFlow = $derived(
     cashFlowMonths.map((month) => {
-      const items = rawItems.filter(
+      const items = reportItems.filter(
         (item) =>
           activityDateKey(item).startsWith(month) &&
           (item.source === "bank" ||
@@ -821,8 +834,8 @@
     }),
   );
   const filtered = $derived(
-    filterActivities(rawItems, {
-      month: searching ? "" : selectedMonth,
+    filterActivities(searching ? rawItems : reportItems.filter(inPeriod), {
+      month: "",
       from: searching ? searchDates.from : undefined,
       to: searching ? searchDates.to : undefined,
       categoryId: searching ? searchCategory : undefined,
@@ -1152,7 +1165,20 @@
     source = "all";
     chooseFlow(reportFlow);
   }
+  function chooseRange(from: string, to: string, all: boolean) {
+    if (tagView && all) {
+      tagAll = true;
+      return;
+    }
+    chooseMonth(to);
+    rangeStart = from;
+    allPeriod = all;
+    trendEnd = to;
+  }
   function chooseMonth(month: string) {
+    rangeStart = "";
+    allPeriod = false;
+    if (tagView) tagAll = false;
     if (month === initialSelectedMonth) {
       trendEnd = month;
     } else if (month < activityRange.from || month > trendEnd) {
@@ -1518,23 +1544,23 @@
       class="min-w-0 scroll-mt-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] md:scroll-mt-28 xl:scroll-mt-4"
       aria-label={tagView ? "標籤分析" : `${selectedMonthLabel}收支`}
     >
-      {#if !tagView}<div
-          class="flex items-center justify-center gap-1 md:justify-between"
-        >
-          <div class="hidden md:block">
-            <h2 class="font-semibold">每月收支</h2>
-            <p class="mt-1 text-caption text-subtle">
-              銀行與信用卡活動，含未配對發票，不計入已排除活動
-            </p>
-          </div>
-          <ActivityMonthPicker
-            {firstYear}
-            currentMonth={initialSelectedMonth}
-            {selectedMonth}
-            desktop={isDesktop.current}
-            onSelect={chooseMonth}
-          />
-        </div>{/if}
+      <div class="flex items-center justify-center gap-1 md:justify-between">
+        <div class="hidden md:block">
+          <h2 class="font-semibold">每月收支</h2>
+          <p class="mt-1 text-caption text-subtle">
+            銀行與信用卡活動，含未配對發票，不計入已排除活動
+          </p>
+        </div>
+        <ActivityMonthPicker
+          {firstYear}
+          period={tagView && tagAll ? "全部期間" : rangeLabel}
+          onRange={chooseRange}
+          currentMonth={initialSelectedMonth}
+          {selectedMonth}
+          desktop={isDesktop.current}
+          onSelect={chooseMonth}
+        />
+      </div>
       {#if !tagView && activityDataStatus.hasFailure}<p
           class="text-caption text-coral"
         >
@@ -1558,11 +1584,58 @@
         </div>
       {/if}
       {#if !tagView && !investmentView}
+        {#if activityView === "analysis" || filterTags.length || filterPanel}
+          <div class="mt-2 text-sm">
+            <div class="flex items-center justify-between gap-2">
+              <button
+                class="min-h-10 text-steel"
+                aria-expanded={filterPanel}
+                onclick={() => (filterPanel = !filterPanel)}
+                >{filterTags.length
+                  ? (filterMode === "include" ? "只看 " : "排除 ") +
+                    filterTags.map((t) => "#" + t).join("、")
+                  : "篩選標籤"}</button
+              >
+              {#if filterTags.length}<button
+                  class="shrink-0 text-subtle"
+                  onclick={() => {
+                    filterTags = [];
+                    filterPanel = false;
+                  }}>清除篩選</button
+                >{/if}
+            </div>
+            {#if filterPanel}<div class="finance-panel grid gap-2">
+                <ReportSwitch
+                  label="標籤篩選方式"
+                  first="只看所選"
+                  second="排除所選"
+                  selectedSecond={filterMode === "exclude"}
+                  onChange={(v) => (filterMode = v ? "exclude" : "include")}
+                />
+                <div class="flex flex-wrap gap-2">
+                  {#each tagNames as name}<button
+                      class="min-h-10 rounded-full bg-steel/5 px-3 text-steel aria-pressed:bg-steel aria-pressed:text-white"
+                      aria-pressed={filterTags.includes(name)}
+                      onclick={() =>
+                        (filterTags = filterTags.includes(name)
+                          ? filterTags.filter((v) => v !== name)
+                          : [...filterTags, name])}>#{name}</button
+                    >{:else}<p>
+                      {tagged.isPending ? "讀取中…" : "此期間沒有可用標籤"}
+                    </p>{/each}
+                </div>
+                <p class="text-caption text-subtle">
+                  符合任一標籤即套用。按交易日期統計，不含標籤獨立支出。
+                </p>
+              </div>{/if}
+          </div>{/if}
         <ReportSummary
           analysis={activityView === "analysis"}
-          month={selectedMonth === initialSelectedMonth
-            ? "本月"
-            : selectedMonthLabel}
+          month={rangeLabel
+            ? rangeLabel
+            : selectedMonth === initialSelectedMonth
+              ? "本月"
+              : selectedMonthLabel}
           active={byCategory ? reportFlow : flow}
           {incomeTotal}
           {expenseTotal}
@@ -1859,9 +1932,9 @@
         {api}
         bind:selectedAsset
         items={rawItems}
-        history={olderItems}
-        historyPending={needsHistory && pastInvestments.isPending}
-        historyFailed={needsHistory && pastInvestments.isError}
+        from={periodFrom}
+        all={allPeriod}
+        {rangeLabel}
         months={cashFlowMonths}
         {selectedMonth}
         rates={rateValues}
@@ -1878,7 +1951,14 @@
           layout="activity"
           label="載入標籤中"
         />
-      {:else}<TagReport {api} items={tagged.data} rates={rateValues} />{/if}
+      {:else}<TagReport
+          {api}
+          items={tagged.data}
+          rates={rateValues}
+          categories={categoryOptions}
+          from={tagAll || allPeriod ? "" : periodFrom}
+          to={selectedMonth}
+        />{/if}
     {:else if !searching && (activityView === "analysis" || byCategory)}
       <aside
         aria-label={byCategory && activityView === "list"
@@ -1891,9 +1971,11 @@
       >
         <div class="min-w-0">
           {#if activityView === "analysis"}<h2 class="font-semibold">
-              {selectedMonth === initialSelectedMonth
-                ? "本月"
-                : selectedMonthLabel}分類
+              {rangeLabel
+                ? rangeLabel
+                : selectedMonth === initialSelectedMonth
+                  ? "本月"
+                  : selectedMonthLabel}分類
             </h2>
             <p class="mb-2 text-xs text-subtle">點選分類查看交易與趨勢</p>{/if}
           <div class="finance-panel">
@@ -1916,7 +1998,9 @@
               ring={activityView === "analysis"}
               dataIncomplete={activitySummaryIncomplete}
               onSelect={(category) =>
-                categorySheet.handleCategorySelect(reportFlow, category)}
+                rangeLabel
+                  ? chooseCategory(reportFlow, category)
+                  : categorySheet.handleCategorySelect(reportFlow, category)}
               onSelectFlow={() => showTransactions(reportFlow)}
             />
           </div>
@@ -1966,7 +2050,7 @@
         {selectedMonth}
         monthLabel={selectedMonthLabel}
         monthKeys={cashFlowMonths}
-        items={rawItems}
+        items={reportItems}
         rates={rateValues}
         {sourceLabel}
         onClose={categorySheet.close}

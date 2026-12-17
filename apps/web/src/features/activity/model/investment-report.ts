@@ -27,6 +27,7 @@ export function monthlyInvestments(
   items: ActivityItem[],
   months: string[],
   rates: Record<string, number>,
+  combinePeriod = false,
 ) {
   const seen = new Set<string>();
   const points = months.map((month) => ({
@@ -54,7 +55,9 @@ export function monthlyInvestments(
     )
       continue;
     const month = investmentDate(item).slice(0, 7);
-    const point = points.find((p) => p.month === month);
+    const point = combinePeriod
+      ? points[0]
+      : points.find((p) => p.month === month);
     if (!point) continue;
     seen.add(item.transactionId);
     point.rows.push(item);
@@ -78,37 +81,4 @@ export function monthlyInvestments(
     point.total -= amount;
   }
   return points;
-}
-
-export function cumulativeInvestments(
-  items: ActivityItem[],
-  through: string,
-  rates: Record<string, number>,
-) {
-  const months = new Set(
-    items
-      .map((t) => investmentDate(t).slice(0, 7))
-      .filter((m) => m >= INVESTMENT_START.slice(0, 7) && m <= through),
-  );
-  const points = monthlyInvestments(items, [...months], rates);
-  return points.reduce(
-    (sum, p) => ({
-      invested: sum.invested + p.purchase + p.other,
-      returned: sum.returned + p.sale,
-      net: sum.net + p.total,
-      profit: sum.profit + p.profit,
-      recorded: sum.recorded + p.profitCount,
-      unpriced: sum.unpriced + p.unpriced,
-      missing: sum.missing || p.missing,
-    }),
-    {
-      invested: 0,
-      returned: 0,
-      net: 0,
-      profit: 0,
-      recorded: 0,
-      unpriced: 0,
-      missing: false,
-    },
-  );
 }

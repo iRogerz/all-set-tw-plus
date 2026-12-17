@@ -71,5 +71,67 @@ export function tagTotals(
         (standalone.get(name)?.reduce((total, t) => total + t.amount, 0) ?? 0),
       income: activityFlowTotalTwd(rows, "income", rates),
     }))
-    .sort((a, b) => b.expense - a.expense || a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        b.expense - b.income - (a.expense - a.income) ||
+        a.name.localeCompare(b.name),
+    );
+}
+
+import type { TagPlan } from "@taiwan-fin-hub/shared";
+import { activityDateKey } from "./list";
+import { buildActivityCategorySlices } from "./chart";
+type TagGroup = ReturnType<typeof tagTotals>[number];
+
+export function withinPeriod(
+  group: TagGroup,
+  plan: TagPlan | undefined,
+  from: string,
+  to: string,
+) {
+  if (!from) return true;
+  if (plan?.startDate && plan.endDate)
+    return plan.startDate.slice(0, 7) <= to && plan.endDate.slice(0, 7) >= from;
+  return group.rows.some((row) => {
+    const month = activityDateKey(row).slice(0, 7);
+    return month >= from && month <= to;
+  });
+}
+
+// 僅在圖表副本把指定分攤當成分類抵減，收入與銀行紀錄保持原狀。
+export function tagChart(
+  group: TagGroup,
+  plan: TagPlan | undefined,
+  rates: Record<string, number>,
+  categories: { id: string; label: string }[],
+) {
+  const allocation = plan?.allocations ?? {};
+  const entries = group.rows.map((row) => {
+    const category = allocation[row.transactionId!];
+    if (!category || !row.amount || row.amount <= 0) return row;
+    return {
+      ...row,
+      refund: true,
+      category,
+      categoryId: categories.find((c) => c.label === category)?.id,
+    };
+  });
+  const independent = group.extras.map((e): ActivityItem => {
+    const category = allocation[e.id] || "未分類";
+    return {
+      id: e.id,
+      title: e.title,
+      category,
+      categoryId: categories.find((c) => c.label === category)?.id,
+      amount: -e.amount,
+      currency: "TWD",
+      source: "bank",
+      date: "",
+      subtitle: "",
+      status: "posted",
+    };
+  });
+  const items = [...entries, ...independent];
+  const slices = buildActivityCategorySlices(items, "expense", rates);
+  return { items, slices, total: slices.reduce((sum, s) => sum + s.amount, 0) };
 }

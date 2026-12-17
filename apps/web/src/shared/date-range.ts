@@ -33,3 +33,25 @@ export function recentMonthKeys(count: number, now = new Date()) {
 function monthKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
+
+/** 銀行與發票 API 單次最多查詢 12 個月。 */
+export async function loadMonthBatches<T>(
+  range: MonthRange,
+  signal: AbortSignal,
+  load: (query: string) => Promise<T>,
+) {
+  const batches: T[] = [];
+  for (let from = range.from; from <= range.to; from = shiftMonth(from, 12)) {
+    signal.throwIfAborted();
+    const last = shiftMonth(from, 11);
+    batches.push(
+      await load(
+        new URLSearchParams({
+          from,
+          to: last < range.to ? last : range.to,
+        }).toString(),
+      ),
+    );
+  }
+  return batches;
+}

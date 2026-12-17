@@ -1,7 +1,10 @@
 <script lang="ts">
   import { ChevronDown, Hash, Tags } from "@lucide/svelte";
   import { BANK_TRANSACTION_NOTE_MAX_LENGTH } from "@taiwan-fin-hub/shared";
-  import { tagExpensesQuery } from "@/data/activity/queries";
+  import ReportCategoryChart from "./ReportCategoryChart.svelte";
+  import type { TagPlan } from "@taiwan-fin-hub/shared";
+  import { tagChart, withinPeriod } from "../model/tags";
+  import { tagExpensesQuery, tagPlansQuery } from "@/data/activity/queries";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import { queryKeys } from "@/shared/api/query-keys";
   import type { ApiClient } from "@/shared/api/client";
@@ -20,11 +23,17 @@
   let {
     api,
     items,
+    from,
+    to,
+    categories,
 
     rates,
   }: {
     api: ApiClient;
     items: ActivityItem[];
+    from: string;
+    to: string;
+    categories: { id: string; label: string }[];
 
     rates: Record<string, number>;
   } = $props();
@@ -37,9 +46,42 @@
   let busy = $state(false);
   let error = $state("");
   const extras = createQuery(() => tagExpensesQuery(api));
+  const plans = createQuery(() => tagPlansQuery(api));
+  let start = $state(""),
+    end = $state(""),
+    filter = $state("");
+  let allocations = $state<Record<string, string>>({});
+  async function savePlan() {
+    if (busy) return;
+    if (Boolean(start) !== Boolean(end) || end < start) {
+      error = "請填完整活動期間，結束日不能早於開始日。";
+      return;
+    }
+    busy = true;
+    error = "";
+    try {
+      const body: TagPlan = {
+        tag: selected,
+        startDate: start || null,
+        endDate: end || null,
+        allocations: Object.fromEntries(
+          Object.entries(allocations).filter(([, v]) => v),
+        ),
+      };
+      await api.put("/api/activity/tag-plans", body);
+      await plans.refetch();
+      manage = false;
+      filter = "";
+    } catch {
+      error = "儲存活動設定失敗，請重試。";
+    } finally {
+      busy = false;
+    }
+  }
   const groups = $derived(tagTotals(items, rates, extras.data));
   const names = $derived(groups.map((g) => g.name));
   function toggle(name: string) {
+    filter = "";
     selected = selected === name ? "" : name;
     edit = "";
     manage = false;
@@ -62,6 +104,10 @@
   ) {
     const { rows, extras: independent } = group;
     const next = name.trim();
+    if (next && next !== selected && names.includes(next)) {
+      error = "已有相同名稱的標籤，請換個名稱。";
+      return;
+    }
     if (
       busy ||
       next === selected ||
@@ -96,6 +142,14 @@
             "/api/activity/tag-expenses/" + encodeURIComponent(entry.id),
           );
       }
+      const plan = plans.data?.find((p) => p.tag === selected);
+      if (plan) {
+        if (next)
+          await api.put("/api/activity/tag-plans", { ...plan, tag: next });
+        await api.delete(
+          "/api/activity/tag-plans/" + encodeURIComponent(selected),
+        );
+      }
       toggle(selected);
     } catch {
       error = "部分交易未更新。請檢查最新備註與長度後重試。";
@@ -120,19 +174,28 @@
     <h2 class="flex items-center gap-2 font-semibold">
       <Tags class="text-steel" size={19} />標籤花費
     </h2>
-    <span class="text-caption text-subtle">全部月份</span>
+    <span class="text-caption text-subtle"
+      >{from ? "依活動期間顯示" : "全部月份"}</span
+    >
   </div>
   <p class="text-caption text-subtle">
-    支出已扣除退款。多個標籤分別統計，不會增加帳本支出。
+    總花費已扣除收入與退款。每個標籤均含跨月明細。
   </p>
   {#if error}<p role="alert" class="text-coral">{error}</p>{/if}
-  {#if extras.isPending}<p class="text-caption text-subtle">載入標籤支出中…</p>
-  {:else if extras.isError}<button
+  {#if extras.isPending || plans.isPending}<p class="text-caption text-subtle">
+      載入標籤支出中…
+    </p>
+  {:else if extras.isError || plans.isError}<button
       class="text-coral"
-      onclick={() => extras.refetch()}>標籤支出載入失敗，點此重試</button
+      onclick={() => {
+        void extras.refetch();
+        void plans.refetch();
+      }}>標籤支出載入失敗，點此重試</button
     >
   {:else}
-    {#each groups as group (group.name)}
+    {#each groups.filter( (g) => withinPeriod( g, plans.data?.find((p) => p.tag === g.name), from, to ) ) as group (group.name)}
+      {@const plan = plans.data?.find((p) => p.tag === group.name)}
+      {@const assigned = plan?.allocations ?? {}}
       {@const open = selected === group.name}
       <div class="finance-panel min-w-0 !py-1">
         <button
@@ -148,13 +211,21 @@
           <span class="min-w-0 flex-1"
             ><strong class="block break-all">{group.name}</strong><span
               class="text-caption text-subtle"
-              >{group.rows.length + group.extras.length} 筆</span
+              >{#if plan?.startDate && plan.endDate}{plan.startDate.replaceAll(
+                  "-",
+                  "/",
+                )} – {plan.endDate.replaceAll("-", "/")} · {Math.round(
+                  (Date.parse(plan.endDate) - Date.parse(plan.startDate)) /
+                    86400000,
+                ) + 1} 天<br />{/if}{group.rows.length + group.extras.length} 筆</span
             ></span
           >
           <span class="text-right"
             ><span class="block text-caption text-subtle">總花費</span><strong
               class="tabular-nums"
-              >{group.missing ? "—" : formatCurrency(group.expense)}</strong
+              >{group.missing
+                ? "—"
+                : formatCurrency(group.expense - group.income)}</strong
             ></span
           >
           <ChevronDown
@@ -163,6 +234,7 @@
           />
         </button>
         {#if open}
+          {@const chart = tagChart(group, plan, rates, categories)}
           {#if group.missing}<p class="text-caption text-coral">
               外幣匯率不足，暫不顯示合計。
             </p>
@@ -175,11 +247,35 @@
                 >
               </div>
               <div>
-                支出扣除收入<span class="block font-semibold"
-                  >{formatCurrency(group.expense - group.income)}</span
+                支出<span class="block font-semibold"
+                  >{formatCurrency(group.expense)}</span
                 >
               </div>
-            </div>{/if}
+            </div>
+            {#if !manage && chart.slices.length}
+              <ReportCategoryChart
+                flow="expense"
+                slices={chart.slices}
+                items={chart.items}
+                total={chart.total}
+                {rates}
+                ring
+                dataIncomplete={false}
+                onSelect={(name) => {
+                  filter = filter === name ? "" : name;
+                  edit = "";
+                }}
+                onSelectFlow={() => (filter = "")}
+              />
+              <p class="text-caption text-subtle">
+                各類已扣指定分攤。未指定的收入只從總花費扣除。
+              </p>
+              {#if filter}<button
+                  class="min-h-11 text-sm text-steel"
+                  onclick={() => (filter = "")}>{filter} · 顯示全部</button
+                >{/if}
+            {/if}
+          {/if}
           <div
             class="flex min-h-11 items-center justify-between text-sm font-semibold"
           >
@@ -190,11 +286,68 @@
               onclick={() => {
                 manage = !manage;
                 draft = group.name;
+                start = plan?.startDate ?? "";
+                end = plan?.endDate ?? "";
+                allocations = { ...assigned };
+                filter = "";
+                error = "";
                 edit = "";
               }}>{manage ? "取消" : "管理標籤"}</button
             >
           </div>
           {#if manage}
+            <div class="mb-3 grid gap-3 rounded-xl bg-steel/5 p-3 text-sm">
+              <div class="grid grid-cols-2 gap-2">
+                <label class="min-w-0"
+                  >活動開始<input
+                    class="block min-h-11 w-full min-w-0 rounded-lg bg-card px-1"
+                    type="date"
+                    bind:value={start}
+                  /></label
+                >
+                <label class="min-w-0"
+                  >活動結束<input
+                    class="block min-h-11 w-full min-w-0 rounded-lg bg-card px-1"
+                    type="date"
+                    bind:value={end}
+                  /></label
+                >
+              </div>
+              <button
+                class="justify-self-start text-steel"
+                onclick={() => {
+                  start = "";
+                  end = "";
+                }}>清除日期</button
+              >
+              {#each [...group.extras, ...group.rows.filter((t) => t.amount && t.amount > 0 && !t.refund && !t.excludedFromCalculation)] as entry}
+                {@const key = "tag" in entry ? entry.id : entry.transactionId!}
+                <label class="flex items-center gap-2"
+                  ><span class="min-w-0 flex-1 break-all"
+                    >{entry.title}<br />{formatCurrency(
+                      entry.amount ?? 0,
+                    )}</span
+                  >
+                  <select
+                    class="min-h-11 max-w-[48%] rounded-lg bg-card px-1"
+                    value={allocations[key] ?? ""}
+                    onchange={(e) => (allocations[key] = e.currentTarget.value)}
+                  >
+                    <option value=""
+                      >{"tag" in entry ? "選擇分類" : "未指定抵扣"}</option
+                    >
+                    {#each categories as cat}<option value={cat.label}
+                        >{"tag" in entry ? "" : "抵扣"}{cat.label}</option
+                      >{/each}
+                  </select></label
+                >
+              {/each}
+              <button
+                class="min-h-11 rounded-lg bg-steel text-white"
+                disabled={busy}
+                onclick={savePlan}>儲存日期與分攤</button
+              >
+            </div>
             <div class="flex gap-2 pb-3 text-sm">
               <input
                 class="min-w-0 flex-1 rounded-lg bg-paper px-2 py-2 text-base"
@@ -222,14 +375,14 @@
                 此名稱供投資分析使用，請改用其他標籤。
               </p>{/if}
           {/if}
-          {#each group.extras as extra (extra.id)}
+          {#each group.extras.filter((e) => !filter || (assigned[e.id] || "未分類") === filter) as extra (extra.id)}
             <div
               class="flex items-center justify-between gap-2 border-t border-ink/10 py-3 text-sm"
             >
               <div class="min-w-0">
                 <span class="block break-all font-medium">{extra.title}</span>
                 <span class="text-caption text-subtle"
-                  >僅計入此標籤 · 不計入每月收支</span
+                  >{assigned[extra.id] ?? "未分類"} · 僅計入此標籤 · 不計入每月收支</span
                 >
               </div>
               <span class="shrink-0 font-medium tabular-nums"
@@ -237,7 +390,7 @@
               >
             </div>
           {/each}
-          {#each group.rows as row (row.transactionId)}
+          {#each group.rows.filter((t) => !filter || (!t.excludedFromCalculation && (assigned[t.transactionId!] ?? t.category) === filter)) as row (row.transactionId)}
             <button
               class="flex w-full items-center justify-between gap-2 border-t border-ink/10 py-3 text-left text-sm"
               aria-expanded={edit === row.transactionId}
@@ -251,7 +404,9 @@
               <span class="min-w-0"
                 ><span class="block break-all font-medium">{row.title}</span
                 ><span class="text-caption text-subtle"
-                  >{activityDateKey(row)} · {row.category}{row.excludedFromCalculation
+                  >{activityDateKey(row)} · {assigned[row.transactionId!]
+                    ? "抵扣" + assigned[row.transactionId!]
+                    : row.category}{row.excludedFromCalculation
                     ? " · 不計入日常收支"
                     : row.refund
                       ? " · 退款"
@@ -273,7 +428,9 @@
       </div>
     {:else}
       <div class="finance-panel py-6 text-center">
-        <p class="font-semibold">還沒有標籤</p>
+        <p class="font-semibold">
+          {from ? "這段期間沒有活動，試試全部月份" : "還沒有標籤"}
+        </p>
         <p class="mt-2 text-sm text-subtle">
           在明細打開銀行或信用卡交易，點「新增標籤」，就能跨月追蹤旅費與其他支出。
         </p>

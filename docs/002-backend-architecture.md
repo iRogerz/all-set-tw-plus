@@ -215,7 +215,7 @@ Schema 與預設資料只透過 `apps/worker/migrations/` 管理，由 Wrangler 
 
 ### 交易引用與使用者決定
 
-僅計入標籤的支出獨立存放於 tag_expenses，不寫入銀行交易、現金餘額或每月收支。
+僅計入標籤的支出獨立存放於 tag_expenses，活動起訖日與分類抵扣對照存於 tag_plans，不寫入銀行交易、現金餘額或每月收支。
 
 投資期初設定由 investment_opening 單列保存。永豐帳單補登沿用連接器的台幣信用卡識別碼與同額序號，預設預覽，確認後以 D1 batch 寫入缺少的已入帳交易及偏好，不改帳戶餘額。
 

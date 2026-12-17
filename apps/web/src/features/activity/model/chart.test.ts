@@ -359,3 +359,46 @@ it("依銀行入帳月份去重，保留同額不同筆的投入", () => {
   expect(dec.total).toBe(0);
   expect(jan).toMatchObject({ count: 2, total: 1000 });
 });
+
+import { tagChart, withinPeriod } from "./tags";
+it("旅程日期只篩選整團，分攤不會重扣或改到交易", () => {
+  const rows = [
+    item({
+      transactionId: "ticket",
+      amount: -2000,
+      note: "#跨年",
+      category: "交通",
+      date: "2025-09-01",
+    }),
+    item({
+      transactionId: "fare",
+      amount: 1000,
+      note: "#跨年",
+      category: "轉帳",
+    }),
+    item({
+      transactionId: "stay",
+      amount: 800,
+      note: "#跨年",
+      category: "轉帳",
+    }),
+  ];
+  const [group] = tagTotals(rows, {}, [
+    { id: "hotel", tag: "跨年", amount: 1800, title: "旅館" },
+  ]);
+  const plan = {
+    tag: "跨年",
+    startDate: "2025-12-28",
+    endDate: "2026-01-02",
+    allocations: { hotel: "住宿", stay: "住宿", fare: "交通" },
+  };
+  expect(withinPeriod(group, plan, "2025-09", "2025-09")).toBe(false);
+  for (const m of ["2025-12", "2026-01"])
+    expect(withinPeriod(group, plan, m, m)).toBe(true);
+  const chart = tagChart(group, plan, {}, []);
+  expect(chart.total).toBe(2000);
+  expect(chart.total).toBe(group.expense - group.income);
+  expect(chart.slices.map((x) => x.percentage)).toEqual([50, 50]);
+  expect(activityFlowTotalTwd(rows, "income", {})).toBe(1800);
+  expect(rows[1].category).toBe("轉帳");
+});

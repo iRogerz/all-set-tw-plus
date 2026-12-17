@@ -19,6 +19,13 @@ test.beforeEach(async ({ page }) => {
       body = [];
     else if (path === "/api/activity/recurring-expenses")
       body = { active: [], paused: [], excluded: [], missing: [] };
+    else if (
+      path === "/api/activity/tag-plans" ||
+      path === "/api/activity/tag-expenses"
+    )
+      body = [];
+    else if (path === "/api/investment-opening")
+      body = { stock: 0, crypto: 0, other: 0 };
     else if (path === "/api/investments") body = [];
     else if (path === "/api/investment-transactions") body = [];
     else if (path === "/api/invoices") body = [];
@@ -1408,6 +1415,19 @@ test("定期支出可查看扣款、保留名稱及復原取消決定", async ({
 
 test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const plans = new Map<string, { tag: string; startDate: string }>();
+  await page.route(isApiPath("/api/activity/tag-plans"), (route) => {
+    const req = route.request();
+    if (req.method() === "PUT") {
+      const plan = req.postDataJSON();
+      plans.set(plan.tag, plan);
+    }
+    if (req.method() === "DELETE")
+      plans.delete(
+        decodeURIComponent(new URL(req.url()).pathname.split("/").at(-1)!),
+      );
+    return route.fulfill({ json: [...plans.values()] });
+  });
   let entry = { id: "example", title: "外部住宿", tag: "出遊", amount: 300 };
   await page.route(isApiPath("/api/activity/tag-expenses"), (route) => {
     if (route.request().method() === "PUT")
@@ -1452,28 +1472,34 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   await page.getByRole("button", { name: "標籤", exact: true }).click();
   const report = page.getByRole("region", { name: "標籤統計" });
   await expect(page.getByRole("button", { name: /選擇活動月份/ })).toHaveCount(
-    0,
+    1,
   );
   await expect(report.getByText("分攤款")).toHaveCount(0);
   await expect(report.getByText("投資標籤")).toHaveCount(0);
-  await report.getByRole("button", { name: /出遊.*1,800/ }).click();
+  await report.getByRole("button", { name: /出遊.*1,200/ }).click();
   await expect(report).toContainText("NT$1,200");
   await expect(report).toContainText("外部住宿");
   await expect(report).toContainText("訂房");
   await expect(report).toContainText("分攤款");
+  await report.getByText("管理標籤").click();
+  await report.getByLabel("活動開始").fill("2025-03-10");
+  await report.getByLabel("活動結束").fill("2025-03-16");
+  await report.getByText("儲存日期與分攤").click();
+  await expect(report).toContainText("2025/03/10");
   await report.getByText("管理標籤").click();
   await report.getByLabel("新標籤名稱").fill("春季旅行");
   page.once("dialog", (dialog) => dialog.accept());
   await report.getByText("改名", { exact: true }).click();
   await expect(report.getByRole("button", { name: /春季旅行/ })).toBeVisible();
   expect(entry.tag).toBe("春季旅行");
+  expect(plans.get("春季旅行")?.startDate).toBe("2025-03-10");
   expect(rows.map((r) => r.note)).toEqual(["原文 #春季旅行", "原文 #春季旅行"]);
 });
 
 test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金額", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2027-02-25T12:00:00+08:00"));
-  let opening = { stock: 0, crypto: 0, other: 0 };
+  let opening = { stock: 100000, crypto: 0, other: 0 };
   await page.route(isApiPath("/api/investment-opening"), (route) => {
     if (route.request().method() === "PUT")
       opening = route.request().postDataJSON();
@@ -1551,13 +1577,12 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
     .click();
   const report = page.getByRole("region", { name: "每月投資" });
   await report.getByRole("button", { name: /2027-01 淨投入/ }).click();
-  const cumulative = report.getByRole("region", { name: "累計投資" });
-  await expect(cumulative).toContainText("NT$18,200");
-  await expect(cumulative).toContainText("NT$11,700");
-  await cumulative.getByText("設定期初投入").click();
-  await cumulative.getByLabel("股票期初淨投入").fill("100000");
-  await cumulative.getByText("儲存期初投入").click();
-  await expect(cumulative).toContainText("NT$111,700");
+  await expect(report.getByRole("region", { name: "累計投資" })).toHaveCount(0);
+  await page.getByRole("button", { name: /選擇活動月份/ }).click();
+  await page.getByRole("button", { name: "全部期間", exact: true }).click();
+  await expect(report).toContainText("NT$18,200");
+  await expect(report).toContainText("NT$111,700");
+  await report.getByRole("button", { name: /2027-01 淨投入/ }).click();
   await expect(report.getByText("NT$5,000", { exact: true })).toBeVisible();
   await expect(report).toContainText("申購預扣（另列）");
   await expect(report).toContainText("−NT$1,500");
@@ -1597,7 +1622,7 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   await expect(report).toContainText("NT$700");
   await expect(report).toContainText("−NT$1,500");
   await report.getByRole("button", { name: /2026-12 淨投入/ }).click();
-  await expect(cumulative).toContainText("NT$13,200");
+  await expect(report).not.toContainText("NT$13,200");
   await expect(
     report.getByRole("button", { name: /定期買股.*−NT\$9,200/ }),
   ).toBeVisible();

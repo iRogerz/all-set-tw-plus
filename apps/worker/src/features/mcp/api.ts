@@ -99,6 +99,10 @@ const ENDPOINT_NOTES: Record<string, string> = {
   "PATCH /activity/recurring-preferences":
     "修改單一定期支出偏好。body 包含 key（沿用查詢回傳的辨識鍵）及 changes（name、kind、manualId（合併）、distinctId（分開）、excluded、cancelledAt 中要變更的欄位）。日期為最後扣款日，名稱、類型與日期可用 null 清除。onlyIfMissing 僅供匯入舊設定。",
   "GET /activity/bounds": "最早的活動月份（YYYY-MM），沒有活動時為 null。",
+  "GET /activity/tag-plans": "標籤活動期間及專案分攤。",
+  "PUT /activity/tag-plans":
+    "設定 tag、startDate 與 endDate（YYYY-MM-DD 或同為 null）、allocations（分攤入帳與獨立支出 ID 到分類名稱的對照物件）。",
+  "DELETE /activity/tag-plans/:tag": "移除標籤活動日期及分攤設定。",
   "GET /activity/tag-expenses": "僅供標籤統計的獨立支出，不出現在收支或帳戶。",
   "PUT /activity/tag-expenses":
     "新增或更新標籤獨立支出，body 包含 id（穩定識別碼，英數、底線或連字號）、tag（不含 #）、title、amount（台幣正整數）。",

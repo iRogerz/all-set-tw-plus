@@ -86,3 +86,12 @@ export interface TagExpense {
   title: string;
   amount: number;
 }
+
+/** 活動期間決定標籤在哪些月份顯示，不截斷已標記的交易。 */
+export interface TagPlan {
+  tag: string;
+  startDate: string | null;
+  endDate: string | null;
+  /** 交易或獨立支出的 ID 對應標籤報表內的分類名稱。 */
+  allocations: Record<string, string>;
+}

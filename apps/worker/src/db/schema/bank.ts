@@ -357,3 +357,12 @@ export const tagExpenses = sqliteTable(
   },
   (t) => [check("tag_expense_positive", sql`${t.amount}>0`)],
 );
+
+export const tagPlans = sqliteTable("tag_plans", {
+  tag: text("tag").primaryKey().notNull(),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  allocations: text("allocations", { mode: "json" })
+    .$type<Record<string, string>>()
+    .notNull(),
+});

@@ -8,10 +8,10 @@
 
 ## 目錄
 
-- Tables：41
+- Tables：42
 - Explicit indexes：54
 - Other objects：6
-- Migrations：89
+- Migrations：90
 
 ## Tables
 
@@ -56,6 +56,7 @@
 | [`sync_schedule_settings`](#sync_schedule_settings) | 所有使用 inherit 模式之同步工作的全域預設排程。 | 7 | 0 | 0 |
 | [`sync_write_staging`](#sync_write_staging) | 同步流程寫入正式資料表前的暫存資料。 | 5 | 0 | 1 |
 | [`tag_expenses`](#tag_expenses) | 只計入標籤總額的獨立支出，不計入月報或資產餘額。 | 4 | 0 | 0 |
+| [`tag_plans`](#tag_plans) | 標籤活動期間及專案內分類分攤，不修改每月帳務。 | 4 | 0 | 0 |
 | [`tdcc_sync_run_items`](#tdcc_sync_run_items) | 集保持久化同步中，依帳戶、任務與分頁拆分的工作及取得結果。 | 18 | 1 | 2 |
 | [`tdcc_sync_runs`](#tdcc_sync_runs) | 集保 e 存摺跨 Queue invocation 執行的持久化同步記錄與接續狀態。 | 25 | 2 | 2 |
 
@@ -1940,6 +1941,40 @@ CREATE TABLE tag_expenses (
 )
 ```
 
+### `tag_plans`
+
+> 用途：標籤活動期間及專案內分類分攤，不修改每月帳務。
+
+#### Columns
+
+| 順序 | 欄位 | 意義 | SQLite type | 可為 NULL | 預設值 | PK 順序 | Generated |
+| ---: | --- | --- | --- | :---: | --- | ---: | --- |
+| 1 | `tag` | 不含井字號的標籤名稱。 | TEXT | NO | — | 1 | — |
+| 2 | `start_date` | 活動開始日，未設定時為空。 | TEXT | YES | — | — | — |
+| 3 | `end_date` | 活動結束日，包含當日。 | TEXT | YES | — | — | — |
+| 4 | `allocations` | JSON 物件，以分攤入帳或獨立支出的識別碼對應分類名稱。 | TEXT | NO | — | — | — |
+
+#### Foreign keys
+
+—
+
+#### Indexes
+
+—
+
+#### DDL
+
+```sql
+CREATE TABLE tag_plans (
+ tag TEXT NOT NULL PRIMARY KEY,
+ start_date TEXT,
+ end_date TEXT,
+ allocations TEXT NOT NULL,
+ CHECK ((start_date IS NULL AND end_date IS NULL) OR
+        (start_date IS NOT NULL AND end_date IS NOT NULL AND start_date <= end_date))
+)
+```
+
 ### `tdcc_sync_run_items`
 
 > 用途：集保持久化同步中，依帳戶、任務與分頁拆分的工作及取得結果。
@@ -2204,6 +2239,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0089_recurring_source_reconciliation.sql`](../apps/worker/migrations/0089_recurring_source_reconciliation.sql)
 - [`0090_personal_investment_opening.sql`](../apps/worker/migrations/0090_personal_investment_opening.sql)
 - [`0091_tag_expenses.sql`](../apps/worker/migrations/0091_tag_expenses.sql)
+- [`0092_tag_plans.sql`](../apps/worker/migrations/0092_tag_plans.sql)
 
 ## 程式碼導覽
 

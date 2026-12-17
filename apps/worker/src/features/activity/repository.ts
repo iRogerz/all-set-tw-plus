@@ -1,5 +1,6 @@
 import {
   tagExpenses,
+  tagPlans,
   createDrizzle,
   isNotSupersededInvestmentTransaction,
   bankAccounts,
@@ -27,6 +28,7 @@ import {
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   type TagExpense,
+  type TagPlan,
   activityDateKey,
   STALE_CARD_AUTHORIZATION_MAX_DAYS,
   MANUAL_INVOICE_MATCH_MAX_DAYS,
@@ -510,4 +512,17 @@ export async function saveTagExpense(db: D1Database, item: TagExpense) {
 }
 export async function removeTagExpense(db: D1Database, id: string) {
   await createDrizzle(db).delete(tagExpenses).where(eq(tagExpenses.id, id));
+}
+
+export function listTagPlans(db: D1Database) {
+  return createDrizzle(db).select().from(tagPlans).all();
+}
+export async function saveTagPlan(db: D1Database, plan: TagPlan) {
+  await createDrizzle(db)
+    .insert(tagPlans)
+    .values(plan)
+    .onConflictDoUpdate({ target: tagPlans.tag, set: plan });
+}
+export async function removeTagPlan(db: D1Database, tag: string) {
+  await createDrizzle(db).delete(tagPlans).where(eq(tagPlans.tag, tag));
 }

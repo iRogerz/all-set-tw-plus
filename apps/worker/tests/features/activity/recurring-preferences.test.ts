@@ -453,3 +453,37 @@ it("標籤支出重送只保留一筆，不寫入任何帳戶或交易", async (
     await mf.dispose();
   }
 });
+
+it("活動期間驗證起訖並保留分攤，清除設定不改交易", async () => {
+  const { binding: db, mf } = await createTestD1();
+  try {
+    const path = "/activity/tag-plans";
+    const req = (method: string, body?: object, suffix = "") =>
+      activityRoutes.request(
+        path + suffix,
+        {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+        { DB: db },
+      );
+    const plan = {
+      tag: "跨年",
+      startDate: "2025-12-28",
+      endDate: "2026-01-02",
+      allocations: { "id:a": "住宿" },
+    };
+    expect((await req("PUT", { ...plan, endDate: "2025-01-01" })).status).toBe(
+      400,
+    );
+    expect((await req("PUT", plan)).ok).toBe(true);
+    expect(await (await req("GET")).json()).toEqual([plan]);
+    expect(
+      (await req("DELETE", undefined, "/" + encodeURIComponent(plan.tag))).ok,
+    ).toBe(true);
+    expect(await (await req("GET")).json()).toEqual([]);
+  } finally {
+    await mf.dispose();
+  }
+});

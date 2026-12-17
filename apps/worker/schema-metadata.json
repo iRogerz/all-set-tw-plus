@@ -1,5 +1,14 @@
 {
   "tables": {
+    "tag_plans": {
+      "description": "標籤活動期間及專案內分類分攤，不修改每月帳務。",
+      "columns": {
+        "tag": "不含井字號的標籤名稱。",
+        "start_date": "活動開始日，未設定時為空。",
+        "end_date": "活動結束日，包含當日。",
+        "allocations": "JSON 物件，以分攤入帳或獨立支出的識別碼對應分類名稱。"
+      }
+    },
     "tag_expenses": {
       "description": "只計入標籤總額的獨立支出，不計入月報或資產餘額。",
       "columns": {

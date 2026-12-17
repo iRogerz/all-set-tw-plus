@@ -9,19 +9,19 @@
     trackedBank,
     type AssetFilter,
     monthlyInvestments,
-    cumulativeInvestments,
   } from "../model/investment-report";
   import { INVESTMENT_START } from "@taiwan-fin-hub/shared";
   import ActivityAmount from "./ActivityAmount.svelte";
-  import OpeningSummary from "./OpeningSummary.svelte";
+  import { openingQuery } from "@/data/investments/queries";
+  import { createQuery } from "@tanstack/svelte-query";
   import type { ApiClient } from "@/shared/api/client";
   let {
     api,
     selectedAsset = $bindable(),
     items,
-    history,
-    historyPending,
-    historyFailed,
+    from,
+    all,
+    rangeLabel,
     months,
     selectedMonth,
     rates,
@@ -32,9 +32,9 @@
     api: ApiClient;
     selectedAsset: AssetFilter;
     items: ActivityItem[];
-    history: ActivityItem[];
-    historyPending: boolean;
-    historyFailed: boolean;
+    from: string;
+    all: boolean;
+    rangeLabel: string;
     months: string[];
     selectedMonth: string;
     rates: Record<string, number>;
@@ -49,14 +49,26 @@
   const points = $derived(
     monthlyInvestments(trackedBank(items, selectedAsset), activeMonths, rates),
   );
-  const cumulative = $derived(
-    cumulativeInvestments(
-      trackedBank([...items, ...history], selectedAsset),
-      selectedMonth,
-      rates,
-    ),
-  );
-  const current = $derived(points.find((p) => p.month === selectedMonth));
+  const opening = createQuery(() => ({ ...openingQuery(api), enabled: all }));
+  const base = $derived.by(() => {
+    const o = opening.data;
+    if (!all || !o) return 0;
+    return selectedAsset === "全部"
+      ? o.stock + o.crypto + o.other
+      : selectedAsset === "股票"
+        ? o.stock
+        : selectedAsset === "加密貨幣"
+          ? o.crypto
+          : o.other;
+  });
+  const current = $derived.by(() => {
+    if (selectedMonth < INVESTMENT_START.slice(0, 7)) return;
+    const selected = trackedBank(items, selectedAsset).filter((t) => {
+      const month = investmentDate(t).slice(0, 7);
+      return month >= from && month <= selectedMonth;
+    });
+    return monthlyInvestments(selected, [selectedMonth], rates, true)[0];
+  });
   const peak = $derived(
     Math.max(1, ...points.map((p) => (p.missing ? 0 : Math.abs(p.total)))),
   );
@@ -67,7 +79,9 @@
     hold: "申購預扣",
     release: "申購退還",
   };
-  const unavailable = $derived(incomplete || !current || current.missing);
+  const unavailable = $derived(
+    incomplete || !current || current.missing || (all && !opening.data),
+  );
 </script>
 
 {#if current}
@@ -83,27 +97,19 @@
             onclick={() => (selectedAsset = a)}>{a}</button
           >{/each}
       </div>
-      <OpeningSummary
-        {api}
-        {selectedAsset}
-        {selectedMonth}
-        {cumulative}
-        {historyPending}
-        failed={historyFailed || incomplete}
-      />
       <div
         class="mt-4 flex items-center justify-between gap-2 text-sm text-subtle"
       >
         <h2 class="font-semibold text-ink">
-          {selectedMonth.replace("-", " / ")} 淨投入
+          {rangeLabel || selectedMonth.replace("-", " / ")} 淨投入
         </h2>
         {#if !incomplete}<span>入帳 {current.count} 筆</span>{/if}
       </div>
       <div class="mt-1 flex flex-wrap items-center gap-2">
         <strong class="break-all text-2xl tabular-nums"
-          >{unavailable ? "—" : formatCurrency(current.total)}</strong
+          >{unavailable ? "—" : formatCurrency(current.total + base)}</strong
         >
-        {#if !moneyState.hidden && !unavailable && current.total < 0}<span
+        {#if !moneyState.hidden && !unavailable && current.total + base < 0}<span
             class="rounded-full bg-moss/10 px-2 py-1 text-xs font-medium text-moss"
             >淨回收</span
           >{/if}
@@ -128,29 +134,43 @@
           >
         </div>
       </div>
-      <div class="mt-3 rounded-xl border border-ink/10 p-3 text-sm">
-        <div class="flex flex-wrap justify-between gap-2">
-          <span
-            >已實現損益{current.unpriced && current.profitCount
-              ? "（部分）"
-              : ""}</span
-          ><strong class="tabular-nums"
-            >{incomplete || !current.profitCount
-              ? "—"
-              : formatCurrency(current.profit)}</strong
-          >
+      {#if all}<p class="mt-2 text-caption text-subtle">
+          {opening.isError
+            ? "期初資料讀取失敗"
+            : opening.data
+              ? "淨投入包含期初 " +
+                formatCurrency(base) +
+                "，自 " +
+                INVESTMENT_START +
+                " 起統計銀行資金。"
+              : "讀取期初設定中…"}
+        </p>{/if}
+      {#if current.profitCount > 0}<div
+          class="mt-3 rounded-xl border border-ink/10 p-3 text-sm"
+        >
+          <div class="flex flex-wrap justify-between gap-2">
+            <span
+              >已實現損益{current.unpriced && current.profitCount
+                ? "（部分）"
+                : ""}</span
+            ><strong class="tabular-nums"
+              >{incomplete || !current.profitCount
+                ? "—"
+                : formatCurrency(current.profit)}</strong
+            >
+          </div>
+          <p class="mt-1 text-caption text-subtle">
+            點選投資回收可記錄賣出淨額與對應成本。{current.unpriced &&
+            !incomplete
+              ? "尚有 " + current.unpriced + " 筆未提供損益。"
+              : ""}
+          </p>
         </div>
-        <p class="mt-1 text-caption text-subtle">
-          點選投資回收可記錄賣出淨額與對應成本。{current.unpriced && !incomplete
-            ? "尚有 " + current.unpriced + " 筆未提供損益。"
-            : ""}
-        </p>
-      </div>
-      {#if current.missing}<p class="mt-2 text-caption text-coral">
+      {/if}{#if current.missing}<p class="mt-2 text-caption text-coral">
           缺少匯率，暫不顯示合計。
         </p>{/if}
       <div class="mt-4 flex justify-between text-caption text-subtle">
-        <span>每月淨投入</span><span
+        <span>近六個月淨投入</span><span
           ><span class="text-steel">● 投入</span>　<span class="text-moss"
             >● 回收</span
           ></span
@@ -170,7 +190,7 @@
             aria-label={p.month +
               " 淨投入 " +
               (incomplete || p.missing ? "資料不足" : formatCurrency(p.total))}
-            aria-pressed={p.month === selectedMonth}
+            aria-pressed={p.month >= from && p.month <= selectedMonth}
             onclick={() => onSelect(p.month)}
           >
             {#if !moneyState.hidden && !incomplete}
@@ -209,9 +229,11 @@
           <span class="min-w-0 flex-1"
             ><span class="block break-all font-medium">{row.title}</span>
             <span class="block text-caption text-subtle"
-              >{investmentDate(row).slice(5).replace("-", "/")} · {bankAsset(
-                row,
-              )} · {labels[row.investmentFlow!]}{separate
+              >{investmentDate(row)
+                .slice(rangeLabel ? 0 : 5)
+                .replaceAll("-", "/")} · {bankAsset(row)} · {labels[
+                row.investmentFlow!
+              ]}{separate
                 ? "（另列）"
                 : !row.excludedFromCalculation
                   ? "（已計入日常）"
@@ -225,7 +247,7 @@
           ><ChevronRight size={16} class="shrink-0 text-subtle" />
         </button>
       {:else}<p class="py-6 text-center text-sm text-subtle">
-          {incomplete ? "資料尚未完整載入" : "這個月沒有已入帳的投資紀錄"}
+          {incomplete ? "資料尚未完整載入" : "所選期間沒有已入帳的投資紀錄"}
         </p>{/each}
     </div>
   </section>

@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/svelte-query";
 import type { ApiClient } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/query-keys";
-import type { MonthRange } from "@/shared/date-range";
+import { loadMonthBatches, type MonthRange } from "@/shared/date-range";
 import type {
   InvoiceRow,
   InvoiceMatchingRule,
@@ -23,10 +23,12 @@ export const invoiceMatchingRulesQuery = (getApi: ApiProvider) =>
 export const invoicesRangeQuery = (getApi: ApiProvider, range: MonthRange) =>
   queryOptions({
     queryKey: queryKeys.invoicesRange(range.from, range.to),
-    queryFn: () =>
-      getApi().get<InvoiceSummaryRow[]>(
-        `/api/invoices?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
-      ),
+    queryFn: async ({ signal }) =>
+      (
+        await loadMonthBatches(range, signal, (query) =>
+          getApi().get<InvoiceSummaryRow[]>("/api/invoices?" + query),
+        )
+      ).flat(),
   });
 
 export const invoiceDetailQuery = (
@@ -48,8 +50,12 @@ export const invoiceTransactionMappingsQuery = (
 ) =>
   queryOptions({
     queryKey: queryKeys.invoiceTransactionMappingsRange(range.from, range.to),
-    queryFn: () =>
-      getApi().get<InvoiceTransactionPreference[]>(
-        `/api/activity/invoice-mappings?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
-      ),
+    queryFn: async ({ signal }) =>
+      (
+        await loadMonthBatches(range, signal, (query) =>
+          getApi().get<InvoiceTransactionPreference[]>(
+            "/api/activity/invoice-mappings?" + query,
+          ),
+        )
+      ).flat(),
   });

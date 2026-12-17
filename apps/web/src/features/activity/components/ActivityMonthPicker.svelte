@@ -10,19 +10,41 @@
     selectedMonth,
     desktop,
     onSelect,
+    period = "",
+    onRange,
   }: {
     firstYear: number;
     currentMonth: string;
     selectedMonth: string;
     desktop: boolean;
+    period?: string;
+    onRange?: (from: string, to: string, all: boolean) => void;
     onSelect: (month: string) => void;
   } = $props();
 
+  let start = $state(""),
+    end = $state("");
+  function applyRange(from: string, to: string, all = false) {
+    if (
+      !from ||
+      !to ||
+      from > to ||
+      to > currentMonth ||
+      from < firstYear + "-01"
+    )
+      return;
+    open = false;
+    onRange?.(from, to, all);
+  }
   let open = $state(false);
   const currentYear = $derived(Number(currentMonth.slice(0, 4)));
   let year = $state(0);
   function onOpenChange(next: boolean) {
-    if (next) year = Number(selectedMonth.slice(0, 4));
+    if (next) {
+      year = Number(selectedMonth.slice(0, 4));
+      start = selectedMonth;
+      end = selectedMonth;
+    }
   }
   const months = $derived(
     Array.from(
@@ -43,7 +65,7 @@
 
   function select(month: string) {
     open = false;
-    if (month !== selectedMonth) onSelect(month);
+    if (period || month !== selectedMonth) onSelect(month);
   }
 </script>
 
@@ -51,7 +73,7 @@
   <span
     aria-live="polite"
     class={desktop ? "" : "text-sm font-semibold text-steel"}
-    >{desktop ? label : monthRange}</span
+    >{period || (desktop ? label : monthRange)}</span
   >
 {/snippet}
 
@@ -94,6 +116,54 @@
       onclick={() => select(currentMonth)}>回到本月</button
     >
   {/if}
+  {#if onRange}
+    <div class="grid grid-cols-3 gap-1 border-t border-ink/10 pt-2">
+      {#each [["本月", 1], ["近三個月", 3], ["近半年", 6], ["今年", 0], ["近一年", 12], ["全部期間", -1]] as const as [title, n]}
+        {@const first = firstYear + "-01"}
+        {@const from =
+          n === -1
+            ? first
+            : n === 0
+              ? currentMonth.slice(0, 4) + "-01"
+              : shiftMonth(currentMonth, 1 - n)}
+        <button
+          class="min-h-10 rounded-lg bg-steel/5 text-sm text-steel"
+          onclick={() =>
+            applyRange(from < first ? first : from, currentMonth, n === -1)}
+          >{title}</button
+        >
+      {/each}
+    </div>
+    <div class="grid grid-cols-2 gap-2 text-caption">
+      <label class="min-w-0"
+        >起始月份<input
+          type="month"
+          min={firstYear + "-01"}
+          max={currentMonth}
+          bind:value={start}
+          class="block min-h-11 w-full min-w-0 rounded-md bg-paper px-1 text-sm"
+        /></label
+      >
+      <label class="min-w-0"
+        >結束月份<input
+          type="month"
+          min={start}
+          max={currentMonth}
+          bind:value={end}
+          class="block min-h-11 w-full min-w-0 rounded-md bg-paper px-1 text-sm"
+        /></label
+      >
+    </div>
+    <button
+      class="min-h-11 rounded-xl bg-steel text-white disabled:opacity-40"
+      disabled={!start ||
+        !end ||
+        start > end ||
+        end > currentMonth ||
+        start < firstYear + "-01"}
+      onclick={() => applyRange(start, end)}>套用期間</button
+    >
+  {/if}
 {/snippet}
 
 <div class="flex shrink-0 items-center gap-1">
@@ -110,7 +180,7 @@
     <Popover.Root bind:open {onOpenChange}>
       <Popover.Trigger
         class={triggerClass}
-        aria-label={`選擇活動月份，目前 ${label}`}
+        aria-label={`選擇活動月份，目前 ${period || label}`}
         >{@render trigger()}</Popover.Trigger
       >
       <Popover.Portal>
@@ -129,13 +199,13 @@
     <Dialog.Root bind:open {onOpenChange}>
       <Dialog.Trigger
         class={triggerClass}
-        aria-label={`選擇活動月份，目前 ${label}`}
+        aria-label={`選擇活動月份，目前 ${period || label}`}
         >{@render trigger()}</Dialog.Trigger
       >
       <Dialog.Portal>
         <Dialog.Overlay class="fixed inset-0 z-[70] bg-inverse/45" />
         <Dialog.Content
-          class="fixed inset-x-0 bottom-0 z-[70] grid max-h-[85dvh] gap-4 overflow-y-auto rounded-t-2xl bg-card px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-card-foreground shadow-2xl outline-none"
+          class="fixed inset-x-0 bottom-0 overflow-y-auto z-[70] grid max-h-[85dvh] gap-4 overflow-y-auto rounded-t-2xl bg-card px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-card-foreground shadow-2xl outline-none"
         >
           <div class="flex items-center justify-between">
             <Dialog.Title level={2} class="font-semibold"
