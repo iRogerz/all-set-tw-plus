@@ -4,6 +4,7 @@
   import ReportSwitch from "./components/ReportSwitch.svelte";
   import ReportSummary from "./components/ReportSummary.svelte";
   import {
+    canUseRecurringSource,
     type CashFlowInclusion,
     buildActivityItems,
     invoiceRuleSummary,
@@ -269,18 +270,16 @@
     ),
   );
   const searchResults = createInfiniteQuery(() =>
-    activitySearchQuery(
-      () => api,
-      submittedSearch,
-      searchDates.from,
-      searchDates.to,
+    activitySearchQuery(() => api, submittedSearch, {
+      from: searchDates.from,
+      to: searchDates.to,
       source,
       flow,
-      searchCategory,
+      category: searchCategory,
       minAmount,
       maxAmount,
       cashFlowInclusion,
-    ),
+    }),
   );
   // Adjacent result pages can share a day and therefore repeat matching context.
   function uniqueRows<T extends { id: string }>(rows: T[]): T[] {
@@ -1375,7 +1374,7 @@
   >
 {/snippet}
 
-<div class="grid min-w-0 max-w-full grid-cols-1 gap-3 pt-3 md:gap-5 md:pt-2">
+<div class="grid min-w-0 max-w-full grid-cols-1 gap-3 pt-0 md:gap-5 md:pt-2">
   <div
     bind:this={searchPanel}
     class="min-w-0 gap-2 md:flex {searchOpen || searching ? 'flex' : 'hidden'}"
@@ -1550,7 +1549,10 @@
     </section>
 
     <div
-      class="sticky top-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] z-15 grid gap-2 bg-paper md:top-[calc(5.75rem+1px+env(safe-area-inset-top))] md:flex md:items-center md:justify-between md:border-b md:border-ink/10 md:py-2 xl:top-0"
+      class="sticky top-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] z-15 gap-3 bg-paper {activityView ===
+      'list'
+        ? 'grid max-md:py-1'
+        : 'hidden'} md:top-[calc(5.75rem+1px+env(safe-area-inset-top))] md:flex md:items-center md:justify-between md:border-b md:border-ink/10 md:py-2 xl:top-0"
     >
       <TabsList
         aria-label="活動檢視"
@@ -1836,10 +1838,6 @@
           label="載入標籤中"
         />
       {:else}<TagReport
-          onAsset={(a) => {
-            selectedAsset = a;
-            analysisMode = "投資";
-          }}
           {api}
           items={tagged.data}
           rates={rateValues}
@@ -2004,7 +2002,7 @@
               exchangeRates={rates.data}
             >
               {#if detailItem.excludedFromCalculation}<Badge variant="secondary"
-                  >已排除計算</Badge
+                  >不計入日常收支</Badge
                 >{/if}
               {#if transaction && invoice && itemMappingDifference(detailItem) > 0}<Badge
                   variant="secondary"
@@ -2209,7 +2207,7 @@
                     class="flex cursor-pointer items-center justify-between gap-4 py-4"
                   >
                     <span>
-                      <span class="block font-semibold">排除統計計算</span>
+                      <span class="block font-semibold">排除日常收支</span>
                       <span class="mt-1 block text-caption text-subtle"
                         >{detailItem.source === "invoice"
                           ? "現金消費已在提款時計入，可排除以免重複"
@@ -2269,6 +2267,21 @@
                       >{transaction ? "管理配對" : "配對交易"}</Button
                     >
                   </div>{/if}
+
+                {#if transaction && canUseRecurringSource(transaction) && activityDateKey(detailItem)}
+                  {#key transaction.id}
+                    {#await import("./components/RecurringExpenses.svelte") then module}
+                      <module.default
+                        {api}
+                        source={{
+                          transaction,
+                          name: detailItem.title,
+                          date: activityDateKey(detailItem),
+                        }}
+                      />
+                    {/await}
+                  {/key}
+                {/if}
 
                 {#if detailItem.manual && detailItem.transactionId}{@const manualId =
                     detailItem.transactionId}{@const confirming =

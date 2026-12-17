@@ -1,23 +1,28 @@
 <script lang="ts">
   import { Tag, X, Plus } from "@lucide/svelte";
   import { BANK_TRANSACTION_NOTE_MAX_LENGTH } from "@taiwan-fin-hub/shared";
-  import { tagsOf, changeTag, validTag } from "../model/tags";
+  import { tagsOf, changeTag, validTag, isInvestmentTag } from "../model/tags";
   let {
     note = "",
     suggestions,
+    spendingOnly = false,
     busy,
     onSave,
   }: {
     note?: string;
     suggestions: string[];
+    spendingOnly?: boolean;
     busy: boolean;
     onSave: (note: string) => Promise<unknown>;
   } = $props();
   let draft = $state("");
   let editing = $state(false);
   let error = $state("");
-  const tags = $derived(tagsOf(note));
+  const tags = $derived(
+    tagsOf(note).filter((t) => !spendingOnly || !isInvestmentTag(t)),
+  );
   const name = $derived(draft.trim().replace(/^#/, ""));
+  const reserved = $derived(spendingOnly && isInvestmentTag(name));
   async function update(old: string, next: string) {
     if (busy) return;
     error = "";
@@ -67,7 +72,8 @@
       class="flex gap-2"
       onsubmit={(e) => {
         e.preventDefault();
-        if (validTag(name) && !tags.includes(name)) void update("", name);
+        if (!reserved && validTag(name) && !tags.includes(name))
+          void update("", name);
       }}
     >
       <input
@@ -78,9 +84,13 @@
       />
       <button
         class="rounded-xl bg-steel px-4 py-2 text-white disabled:opacity-40"
-        disabled={busy || !validTag(name) || tags.includes(name)}>加入</button
+        disabled={busy || reserved || !validTag(name) || tags.includes(name)}
+        >加入</button
       >
     </form>
+    {#if reserved}<p class="text-caption text-subtle">
+        此名稱供投資分析使用，請改用其他標籤。
+      </p>{/if}
     {#if name && !validTag(name)}<p class="text-caption text-subtle">
         限 24 字內的文字、數字、底線或連字號
       </p>{/if}

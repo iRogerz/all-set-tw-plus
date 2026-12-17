@@ -1,13 +1,6 @@
 <script lang="ts">
   import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
-  import {
-    ChartNoAxesCombined,
-    ChevronDown,
-    ChevronRight,
-    CreditCard,
-    Repeat2,
-    RefreshCw,
-  } from "@lucide/svelte";
+  import { ChevronDown, ChevronRight, Repeat2 } from "@lucide/svelte";
   import { createQuery } from "@tanstack/svelte-query";
   import {
     buildNetWorthChartData,
@@ -35,11 +28,6 @@
     creditCardBillsQuery,
   } from "@/data/bank/queries";
   import type { ConnectorId } from "@/data/connectors/types";
-  import {
-    getActionableSyncJobs,
-    getHealthySyncJobs,
-    getPendingSyncJobs,
-  } from "@/data/connectors/sync-status";
   import { investmentsQuery } from "@/data/investments/queries";
   import {
     invoiceTransactionMappingsQuery,
@@ -52,19 +40,8 @@
   import type { View } from "@/app/types";
   import { moneyState } from "@/shared/state/money-visibility.svelte";
   import { recentMonthRange, monthRangeEndingAt } from "@/shared/date-range";
-  import {
-    formatCurrency,
-    formatDate,
-    formatDateTime,
-    rateMap,
-  } from "@/shared/format/financial";
-  import {
-    PAYMENT_REMINDER_DAYS,
-    collectPaymentReminders,
-    describeDueDay,
-  } from "@taiwan-fin-hub/shared";
-  import type { PaymentReminder } from "@taiwan-fin-hub/shared";
-
+  import { formatCurrency, rateMap } from "@/shared/format/financial";
+  import UpcomingPayments from "./components/UpcomingPayments.svelte";
   type NetWorthChartModule =
     typeof import("./components/NetWorthHistoryChart.svelte");
   let chartPromiseCache: Promise<NetWorthChartModule> | undefined;
@@ -83,32 +60,6 @@
     window.location.reload();
   }
 
-  const insightColors = {
-    coral: "text-red-700 dark:text-red-400",
-    amber: "text-amber-700",
-    steel: "text-steel",
-  };
-  const insightIcons = {
-    sync: RefreshCw,
-    card: CreditCard,
-    cashflow: ChartNoAxesCombined,
-  };
-
-  interface OverviewInsight {
-    id: string;
-    title: string;
-    detail: string;
-    tone: keyof typeof insightColors;
-    icon: keyof typeof insightIcons;
-    /** 未提供時只顯示、不可點擊。 */
-    view?: View;
-    connectorId?: ConnectorId;
-    /** 多筆繳款提醒時，在原地展開列出每一筆。 */
-    reminders?: PaymentReminder[];
-    /** 扣款帳戶餘額足夠而隱藏的繳款筆數，展開時附註。 */
-    coveredCount?: number;
-  }
-
   let {
     api,
     navigate,
@@ -118,7 +69,10 @@
   }: {
     api: ApiClient;
     navigate: (view: View, connectorId?: ConnectorId) => void;
-    openAsset: (section: AssetSection) => void;
+    openAsset: (
+      section: AssetSection,
+      payment?: { accountId: string; dueDate: string },
+    ) => void;
     openRecurring: () => void;
     openActivity: (
       entry: "income" | "expense" | "analysis",
@@ -135,7 +89,6 @@
   );
 
   const sync = createAssetSync(() => api);
-  const { jobs } = sync;
   const today = $derived(sync.today);
   const comparisonRange = $derived(monthRangeEndingAt(today.slice(0, 7), 2));
   const monthlyBank = createQuery(() =>
@@ -189,8 +142,6 @@
       rates: rates.data,
     }),
   );
-  const cardDebt = $derived(summary.cardDebt);
-  const depositTotal = $derived(summary.bankTotal);
   const monthlyTotals = $derived(
     calculateMonthlyActivityTotals(
       today,
@@ -245,268 +196,6 @@
     if (Math.round(Math.abs(delta)) === 0) return "text-subtle";
     return delta > 0 === expense ? "text-coral" : "text-moss";
   }
-  const syncJobsReady = $derived(jobs.data !== undefined);
-  const syncJobRows = $derived(jobs.data ?? []);
-  const unhealthy = $derived(getActionableSyncJobs(syncJobRows));
-  const pendingSyncJobs = $derived(getPendingSyncJobs(syncJobRows));
-  const configuredSyncJobs = $derived(sync.configuredSyncJobs);
-  const healthySyncJobs = $derived(getHealthySyncJobs(syncJobRows));
-  const staleJobs = $derived(
-    syncJobsReady
-      ? configuredSyncJobs.filter(
-          (job) =>
-            job.enabled &&
-            !job.running &&
-            !unhealthy.some((unhealthyJob) => unhealthyJob.id === job.id) &&
-            Boolean(job.lastSuccessAt) &&
-            Date.now() - new Date(job.lastSuccessAt!).getTime() >
-              48 * 60 * 60 * 1000,
-        )
-      : [],
-  );
-  const sourceCount = $derived(configuredSyncJobs.length);
-  const healthyCount = $derived(healthySyncJobs.length);
-  const paymentSummary = $derived(
-    reminderBills.isPending
-      ? { reminders: [], covered: [] }
-      : collectPaymentReminders(
-          bankData.accounts,
-          reminderBills.data ?? [],
-          new Date(),
-          rateValues,
-        ),
-  );
-  const paymentReminders = $derived(paymentSummary.reminders);
-  const coveredPayments = $derived(paymentSummary.covered.length);
-
-  function isUrgentReminder(reminder: PaymentReminder) {
-    return (
-      reminder.state === "overdue" ||
-      reminder.state === "collection_failed" ||
-      reminder.state === "insufficient_funds"
-    );
-  }
-
-  function reminderAmount(reminder: PaymentReminder) {
-    return reminder.amount != null
-      ? formatCurrency(reminder.amount, reminder.currency)
-      : null;
-  }
-
-  function reminderText(reminder: PaymentReminder) {
-    const amount = reminderAmount(reminder);
-    const dueDate = reminder.dueDate
-      ? `期限 ${formatDate(reminder.dueDate)}`
-      : null;
-    const join = (...parts: (string | null)[]) =>
-      parts.filter(Boolean).join(" · ");
-    const headline = (suffix: string) =>
-      amount
-        ? `${reminder.name} ${amount}，${suffix}`
-        : `${reminder.name} ${suffix}`;
-    if (reminder.state === "insufficient_funds")
-      return {
-        title: insufficientText(reminder),
-        detail: join(
-          amount ? `扣繳${reminder.name} ${amount}` : `扣繳${reminder.name}`,
-          describeDueDay(reminder),
-        ),
-      };
-    if (reminder.state === "collection_failed")
-      return {
-        title: `${reminder.name}扣款未完成`,
-        detail: join(
-          amount ? `本期應繳 ${amount}` : null,
-          "請確認扣款帳戶餘額",
-        ),
-      };
-    if (reminder.state === "overdue")
-      return {
-        title: headline("已過繳款期限"),
-        detail: join(dueDate, "請確認是否已繳款"),
-      };
-    if (reminder.state === "due")
-      return {
-        title: headline(describeDueDay(reminder)),
-        detail: join(dueDate, "帳單待繳"),
-      };
-    if (reminder.kind === "loan")
-      return {
-        title: headline(describeDueDay(reminder)),
-        detail: join(dueDate, "請確認扣款帳戶餘額充足"),
-      };
-    return {
-      title: `${reminder.name}繳款期限將至，請確認`,
-      detail: join(
-        amount,
-        describeDueDay(reminder),
-        reminder.asOfAt
-          ? `資料更新於 ${formatDateTime(reminder.asOfAt)}`
-          : "尚未取得更新時間",
-      ),
-    };
-  }
-
-  function insufficientText(reminder: PaymentReminder) {
-    const shortfall =
-      reminder.shortfall != null
-        ? `，差 ${formatCurrency(
-            reminder.shortfall,
-            reminder.paymentAccount?.currency ?? reminder.currency,
-          )}`
-        : "";
-    return `${reminder.paymentAccount?.name ?? "扣款帳戶"} 餘額可能不足${shortfall}`;
-  }
-
-  function reminderRowStatus(reminder: PaymentReminder) {
-    const day = describeDueDay(reminder);
-    const status =
-      reminder.state === "insufficient_funds"
-        ? `${reminder.paymentAccount?.institution ?? "扣款帳戶"}餘額可能不足`
-        : reminder.state === "collection_failed"
-          ? "扣款未完成"
-          : reminder.state === "overdue"
-            ? "請確認是否已繳款"
-            : reminder.state === "due"
-              ? "待繳"
-              : reminder.kind === "loan"
-                ? "請確認扣款帳戶餘額"
-                : "請確認繳款狀態";
-    return day ? `${day} · ${status}` : status;
-  }
-
-  function paymentInsight(
-    reminders: PaymentReminder[],
-    coveredCount: number,
-  ): OverviewInsight {
-    const needsAttention = reminders.some(isUrgentReminder);
-    const base = {
-      id: "payment-due",
-      tone: needsAttention ? ("coral" as const) : ("amber" as const),
-      icon: "card" as const,
-    };
-    const coveredNote =
-      coveredCount > 0 ? `另有 ${coveredCount} 筆扣款帳戶餘額足夠` : null;
-    if (reminders.length === 1) {
-      const text = reminderText(reminders[0]!);
-      return {
-        ...base,
-        title: text.title,
-        detail: coveredNote ? `${text.detail} · ${coveredNote}` : text.detail,
-      };
-    }
-    const currencies = new Set(reminders.map((item) => item.currency));
-    const total =
-      currencies.size === 1 && reminders.every((item) => item.amount != null)
-        ? formatCurrency(
-            reminders.reduce((sum, item) => sum + item.amount!, 0),
-            reminders[0]!.currency,
-          )
-        : null;
-    return {
-      ...base,
-      title: `${needsAttention ? `${reminders.length} 筆應繳款需要留意` : `${PAYMENT_REMINDER_DAYS} 天內有 ${reminders.length} 筆應繳款`}${total ? `，合計 ${total}` : ""}`,
-      detail: needsAttention
-        ? reminderText(reminders[0]!).title
-        : `最近：${reminderText(reminders[0]!).title}`,
-      reminders,
-      coveredCount,
-    };
-  }
-
-  const insights = $derived.by(() => {
-    const items: OverviewInsight[] = [];
-
-    if (paymentReminders.length > 0)
-      items.push(paymentInsight(paymentReminders, coveredPayments));
-
-    if (!syncJobsReady && jobs.isError) {
-      items.push({
-        id: "sync-status-unavailable",
-        title: "無法載入同步狀態",
-        detail: "目前無法確認資料來源狀態，請稍後再試",
-        tone: "coral",
-        icon: "sync",
-        view: "data-sources",
-      });
-    } else if (syncJobsReady && sourceCount === 0) {
-      items.push({
-        id: "sync-unconfigured",
-        title: "尚未設定資料來源",
-        detail: "前往資料來源設定連接器後即可開始同步",
-        tone: "steel",
-        icon: "sync",
-        view: "data-sources",
-      });
-    } else if (unhealthy.length > 0) {
-      items.push({
-        id: "sync",
-        title: `${unhealthy.length} 個資料來源需要處理`,
-        detail: pendingSyncJobs.length
-          ? `目前 ${healthyCount} 個來源正常，${pendingSyncJobs.length} 個等待首次同步`
-          : `目前 ${healthyCount} / ${sourceCount} 個來源正常`,
-        tone: "coral",
-        icon: "sync",
-        view: "data-sources",
-        connectorId: unhealthy[0]?.connectorId,
-      });
-    } else if (pendingSyncJobs.length > 0) {
-      items.push({
-        id: "sync-pending",
-        title: `${pendingSyncJobs.length} 個資料來源等待首次同步`,
-        detail: `目前 ${healthyCount} / ${sourceCount} 個來源正常`,
-        tone: "amber",
-        icon: "sync",
-        view: "data-sources",
-        connectorId: pendingSyncJobs[0]?.connectorId,
-      });
-    }
-
-    if (staleJobs.length > 0) {
-      items.push({
-        id: "stale-sync",
-        title: `${staleJobs.length} 個資料來源超過 48 小時未更新`,
-        detail: "重新同步以取得最新的資產與活動資料",
-        tone: "amber",
-        icon: "sync",
-        view: "data-sources",
-        connectorId: staleJobs[0]?.connectorId,
-      });
-    }
-
-    if (monthlyNet < 0) {
-      items.push({
-        id: "negative-cashflow",
-        title: `本月支出高於收入 ${formatCurrency(Math.abs(monthlyNet))}`,
-        detail: "查看活動分類，確認主要支出來源",
-        tone: "steel",
-        icon: "cashflow",
-        view: "activity",
-      });
-    }
-
-    const highCardDebt =
-      cardDebt > 0 &&
-      (monthlyIncome > 0
-        ? cardDebt > monthlyIncome * 0.5
-        : depositTotal > 0 && cardDebt > depositTotal * 0.2);
-
-    if (highCardDebt) {
-      items.push({
-        id: "high-card-debt",
-        title: `信用卡負債已達 ${formatCurrency(cardDebt)}`,
-        detail:
-          monthlyIncome > 0
-            ? `約為本月收入的 ${Math.round((cardDebt / monthlyIncome) * 100)}%`
-            : "信用卡負債相對可動用存款偏高",
-        tone: "coral",
-        icon: "card",
-        view: "assets",
-      });
-    }
-
-    return items.slice(0, 2);
-  });
   const missingRates = $derived(rates.data ? summary.missingCurrencies : []);
   const loading = $derived(
     monthlyBank.isPending ||
@@ -529,19 +218,6 @@
     ].some(isFailedWithoutData),
   );
 </script>
-
-{#snippet insightBody(insight: OverviewInsight)}
-  {@const Icon = insightIcons[insight.icon]}
-  <Icon
-    class={`size-4 shrink-0 ${insightColors[insight.tone]}`}
-    aria-hidden="true"
-  />
-  <span class="min-w-0 flex-1 text-left"
-    ><span class="block text-caption font-medium">{insight.title}</span><span
-      class="mt-1 block text-xs text-subtle">{insight.detail}</span
-    ></span
-  >
-{/snippet}
 
 {#if loading}
   <FinanceSkeleton layout="overview" label="載入總覽中" />
@@ -584,78 +260,6 @@
         ? sync.latestSyncReport.data?.previousMonthNetWorth
         : undefined}
     />
-
-    {#if insights.length}
-      <section class="finance-panel" aria-labelledby="overview-insights">
-        <div class="flex flex-col gap-2 md:flex-row md:items-start md:gap-6">
-          <h2
-            id="overview-insights"
-            class="shrink-0 text-caption font-medium text-subtle md:flex md:min-h-11 md:items-center md:py-1"
-          >
-            值得留意
-          </h2>
-          <div
-            class="grid min-w-0 flex-1 gap-x-8 gap-y-2 lg:grid-cols-2 lg:items-start"
-          >
-            {#each insights as insight (insight.id)}
-              {#if insight.reminders}
-                <details class="group min-w-0">
-                  <summary
-                    class="flex min-h-11 min-w-0 cursor-pointer list-none items-center gap-3 rounded-sm py-1 transition hover:bg-ink/3 marker:content-none"
-                  >
-                    {@render insightBody(insight)}
-                    <ChevronDown
-                      class="size-3.5 shrink-0 text-subtle transition group-open:rotate-180"
-                    />
-                  </summary>
-                  <ul class="mt-1 grid pl-7">
-                    {#each insight.reminders as reminder (reminder.accountId)}
-                      {@const urgent = isUrgentReminder(reminder)}
-                      <li
-                        class="flex items-start justify-between gap-3 border-b border-ink/8 py-2 last:border-b-0"
-                      >
-                        <span class="min-w-0"
-                          ><span class="block truncate text-caption font-medium"
-                            >{reminder.name}</span
-                          ><span
-                            class={`mt-0.5 block text-xs ${urgent ? "text-coral" : "text-subtle"}`}
-                            >{reminderRowStatus(reminder)}</span
-                          ></span
-                        >
-                        <span
-                          class="shrink-0 text-caption font-medium tabular-nums"
-                          >{reminderAmount(reminder) ?? "金額未提供"}</span
-                        >
-                      </li>
-                    {/each}
-                    {#if insight.coveredCount}
-                      <li class="py-2 text-xs text-subtle">
-                        另有 {insight.coveredCount} 筆扣款帳戶餘額足夠，未列出
-                      </li>
-                    {/if}
-                  </ul>
-                </details>
-              {:else if insight.view}
-                {@const view = insight.view}
-                <button
-                  class="group flex min-h-11 min-w-0 items-center gap-3 rounded-sm py-1 text-left transition hover:bg-ink/3"
-                  onclick={() => navigate(view, insight.connectorId)}
-                >
-                  {@render insightBody(insight)}
-                  <ChevronRight
-                    class="size-3.5 shrink-0 text-subtle transition group-hover:translate-x-0.5"
-                  />
-                </button>
-              {:else}
-                <div class="flex min-h-11 min-w-0 items-center gap-3 py-1">
-                  {@render insightBody(insight)}
-                </div>
-              {/if}
-            {/each}
-          </div>
-        </div>
-      </section>
-    {/if}
 
     <div
       class="grid min-w-0 items-start gap-3 md:gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)]"
@@ -865,6 +469,21 @@
         {/if}
       </section>
     </div>
+    <UpcomingPayments
+      {today}
+      accounts={bankData.accounts}
+      bills={reminderBills.data}
+      recurring={recurring.data}
+      rates={rateValues}
+      loading={monthlyBank.isPending ||
+        reminderBills.isPending ||
+        recurring.isPending}
+      failed={!monthlyBank.data || !reminderBills.data || !recurring.data}
+      {openRecurring}
+      openPayment={(accountId, dueDate) =>
+        openAsset("bank", { accountId, dueDate })}
+    />
+
     <button
       type="button"
       onclick={openRecurring}
@@ -920,7 +539,7 @@
       <ChevronRight
         class="hidden size-5 text-subtle transition group-hover:translate-x-0.5 md:block"
       />
-      {#if recurringSummary?.missing.length}<span
+      {#if recurringSummary?.missing?.length}<span
           class="col-span-full text-caption text-subtle"
           >合計未包含缺少匯率的項目</span
         >{/if}

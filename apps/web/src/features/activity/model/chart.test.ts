@@ -123,7 +123,7 @@ it("標籤跨月去重、換匯、退款、分攤與排除", () => {
         transactionId: "e",
         amount: -100,
         currency: "JPY",
-        note: "#外幣",
+        note: "#外幣 #股票 #投資回收 #不計投資",
       }),
     ],
     { USD: 32 },
@@ -134,6 +134,9 @@ it("標籤跨月去重、換匯、退款、分攤與排除", () => {
     missing: false,
   });
   expect(groups.find((g) => g.name === "購物")?.expense).toBe(3200);
+  expect(groups.map((g) => g.name).sort()).toEqual(
+    ["外幣", "旅遊", "購物"].sort(),
+  );
   expect(groups.find((g) => g.name === "外幣")?.missing).toBe(true);
   expect(changeTag(row.note!, "旅遊", "購物").trim().split(/\s+/)).toEqual([
     "原文",

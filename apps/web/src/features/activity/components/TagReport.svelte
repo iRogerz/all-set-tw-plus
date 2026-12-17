@@ -7,18 +7,21 @@
   import { formatCurrency } from "@/shared/format/financial";
   import { activityDateKey } from "../model/list";
   import type { ActivityItem } from "../model/types";
-  import { tagTotals, validTag, changeTag } from "../model/tags";
+  import {
+    tagTotals,
+    validTag,
+    changeTag,
+    isInvestmentTag,
+  } from "../model/tags";
   import ReportSwitch from "./ReportSwitch.svelte";
   import ActivityAmount from "./ActivityAmount.svelte";
   import TagEditor from "./TagEditor.svelte";
   let {
-    onAsset,
     api,
     items,
     month,
     rates,
   }: {
-    onAsset: (a: "股票" | "加密貨幣") => void;
     api: ApiClient;
     items: ActivityItem[];
     month: string;
@@ -58,7 +61,12 @@
   }
   async function apply(rows: ActivityItem[], name: string) {
     const next = name.trim();
-    if (busy || next === selected || (next && !validTag(next))) return;
+    if (
+      busy ||
+      next === selected ||
+      (next && (!validTag(next) || isInvestmentTag(next)))
+    )
+      return;
     if (
       !window.confirm(
         "確定將全部月份的 " +
@@ -96,19 +104,7 @@
 </script>
 
 <section class="grid min-w-0 gap-3" aria-label="標籤統計">
-  <div class="finance-panel">
-    <h2 class="font-semibold">投資標籤</h2>
-    <div class="mt-2 flex gap-2">
-      {#each ["股票", "加密貨幣"] as const as a}<button
-          class="min-h-11 rounded-full bg-steel/10 px-4 text-sm font-semibold text-steel"
-          onclick={() => onAsset(a)}>#{a} →</button
-        >{/each}
-    </div>
-    <p class="mt-2 text-caption text-subtle">
-      前往投資分析查看自動辨識與手動標記的資金流向。
-    </p>
-  </div>
-  <div class="flex flex-wrap items-center justify-between gap-2">
+  <div class="grid gap-3 md:flex md:items-center md:justify-between">
     <h2 class="flex items-center gap-2 font-semibold">
       <Tags class="text-steel" size={19} />標籤花費
     </h2>
@@ -116,7 +112,7 @@
       compact
       label="標籤統計期間"
       first="全部月份"
-      second={month.slice(5) + " 月"}
+      second={Number(month.slice(5)) + " 月"}
       selectedSecond={!all}
       onChange={(v) => {
         if (!busy) {
@@ -203,6 +199,7 @@
               class="text-steel disabled:opacity-40"
               disabled={busy ||
                 !validTag(draft.trim()) ||
+                isInvestmentTag(draft.trim()) ||
                 draft.trim() === selected}
               onclick={() => apply(group.rows, draft)}>改名</button
             >
@@ -212,6 +209,11 @@
               onclick={() => apply(group.rows, "")}>刪除標籤</button
             >
           </div>
+          {#if isInvestmentTag(draft.trim())}<p
+              class="pb-2 text-caption text-subtle"
+            >
+              此名稱供投資分析使用，請改用其他標籤。
+            </p>{/if}
         {/if}
         {#each group.rows as row (row.transactionId)}
           <button
@@ -228,7 +230,7 @@
               ><span class="block break-all font-medium">{row.title}</span><span
                 class="text-caption text-subtle"
                 >{activityDateKey(row)} · {row.category}{row.excludedFromCalculation
-                  ? " · 已排除"
+                  ? " · 不計入日常收支"
                   : row.refund
                     ? " · 退款"
                     : ""}</span
@@ -240,6 +242,7 @@
           </button>
           {#if edit === row.transactionId}<TagEditor
               note={row.note}
+              spendingOnly
               suggestions={names}
               {busy}
               onSave={(note) => update(row, note)}

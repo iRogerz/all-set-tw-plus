@@ -48,13 +48,13 @@
   }
   @media (width < 768px) {
     .segments button {
-      min-height: 1.875rem;
+      min-height: 2.375rem;
       position: relative;
     }
     .segments button::after {
       content: "";
       position: absolute;
-      inset: -7px 0;
+      inset: -3px 0;
     }
   }
   .segments::before {
@@ -76,6 +76,7 @@
     }
   }
   .segments button[aria-pressed="true"] {
+    color: var(--color-steel);
     font-weight: 650;
   }
 </style>

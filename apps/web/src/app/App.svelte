@@ -979,10 +979,10 @@
                 {api}
                 {openRecurring}
                 {navigate}
-                openAsset={(assetSection) => {
+                openAsset={(assetSection, paymentTarget) => {
                   navigate("assets", undefined, { resetScroll: true });
                   window.history.replaceState(
-                    { ...window.history.state, assetSection },
+                    { ...window.history.state, assetSection, paymentTarget },
                     "",
                   );
                 }}

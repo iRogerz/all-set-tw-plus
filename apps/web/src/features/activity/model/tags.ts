@@ -20,6 +20,16 @@ export function changeTag(note: string, old: string, name: string) {
     readProfit(note),
   );
 }
+export function isInvestmentTag(name: string) {
+  return [
+    "投資",
+    "投資投入",
+    "投資回收",
+    "不計投資",
+    "股票",
+    "加密貨幣",
+  ].includes(name);
+}
 export function tagTotals(
   items: ActivityItem[],
   rates: Record<string, number>,
@@ -30,8 +40,7 @@ export function tagTotals(
     if (!item.transactionId || seen.has(item.transactionId)) continue;
     seen.add(item.transactionId);
     for (const tag of tagsOf(item.note)) {
-      if (item.investmentFlow && ["加密貨幣", "股票", "不計投資"].includes(tag))
-        continue;
+      if (isInvestmentTag(tag)) continue;
       const group = groups.get(tag) ?? [];
       group.push(item);
       groups.set(tag, group);

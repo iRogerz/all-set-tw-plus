@@ -42,10 +42,10 @@
     class="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-card p-5 shadow-2xl md:max-w-lg md:rounded-2xl md:p-6"
   >
     <h2 class="text-xl font-semibold" id="calculation-update-title">
-      排除統計計算
+      排除日常收支
     </h2>
     <p class="mt-1 text-sm text-subtle">
-      將保留「{update.item.title}」，但不計入收支與圖表。
+      將保留「{update.item.title}」，但不計入日常收支。投資分析會另外計算。
     </p>
 
     <label class="mt-5 grid gap-2 text-sm font-semibold">
