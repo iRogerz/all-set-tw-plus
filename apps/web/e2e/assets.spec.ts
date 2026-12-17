@@ -463,7 +463,9 @@ test("配置以總資產為分母，桌面選取清冊、手機從帳戶直接�
   await nav.getByRole("button", { name: "帳戶", exact: true }).click();
   await expect(allocation).toBeVisible();
   await expect(page.getByRole("button", { name: "顯示金額" })).toHaveCount(0);
-  await expect(allocation).not.toContainText("%");
+  await expect(
+    allocation.getByRole("button", { name: /加密貨幣/ }),
+  ).toContainText("3.1%");
   const bank = ledger.getByRole("button", { name: /^台新銀行/ });
   await bank.click();
   await expect(

@@ -137,6 +137,15 @@
   const initialRoute = parseRouteHash(window.location.hash);
   let view = $state<View>(initialRoute?.view ?? "overview");
   let recurring = $state(initialRoute?.recurring ?? false);
+  const overviewMaskKey = "taiwan-fin-hub-money-hidden";
+  let hideOverviewAmounts = $state(
+    localStorage.getItem(overviewMaskKey) === "true",
+  );
+  // 保留首頁偏好，切換頁面時只更新共用格式器的顯示狀態。
+  $effect.pre(() => {
+    moneyState.hidden =
+      view === "overview" && !recurring && hideOverviewAmounts;
+  });
   let recurringPanel =
     $state<
       ReturnType<
@@ -434,8 +443,6 @@
         runtime = { demoMode: false };
         runtimeResolved = true;
       });
-    moneyState.hidden =
-      localStorage.getItem("taiwan-fin-hub-money-hidden") === "true";
     return () => {
       cancelIdlePreload?.();
       stopAppBadge();
@@ -554,11 +561,8 @@
     );
   }
   function toggleMoneyVisibility() {
-    moneyState.hidden = !moneyState.hidden;
-    localStorage.setItem(
-      "taiwan-fin-hub-money-hidden",
-      String(moneyState.hidden),
-    );
+    hideOverviewAmounts = !hideOverviewAmounts;
+    localStorage.setItem(overviewMaskKey, String(hideOverviewAmounts));
   }
 </script>
 

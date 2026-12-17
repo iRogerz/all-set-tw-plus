@@ -143,6 +143,11 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await page.getByRole("button", { name: "隱藏金額" }).click();
   await expect(summary).not.toContainText("%");
   await expect(summary).not.toContainText("NT$");
+  await summary.getByRole("button", { name: /支出/ }).click();
+  await expect(list).toContainText("NT$50");
+  await page.goBack();
+  await expect(summary).toBeVisible();
+  await expect(summary).not.toContainText("NT$");
   await page.getByRole("button", { name: "顯示金額" }).click();
   await summary.getByRole("button", { name: /餐飲/ }).click();
   await expect(list.getByText("測試消費", { exact: true })).toBeVisible();
@@ -913,10 +918,15 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
   await nav.getByRole("button", { name: "首頁", exact: true }).click();
   await page.getByRole("button", { name: "隱藏金額" }).click();
   await nav.getByRole("button", { name: "我的", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "設定期初投入" }),
-  ).toBeDisabled();
-  await expect(page.getByText(/請先在首頁顯示金額/)).toBeVisible();
+  await opening.getByRole("button", { name: "設定期初投入" }).click();
+  const stock = opening.getByLabel("股票期初淨投入");
+  await stock.fill("1234");
+  await expect(stock).toHaveValue("1234");
+  await opening.getByRole("button", { name: "取消" }).click();
+  await nav.getByRole("button", { name: "首頁", exact: true }).click();
+  await expect(page.getByRole("button", { name: "顯示金額" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "顯示金額" })).toBeVisible();
 });
 
 test("同名轉帳按原幣金額預覽並儲存分類及別名", async ({ page }) => {
@@ -1507,7 +1517,9 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   expect(rows.map((r) => r.note)).toEqual(["原文 #春季旅行", "原文 #春季旅行"]);
 });
 
-test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金額", async ({ page }) => {
+test("投資分析切換月份與查看原始扣款，排除預扣且不受首頁遮罩影響", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2027-02-25T12:00:00+08:00"));
   let opening = { stock: 100000, crypto: 0, other: 0 };
@@ -1658,7 +1670,7 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
     .getByText("投資", { exact: true })
     .click();
   await report.getByRole("button", { name: /2026-12 淨投入/ }).click();
-  await expect(report).not.toContainText("NT$");
+  await expect(report).toContainText("NT$12,200");
   await report.getByText("定期買股", { exact: true }).click();
   await expect(page.getByText("活動明細", { exact: true })).toBeVisible();
 });

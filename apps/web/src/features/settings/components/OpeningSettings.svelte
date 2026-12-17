@@ -9,7 +9,6 @@
   import { openingQuery } from "@/data/investments/queries";
   import type { ApiClient } from "@/shared/api/client";
 
-  import { moneyState } from "@/shared/state/money-visibility.svelte";
   let { api }: { api: ApiClient } = $props();
   const keys = { 股票: "stock", 加密貨幣: "crypto", 其他: "other" } as const;
   const opening = createQuery(() => openingQuery(api));
@@ -31,18 +30,15 @@
     <button
       type="button"
       class="min-h-11 font-semibold text-steel"
-      disabled={save.isPending ||
-        !opening.data ||
-        moneyState.hidden ||
-        opening.isError}
+      disabled={save.isPending || !opening.data || opening.isError}
       onclick={() => {
-        if (!opening.data || moneyState.hidden) return;
+        if (!opening.data) return;
         save.reset();
         draft = draft ? undefined : { ...opening.data };
       }}>{draft ? "取消" : "設定期初投入"}</button
     >
   </div>
-  {#if draft && !moneyState.hidden}
+  {#if draft}
     <form
       class="mb-3 grid gap-2 border-b border-ink/10 pb-3"
       onsubmit={(e) => {
@@ -84,10 +80,6 @@
     >
   {:else if opening.isPending}
     <p role="status" class="text-caption text-subtle">載入期初投入中…</p>
-  {:else if moneyState.hidden}
-    <p class="text-caption text-subtle">
-      金額已隱藏，請先在首頁顯示金額再編輯。
-    </p>
   {:else if !draft}
     <p class="text-caption text-subtle">
       設定股票、加密貨幣及其他投資的期初淨投入。
