@@ -890,6 +890,10 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
     .getByRole("button", { name: "我的", exact: true })
     .click();
   await expect(report).toBeVisible();
+  const opening = page.getByRole("region", { name: "投資設定" });
+  await opening.getByRole("button", { name: "設定期初投入" }).click();
+  await expect(opening.getByLabel("股票期初淨投入")).toHaveValue("0");
+  await opening.getByRole("button", { name: "取消" }).click();
   await expect(button).toBeEnabled();
   page.once("dialog", (dialog) => dialog.dismiss());
   await button.click();
@@ -905,6 +909,14 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
     "POST /api/connectors/einvoice/sync",
     "POST /api/connectors/cathaybk/sync",
   ]);
+  const nav = page.getByRole("navigation", { name: "主要導覽" });
+  await nav.getByRole("button", { name: "首頁", exact: true }).click();
+  await page.getByRole("button", { name: "隱藏金額" }).click();
+  await nav.getByRole("button", { name: "我的", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "設定期初投入" }),
+  ).toBeDisabled();
+  await expect(page.getByText(/請先在首頁顯示金額/)).toBeVisible();
 });
 
 test("同名轉帳按原幣金額預覽並儲存分類及別名", async ({ page }) => {
@@ -1636,7 +1648,16 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   await expect(
     report.getByText("NT$12,200", { exact: true }).first(),
   ).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "主要導覽" });
+  await expect(page.getByRole("button", { name: "篩選標籤" })).toHaveCount(0);
+  await nav.getByRole("button", { name: "首頁", exact: true }).click();
   await page.getByRole("button", { name: "隱藏金額" }).click();
+  await nav.getByRole("button", { name: "分析", exact: true }).click();
+  await page
+    .getByRole("group", { name: "分析方式" })
+    .getByText("投資", { exact: true })
+    .click();
+  await report.getByRole("button", { name: /2026-12 淨投入/ }).click();
   await expect(report).not.toContainText("NT$");
   await report.getByText("定期買股", { exact: true }).click();
   await expect(page.getByText("活動明細", { exact: true })).toBeVisible();
@@ -1820,4 +1841,87 @@ test("定期支出新增可跨月選擇交易、返回重選或自行輸入", as
     amount: 1200,
     name: "測試月刊",
   });
+});
+
+test("收支與明細共用標籤篩選，多選不重算，取消不修改，標籤頁獨立", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.clock.setFixedTime(new Date("2026-10-15T12:00:00+08:00"));
+  const rows = ["#旅程 #專案", "#專案", ""].map((note, i) => ({
+    id: "row" + i,
+    accountId: "example",
+    connectorId: "manual",
+    sourceId: "row" + i,
+    postedDate: "2026-10-12",
+    description: "消費" + i,
+    amount: -[100, 200, 50][i]!,
+    currency: "TWD",
+    note,
+    status: "posted",
+    classification: {
+      categoryId: "food",
+      label: "餐飲",
+      source: "system_rule",
+    },
+  }));
+  await page.route(
+    (url) => url.pathname === "/api/bank",
+    (route) => route.fulfill({ json: { accounts: [], transactions: rows } }),
+  );
+  await page.route(isApiPath("/api/activity/search"), (route) =>
+    route.fulfill({
+      json: {
+        items: rows.slice(0, 2).map((r) => ({
+          ...r,
+          transactionId: r.id,
+          title: r.description,
+          date: r.postedDate,
+          category: "餐飲",
+          source: "bank",
+        })),
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.goto("/#/activity");
+  await page.getByRole("button", { name: "分析", exact: true }).click();
+  const open = page.getByRole("button", { name: "篩選標籤", exact: true });
+  const sheet = page.getByRole("dialog", { name: "篩選標籤" });
+  const total = page.getByRole("button", { name: "查看支出明細" });
+  await expect(total).toContainText("$350");
+  await open.click();
+  for (const name of ["#旅程", "#專案"])
+    await sheet.getByRole("button", { name, exact: true }).click();
+  await sheet.getByRole("button", { name: /套用/ }).click();
+  await expect(total).toContainText("$300");
+  await open.click();
+  await sheet.getByText("排除所選").click();
+  await sheet.getByText("清空").click();
+  await sheet.getByLabel("關閉標籤篩選").click();
+  await expect(total).toContainText("$300");
+  await open.click();
+  await sheet.getByText("排除所選").click();
+  await sheet.getByRole("button", { name: /套用/ }).click();
+  await expect(total).toContainText("$50");
+  await page
+    .getByRole("group", { name: "分析方式" })
+    .getByText("標籤", { exact: true })
+    .click();
+  await expect(open).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "標籤統計" })).toContainText(
+    "$300",
+  );
+  await page
+    .getByRole("navigation", { name: "主要導覽" })
+    .getByText("明細", { exact: true })
+    .click();
+  await expect(open).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /餐飲 100.0% NT\$50/ }),
+  ).toBeVisible();
+  await page.getByLabel("移除篩選 #專案").click();
+  await expect(
+    page.getByRole("button", { name: /餐飲 100.0% NT\$250/ }),
+  ).toBeVisible();
 });

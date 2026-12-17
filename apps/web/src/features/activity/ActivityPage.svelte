@@ -1,6 +1,7 @@
 <script lang="ts">
   import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import ActivityRows from "./components/ActivityRows.svelte";
+  import TagFilterSheet from "./components/TagFilterSheet.svelte";
   import ReportSwitch from "./components/ReportSwitch.svelte";
   import ReportSummary from "./components/ReportSummary.svelte";
   import {
@@ -733,6 +734,12 @@
     activityView === "analysis" && analysisMode === "標籤" && !searching,
   );
   let filterPanel = $state(false);
+  export function tagFilterCount() {
+    return searching || tagView || investmentView ? null : filterTags.length;
+  }
+  export function openTagFilter() {
+    if (tagFilterCount() !== null) filterPanel = true;
+  }
   const tagged = createQuery(() =>
     taggedTransactionsQuery(
       api,
@@ -1565,51 +1572,39 @@
         </div>
       {/if}
       {#if !tagView && !investmentView}
-        {#if activityView === "analysis" || filterTags.length || filterPanel}
-          <div class="mt-2 text-sm">
-            <div class="flex items-center justify-between gap-2">
+        <TagFilterSheet
+          bind:open={filterPanel}
+          names={tagNames}
+          loading={tagged.isPending}
+          failed={tagged.isError}
+          retry={() => void tagged.refetch()}
+          mode={filterMode}
+          selected={filterTags}
+          apply={(mode, tags) => {
+            filterMode = mode;
+            filterTags = tags;
+          }}
+        />
+        {#if filterTags.length}
+          <div
+            class="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-steel"
+          >
+            <span>{filterMode === "include" ? "只看" : "排除"}</span>
+            {#each filterTags as name (name)}
               <button
-                class="min-h-10 text-steel"
-                aria-expanded={filterPanel}
-                onclick={() => (filterPanel = !filterPanel)}
-                >{filterTags.length
-                  ? (filterMode === "include" ? "只看 " : "排除 ") +
-                    filterTags.map((t) => "#" + t).join("、")
-                  : "篩選標籤"}</button
+                aria-label={"移除篩選 #" + name}
+                class="max-w-full break-all rounded-full bg-steel/10 px-3 py-2 font-medium"
+                onclick={() =>
+                  (filterTags = filterTags.filter((t) => t !== name))}
+                >#{name} ×</button
               >
-              {#if filterTags.length}<button
-                  class="shrink-0 text-subtle"
-                  onclick={() => {
-                    filterTags = [];
-                    filterPanel = false;
-                  }}>清除篩選</button
-                >{/if}
-            </div>
-            {#if filterPanel}<div class="finance-panel grid gap-2">
-                <ReportSwitch
-                  label="標籤篩選方式"
-                  first="只看所選"
-                  second="排除所選"
-                  selectedSecond={filterMode === "exclude"}
-                  onChange={(v) => (filterMode = v ? "exclude" : "include")}
-                />
-                <div class="flex flex-wrap gap-2">
-                  {#each tagNames as name}<button
-                      class="min-h-10 rounded-full bg-steel/5 px-3 text-steel aria-pressed:bg-steel aria-pressed:text-white"
-                      aria-pressed={filterTags.includes(name)}
-                      onclick={() =>
-                        (filterTags = filterTags.includes(name)
-                          ? filterTags.filter((v) => v !== name)
-                          : [...filterTags, name])}>#{name}</button
-                    >{:else}<p>
-                      {tagged.isPending ? "讀取中…" : "此期間沒有可用標籤"}
-                    </p>{/each}
-                </div>
-                <p class="text-caption text-subtle">
-                  符合任一標籤即套用。按交易日期統計，不含標籤獨立支出。
-                </p>
-              </div>{/if}
-          </div>{/if}
+            {/each}
+            {#if filterTags.length > 1}<button
+                class="min-h-10 px-2 text-subtle"
+                onclick={() => (filterTags = [])}>清除全部</button
+              >{/if}
+          </div>
+        {/if}
         <ReportSummary
           analysis={activityView === "analysis"}
           month={rangeLabel

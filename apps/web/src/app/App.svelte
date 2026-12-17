@@ -6,6 +6,7 @@
   import { onMount, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import {
+    ListFilter,
     Search,
     Plus,
     ArrowLeft,
@@ -171,6 +172,8 @@
 
   let activityPage = $state<{
     toggleSearch: () => void;
+    tagFilterCount: () => number | null;
+    openTagFilter: () => void;
     currentPanel: () => "list" | "analysis";
     selectPanel: (panel: "list" | "analysis") => void;
   }>();
@@ -669,6 +672,20 @@
                 onclick={() => activityPage?.toggleSearch()}
                 ><Search class="size-5" /></button
               >
+              {#if activityPage?.tagFilterCount() != null}
+                <button
+                  aria-label="篩選標籤"
+                  aria-haspopup="dialog"
+                  class="relative grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10"
+                  onclick={() => activityPage?.openTagFilter()}
+                >
+                  <ListFilter size={21} />
+                  {#if activityPage?.tagFilterCount()}<span
+                      class="absolute top-0 right-0 grid min-w-4 place-items-center rounded-full bg-steel-solid px-1 text-xs text-white"
+                      >{activityPage.tagFilterCount()}</span
+                    >{/if}
+                </button>
+              {/if}
             {/if}
             {#if headerView === "assets"}
               <button
@@ -680,19 +697,18 @@
                 }}><Plus class="size-6" /></button
               >
             {/if}
-            <Button
-              class={headerSetting
-                ? "hidden rounded-full md:inline-flex"
-                : "rounded-full max-md:bg-transparent max-md:text-steel max-md:shadow-none max-md:hover:bg-steel/10 max-md:[&_svg]:size-5"}
-              aria-label={moneyState.hidden ? "顯示金額" : "隱藏金額"}
-              onclick={toggleMoneyVisibility}
-              size="icon"
-              variant="secondary"
-              ><Icon
-                icon={moneyState.hidden ? Eye : EyeOff}
-                size="lg"
-              /></Button
-            >
+            {#if headerView === "overview" && !recurring}
+              <Button
+                class="rounded-full max-md:bg-transparent max-md:text-steel max-md:shadow-none max-md:hover:bg-steel/10 max-md:[&_svg]:size-5"
+                aria-label={moneyState.hidden ? "顯示金額" : "隱藏金額"}
+                onclick={toggleMoneyVisibility}
+                size="icon"
+                variant="secondary"
+                ><Icon
+                  icon={moneyState.hidden ? Eye : EyeOff}
+                  size="lg"
+                /></Button
+              >{/if}
           </div>
         {/if}
       </div>

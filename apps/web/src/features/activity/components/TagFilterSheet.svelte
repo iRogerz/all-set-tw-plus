@@ -1,0 +1,125 @@
+<script lang="ts">
+  import { Dialog } from "bits-ui";
+  import { Check, X } from "@lucide/svelte";
+  import ReportSwitch from "./ReportSwitch.svelte";
+
+  let {
+    open = $bindable(),
+    names,
+    loading,
+    failed,
+    retry,
+    mode,
+    selected,
+    apply,
+  }: {
+    open: boolean;
+    names: string[];
+    loading: boolean;
+    failed: boolean;
+    retry: () => void;
+    mode: "include" | "exclude";
+    selected: string[];
+    apply: (mode: "include" | "exclude", tags: string[]) => void;
+  } = $props();
+  let exclude = $state(false);
+  let draft = $state<string[]>([]);
+  $effect(() => {
+    if (open) {
+      exclude = mode === "exclude";
+      draft = [...selected];
+    }
+  });
+</script>
+
+<Dialog.Root bind:open>
+  <Dialog.Portal>
+    <Dialog.Overlay class="fixed inset-0 z-[70] bg-inverse/45" />
+    <Dialog.Content
+      class="tag-filter fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[85dvh] max-w-lg flex-col gap-3 rounded-t-2xl bg-card px-5 pt-2 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-ink shadow-2xl outline-none"
+    >
+      <div class="mx-auto h-1 w-10 shrink-0 rounded-full bg-ink/15"></div>
+      <div class="flex items-center justify-between">
+        <Dialog.Title class="text-lg font-semibold">篩選標籤</Dialog.Title>
+        <Dialog.Close
+          aria-label="關閉標籤篩選"
+          class="grid size-11 place-items-center text-subtle"
+          ><X size={20} /></Dialog.Close
+        >
+      </div>
+      <ReportSwitch
+        label="標籤篩選方式"
+        first="只看所選"
+        second="排除所選"
+        selectedSecond={exclude}
+        onChange={(v) => (exclude = v)}
+      />
+      <Dialog.Description class="text-caption text-subtle"
+        >符合任一所選標籤即套用。依交易日期統計，不含標籤獨立支出。</Dialog.Description
+      >
+      <div class="min-h-0 overflow-y-auto overscroll-contain">
+        {#if failed}
+          <button class="min-h-11 text-coral" onclick={retry}
+            >載入標籤失敗，點此重試</button
+          >
+        {:else if loading}
+          <p role="status" class="py-3 text-sm text-subtle">讀取中…</p>
+        {:else}
+          {#each names as name (name)}
+            {@const active = draft.includes(name)}
+            <button
+              class="flex min-h-12 w-full items-center justify-between gap-2 border-b border-ink/5 py-2 text-left text-sm aria-pressed:font-semibold aria-pressed:text-steel"
+              aria-pressed={active}
+              onclick={() =>
+                (draft = active
+                  ? draft.filter((v) => v !== name)
+                  : [...draft, name])}
+            >
+              <span class="break-all">#{name}</span>
+              <span
+                class="grid size-5 shrink-0 place-items-center rounded-md {active
+                  ? 'bg-steel-solid text-white'
+                  : 'border border-ink/25'}"
+                >{#if active}<Check size={15} />{/if}</span
+              >
+            </button>
+          {:else}<p class="py-3 text-sm text-subtle">
+              尚無標籤，可從交易明細新增。
+            </p>{/each}
+        {/if}
+      </div>
+      <div class="flex items-center gap-4 pt-1">
+        <button
+          class="min-h-11 px-2 text-sm text-subtle"
+          onclick={() => (draft = [])}>清空</button
+        >
+        <button
+          class="min-h-11 flex-1 rounded-xl bg-steel-solid font-semibold text-white"
+          onclick={() => {
+            apply(exclude ? "exclude" : "include", draft);
+            open = false;
+          }}>套用{draft.length ? "（" + draft.length + "）" : ""}</button
+        >
+      </div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.tag-filter[data-state="open"]) {
+      animation: tag-in 220ms cubic-bezier(0.22, 0.8, 0.26, 1);
+    }
+    :global(.tag-filter[data-state="closed"]) {
+      animation: tag-in 160ms ease-in reverse;
+    }
+  }
+  @keyframes tag-in {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+</style>

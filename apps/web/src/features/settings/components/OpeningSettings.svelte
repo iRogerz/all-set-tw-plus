@@ -27,16 +27,20 @@
 
 <section aria-label="投資設定" class="finance-panel">
   <div class="flex items-center justify-between gap-2 text-caption">
-    <span class="text-subtle">投資設定</span>
-    {#if opening.data && !moneyState.hidden}<button
-        type="button"
-        class="min-h-11 font-semibold text-steel"
-        disabled={save.isPending}
-        onclick={() => {
-          save.reset();
-          draft = draft ? undefined : { ...opening.data! };
-        }}>{draft ? "取消" : "設定期初投入"}</button
-      >{:else}<span class="h-11"></span>{/if}
+    <h2 class="text-base font-semibold">投資設定</h2>
+    <button
+      type="button"
+      class="min-h-11 font-semibold text-steel"
+      disabled={save.isPending ||
+        !opening.data ||
+        moneyState.hidden ||
+        opening.isError}
+      onclick={() => {
+        if (!opening.data || moneyState.hidden) return;
+        save.reset();
+        draft = draft ? undefined : { ...opening.data };
+      }}>{draft ? "取消" : "設定期初投入"}</button
+    >
   </div>
   {#if draft && !moneyState.hidden}
     <form
@@ -73,5 +77,20 @@
       >
     </form>
   {/if}
-  {#if opening.isError}<p>載入期初設定失敗</p>{/if}
+  {#if opening.isError}
+    <button
+      class="min-h-11 text-sm text-coral"
+      onclick={() => void opening.refetch()}>載入期初設定失敗，點此重試</button
+    >
+  {:else if opening.isPending}
+    <p role="status" class="text-caption text-subtle">載入期初投入中…</p>
+  {:else if moneyState.hidden}
+    <p class="text-caption text-subtle">
+      金額已隱藏，請先在首頁顯示金額再編輯。
+    </p>
+  {:else if !draft}
+    <p class="text-caption text-subtle">
+      設定股票、加密貨幣及其他投資的期初淨投入。
+    </p>
+  {/if}
 </section>
