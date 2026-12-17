@@ -65,6 +65,15 @@ export function connectorIdleGuardStatement(
     .bind(connectorId, now);
 }
 
+// 解除後另行刪除時，與刪除共用同一交易，避免另一分頁已重連卻誤刪。
+export function stillUnlinkedGuard(db: D1Database, connectorId: ConnectorId) {
+  return db
+    .prepare(
+      "SELECT CASE WHEN EXISTS (SELECT 1 FROM connector_settings WHERE connector_id = ?1) THEN json('already linked') ELSE 1 END AS valid",
+    )
+    .bind(connectorId);
+}
+
 export async function countConnectorData(
   db: D1Database,
   connectorId: ConnectorId,
@@ -175,6 +184,7 @@ export function connectorDataDeletionStatements(
     scoped("DELETE FROM investment_transactions WHERE connector_id = ?1"),
     scoped("DELETE FROM investment_positions WHERE connector_id = ?1"),
     scoped("DELETE FROM net_worth_history WHERE source = ?1"),
+    scoped("DELETE FROM bank_unlinked_periods WHERE connector_id = ?1"),
     // 報告明細的快照是資料內容的副本（changes／details 隨外鍵刪除）；
     // 排程批次的資產總額為跨來源加總，無法拆分而保留。
     scoped("DELETE FROM sync_activity_runs WHERE connector_id = ?1"),

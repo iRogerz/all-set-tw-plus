@@ -435,7 +435,7 @@ Managed OAuth 設定與客戶端連線步驟見 [AI 助理連線指南](006-mcp.
 
 ### 手動記錄的現金帳戶
 
-銀行與發票抓不到的現金收支由 `features/manual-transactions` 寫入。入口只有 `POST /api/manual-transactions`（MCP 的 `record_manual_transactions` 也呼叫它）與 `DELETE /api/manual-transactions/:id`；網頁版只提供刪除。
+銀行與發票抓不到的現金收支由 `features/manual-transactions` 寫入。入口只有 `POST /api/manual-transactions`（MCP 的 `record_manual_transactions` 也呼叫它）與 `DELETE /api/manual-transactions/:id`；網頁版可新增與刪除現金交易。
 
 - **資料模型**：不新增資料表。現金是一般的 `bank_accounts` 列（`id = manual:cash`、`connector_id = manual`、`account_type = stored_value`、TWD），第一次寫入時才建立。`manual` 不在 connector catalog 中，常數位於 `shared/api/manual-transactions.ts`，判斷手動記錄一律比對 `connector_id`。這個帳戶照常出現在資產、總覽與淨值，`stored_value` 本來就不是扣款帳戶候選。
 - **交易**：寫入 `bank_transactions`，`source_id` 為呼叫端的 `externalId`（省略時為 UUID），`id` 為 `manual:<source_id>`。既有的 `UNIQUE (connector_id, account_id, source_id)` 讓相同 `externalId` 重送時更新同一筆；`raw_payload` 只保存 `type`。
@@ -739,6 +739,8 @@ Connector 不直接寫入金融資料表。同步 service 依序執行：
 同一則摘要也附上台北時間今天到期的定存（同受 `paymentDue` 控制），例如「王道銀行 2 筆定存今天到期」，一律視為緊急，同步成功通知關閉時也會送出。到期當天才被同步標為 `inactive_at` 的定存仍會列入；提前解約，或已自動續存並換成新到期日的定存不會提醒。目前只有提供 `maturity_date` 的王道、將來、聯邦會產生定存提醒。
 
 ## 解除連結資料來源
+
+銀行連結設定異動由觸發器維護 `bank_unlinked_periods`，自解除日起到重連日前（沿用存款快照的 UTC 日期）排除該銀行。升級時已解除的銀行從升級日起算。存款歷史依各日狀態重建，排程財務快照排除仍未重連的銀行資產與負債。稍後刪除保留資料時，`deleteData=true&onlyIfUnlinked=true` 在同一批次確認來源仍未連結，若已重連則回傳 409。
 
 `features/connectors` 提供 `DELETE /api/connectors/:connectorId/settings` 解除連結，`?deleteData=true` 時一併刪除資料；確認畫面先以 `GET /api/connectors/:connectorId/data-summary` 取得會刪除的筆數。設定狀態只看 `connector_settings` 是否存在，因此刪除後來源回到「新增資料來源」清單，排程也不再挑選。
 

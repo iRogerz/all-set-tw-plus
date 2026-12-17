@@ -134,11 +134,18 @@
     monthlyBank.data ?? { accounts: [], transactions: [] },
   );
   const rateValues = $derived(rateMap(rates.data));
+  const currentAccounts = $derived(sync.currentAccounts(bankData.accounts));
+  const linkedIds = $derived(new Set(currentAccounts.map((a) => a.id)));
+  const excludedIds = $derived(
+    new Set(
+      bankData.accounts.filter((a) => !linkedIds.has(a.id)).map((a) => a.id),
+    ),
+  );
   const summary = $derived(
     calculateNetWorth({
       // 僅過濾現值，收支與歷史圖表保留完整資料。
       bank: {
-        accounts: sync.currentAccounts(bankData.accounts),
+        accounts: currentAccounts,
         transactions: [],
       },
       investments: investments.data ?? [],
@@ -476,9 +483,14 @@
     </div>
     <UpcomingPayments
       {today}
-      accounts={bankData.accounts}
-      bills={reminderBills.data}
-      recurring={recurring.data}
+      accounts={currentAccounts}
+      bills={reminderBills.data?.filter((b) => !excludedIds.has(b.accountId))}
+      recurring={recurring.data && {
+        ...recurring.data,
+        active: recurring.data.active.filter(
+          (item) => !item.accountId || !excludedIds.has(item.accountId),
+        ),
+      }}
       rates={rateValues}
       loading={monthlyBank.isPending ||
         reminderBills.isPending ||

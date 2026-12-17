@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UnlinkConnector from "./connectors/UnlinkConnector.svelte";
   import OpeningSettings from "./components/OpeningSettings.svelte";
   import SyncCenter from "./components/SyncCenter.svelte";
   import { tick } from "svelte";
@@ -132,6 +133,7 @@
   const rates = createQuery(() => exchangeRatesQuery(() => api));
   const notifications = createQuery(() => notificationConfigQuery(() => api));
   // 選取的來源由 App 管理，手機版頂部返回鍵才能從詳情回到清單。
+  let retainedSource = $state("");
   const activeConnector = $derived(connectorTarget ?? null);
   const syncJobsState = $derived(
     jobs.isPending ? "loading" : jobs.isError ? "error" : "ready",
@@ -396,6 +398,39 @@
                 {/each}
               {/if}
             </div>
+          {/if}
+          {#if syncJobsState === "ready" && sourceGroups.available.length}
+            <details class="mt-3 rounded-xl bg-card p-4 text-sm">
+              <summary class="cursor-pointer font-semibold"
+                >管理解除連結後的資料</summary
+              >
+              <label class="mt-3 grid gap-2"
+                >選擇未連結的資料來源
+                <select
+                  bind:value={retainedSource}
+                  class="min-h-11 w-full rounded-lg bg-paper px-3"
+                >
+                  <option value="">選擇來源</option>
+                  {#each sourceGroups.available as source}<option
+                      value={source.id}>{source.title}</option
+                    >{/each}
+                </select>
+              </label>
+              {#each sourceGroups.available.filter((s) => s.id === retainedSource) as source (source.id)}
+                <UnlinkConnector
+                  {api}
+                  connectorId={source.id}
+                  title={source.title}
+                  {demoMode}
+                  retainedOnly
+                  syncBusy={Boolean(
+                    sourceGroups.jobById.get(source.id)?.running,
+                  )}
+                  credentialBusy={false}
+                  onUnlinked={() => (retainedSource = "")}
+                />
+              {/each}
+            </details>
           {/if}
         </section>
 

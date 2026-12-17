@@ -269,6 +269,8 @@ export async function calculateCurrentFinancialSnapshot(
            )
          WHERE account.canonical_account_id IS NULL
            AND account.inactive_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM bank_unlinked_periods u
+             WHERE u.connector_id = account.connector_id AND u.end_date IS NULL)
        ), latest_investments AS (
          SELECT
            COALESCE(position.market_value, 0) + COALESCE(position.cash_balance, 0) AS amount,

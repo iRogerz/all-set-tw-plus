@@ -170,6 +170,9 @@ export async function calculateBankDepositValue(db: D1Database, date: string) {
     .where(
       and(
         isNull(account.canonicalAccountId),
+        sql`NOT EXISTS (SELECT 1 FROM bank_unlinked_periods u
+          WHERE u.connector_id = ${account.connectorId} AND u.start_date <= ${date}
+          AND (u.end_date IS NULL OR u.end_date > ${date}))`,
         sql`COALESCE(${account.accountType}, 'unknown') NOT IN ('credit', 'loan')`,
       ),
     )
@@ -256,6 +259,9 @@ export function bankDepositHistoryRebuildStatements(
            )
            LEFT JOIN exchange_rates rate ON rate.currency = latest.currency
            WHERE account.canonical_account_id IS NULL
+             AND NOT EXISTS (SELECT 1 FROM bank_unlinked_periods u
+               WHERE u.connector_id = account.connector_id AND u.start_date <= net_worth_history.date
+               AND (u.end_date IS NULL OR u.end_date > net_worth_history.date))
              AND COALESCE(account.account_type, 'unknown') NOT IN ('credit', 'loan')
          ),
          snapshotted_at = ?2

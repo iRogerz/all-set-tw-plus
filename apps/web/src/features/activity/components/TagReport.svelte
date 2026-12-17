@@ -221,10 +221,19 @@
             ><Hash size={20} /></span
           >
           <span class="min-w-0">
-            <strong class="block break-all">{group.name}</strong>
-            <span class="block text-caption text-subtle"
-              >{group.rows.length + group.extras.length} 筆</span
-            >
+            <span class="flex items-baseline gap-1.5">
+              <strong class="truncate">{group.name}</strong>
+              {#if plan?.startDate}<span
+                  class="shrink-0 text-caption text-subtle"
+                  >{group.rows.length + group.extras.length} 筆</span
+                >{/if}
+            </span>
+            <span class="block truncate text-caption tabular-nums text-subtle">
+              {#if plan?.startDate && plan.endDate}{dateRange(
+                  plan.startDate,
+                  plan.endDate,
+                )}{:else}{group.rows.length + group.extras.length} 筆{/if}
+            </span>
           </span>
           <span class="text-right"
             ><span class="block text-caption text-subtle">總花費</span><strong
@@ -238,19 +247,17 @@
             size={18}
             class={open ? "rotate-180 text-steel" : "text-subtle"}
           />
-          {#if plan?.startDate && plan.endDate}
-            <span
-              class="col-start-2 col-end-5 whitespace-nowrap text-caption tabular-nums text-subtle"
-            >
-              {dateRange(plan.startDate, plan.endDate)} · {Math.round(
-                (Date.parse(plan.endDate) - Date.parse(plan.startDate)) /
-                  86400000,
-              ) + 1} 天
-            </span>
-          {/if}
         </button>
         {#if open}
           {@const chart = tagChart(group, plan, rates, categories)}
+          {#if plan?.startDate && plan.endDate}
+            <p class="mb-2 break-all text-caption text-subtle">
+              {group.name} · {dateRange(plan.startDate, plan.endDate)} · {Math.round(
+                (Date.parse(plan.endDate) - Date.parse(plan.startDate)) /
+                  86400000,
+              ) + 1} 天
+            </p>
+          {/if}
           {#if group.missing}<p class="text-caption text-coral">
               外幣匯率不足，暫不顯示合計。
             </p>

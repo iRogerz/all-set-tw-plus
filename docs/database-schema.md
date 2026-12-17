@@ -8,10 +8,10 @@
 
 ## 目錄
 
-- Tables：42
+- Tables：43
 - Explicit indexes：54
-- Other objects：6
-- Migrations：90
+- Other objects：8
+- Migrations：91
 
 ## Tables
 
@@ -24,6 +24,7 @@
 | [`bank_balance_snapshots`](#bank_balance_snapshots) | 帳戶在特定時間點的餘額快照，供資產總值與歷史圖表計算。 | 19 | 1 | 2 |
 | [`bank_transaction_preferences`](#bank_transaction_preferences) | 使用者對銀行交易的個別偏好：是否排除計算，以及交易備註。 | 5 | 1 | 1 |
 | [`bank_transactions`](#bank_transactions) | 銀行帳戶、信用卡與其他存款型連接器同步回來的交易明細。 | 19 | 3 | 8 |
+| [`bank_unlinked_periods`](#bank_unlinked_periods) | 銀行解除連結期間，讓每日存款走勢按當日連結狀態計算。 | 3 | 0 | 0 |
 | [`classification_categories`](#classification_categories) | 交易與發票使用的分類字典，包含系統預設分類與使用者分類。 | 6 | 0 | 1 |
 | [`classification_overrides`](#classification_overrides) | 使用者對單筆目標資料指定的分類覆寫。 | 6 | 1 | 1 |
 | [`classification_rules`](#classification_rules) | 以文字條件自動判斷交易或其他資料分類的規則。 | 14 | 1 | 2 |
@@ -456,6 +457,37 @@ CREATE TABLE "bank_transactions" (
   transfer_peer_id TEXT REFERENCES "bank_transactions" (id),
   matched_transaction_id TEXT REFERENCES "bank_transactions" (id), card_last4 TEXT, card_name TEXT,
   UNIQUE (connector_id, account_id, source_id)
+)
+```
+
+### `bank_unlinked_periods`
+
+> 用途：銀行解除連結期間，讓每日存款走勢按當日連結狀態計算。
+
+#### Columns
+
+| 順序 | 欄位 | 意義 | SQLite type | 可為 NULL | 預設值 | PK 順序 | Generated |
+| ---: | --- | --- | --- | :---: | --- | ---: | --- |
+| 1 | `connector_id` | 銀行來源識別碼。 | TEXT | NO | — | 1 | — |
+| 2 | `start_date` | 開始排除日，含當日。 | TEXT | NO | — | 2 | — |
+| 3 | `end_date` | 重新計入日，不含當日。空值表示仍未連結。 | TEXT | YES | — | — | — |
+
+#### Foreign keys
+
+—
+
+#### Indexes
+
+—
+
+#### DDL
+
+```sql
+CREATE TABLE bank_unlinked_periods (
+  connector_id TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  end_date TEXT,
+  PRIMARY KEY (connector_id, start_date)
 )
 ```
 
@@ -2139,6 +2171,8 @@ CREATE TABLE "tdcc_sync_runs" (
 
 | Type | Name | Definition |
 | --- | --- | --- |
+| trigger | `bank_relinked_after_insert` | CREATE TRIGGER bank_relinked_after_insert AFTER INSERT ON connector_settings<br>BEGIN<br>  UPDATE bank_unlinked_periods SET end_date = date('now')<br>  WHERE connector_id = NEW.connector_id AND end_date IS NULL;<br>END |
+| trigger | `bank_unlinked_after_delete` | CREATE TRIGGER bank_unlinked_after_delete AFTER DELETE ON connector_settings<br>WHEN EXISTS (SELECT 1 FROM bank_accounts WHERE connector_id = OLD.connector_id)<br>BEGIN<br>  INSERT INTO bank_unlinked_periods (connector_id, start_date)<br>  VALUES (OLD.connector_id, date('now'))<br>  ON CONFLICT(connector_id, start_date) DO UPDATE SET end_date = NULL;<br>END |
 | trigger | `invalidate_recurring_source` | CREATE TRIGGER invalidate_recurring_source<br>AFTER DELETE ON bank_transactions<br>BEGIN<br>  UPDATE recurring_expense_snapshot<br>  SET token = lower(hex(randomblob(16))),<br>      analyzed_at = CASE WHEN instr(items, json_quote(OLD.id)) > 0 THEN NULL ELSE analyzed_at END;<br>END |
 | trigger | `prevent_duplicate_recurring_source` | CREATE TRIGGER prevent_duplicate_recurring_source<br>BEFORE INSERT ON manual_recurring_expenses<br>WHEN NEW.transaction_id IS NOT NULL AND EXISTS (<br>  SELECT 1 FROM manual_recurring_expenses WHERE transaction_id = NEW.transaction_id<br>)<br>BEGIN<br>  SELECT RAISE(IGNORE);<br>END |
 | trigger | `protect_recurring_source` | CREATE TRIGGER protect_recurring_source<br>BEFORE DELETE ON bank_transactions<br>WHEN OLD.connector_id <> 'manual'<br>  AND EXISTS (SELECT 1 FROM manual_recurring_expenses WHERE transaction_id = OLD.id)<br>BEGIN<br>  SELECT RAISE(ABORT, 'Recurring source must be transferred before deletion');<br>END |
@@ -2240,6 +2274,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0090_personal_investment_opening.sql`](../apps/worker/migrations/0090_personal_investment_opening.sql)
 - [`0091_tag_expenses.sql`](../apps/worker/migrations/0091_tag_expenses.sql)
 - [`0092_tag_plans.sql`](../apps/worker/migrations/0092_tag_plans.sql)
+- [`0093_bank_unlinked_periods.sql`](../apps/worker/migrations/0093_bank_unlinked_periods.sql)
 
 ## 程式碼導覽
 

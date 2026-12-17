@@ -70,7 +70,7 @@
   }
 </script>
 
-<section aria-label="現金流趨勢" class="min-w-0 border-b border-ink/10 pb-5">
+<section aria-label="現金流趨勢" class="min-w-0">
   <div class="flex items-center justify-between gap-2">
     <h2 class="font-semibold">現金流趨勢</h2>
     <span class="text-caption text-subtle"

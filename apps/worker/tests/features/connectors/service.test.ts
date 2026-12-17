@@ -5,6 +5,7 @@ import { getConnectorSettings } from "../../../src/db";
 import { decryptJson, encryptJson } from "../../../src/platform/crypto";
 import type { Env } from "../../../src/platform/env";
 import {
+  AlreadyRelinkedError,
   ConnectorSyncRunningError,
   getConnectorDataSummary,
   getConnectorSettingsView,
@@ -13,6 +14,80 @@ import {
 } from "../../../src/features/connectors/service";
 import { saveConnectorSettings } from "../../../src/features/connectors/repository";
 import { calculateBankDepositValue } from "../../../src/features/net-worth/repository";
+
+import { calculateCurrentFinancialSnapshot } from "../../../src/features/sync/reports/repository";
+import { rebuildBankDepositHistory } from "../../../src/features/net-worth/service";
+
+it("解除期間排除存款與負債，重連後補算仍保留舊值且拒絕過期刪除", async () => {
+  const h = await createTestD1();
+  try {
+    const db = h.binding;
+    const today = (await db
+      .prepare("SELECT date('now') AS day")
+      .first<string>("day"))!;
+    const connect = () =>
+      saveConnectorSettings(db, {
+        id: "taishin",
+        connectorId: "taishin",
+        encryptedConfig: "test",
+        publicConfig: null,
+        now: new Date().toISOString(),
+      });
+    await connect();
+    for (const [id, balance] of [
+      ["checking", 10000],
+      ["credit", -300],
+      ["loan", -400],
+    ] as const) {
+      await db
+        .prepare(
+          "INSERT INTO bank_accounts (id,connector_id,source_id,account_type,currency,created_at,updated_at) VALUES (?1,'taishin',?1,?1,'TWD','2020-01-01','2020-01-01')",
+        )
+        .bind(id)
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO bank_balance_snapshots (id,connector_id,account_id,source_id,balance,currency,as_of_at,created_at,updated_at) VALUES (?1,'taishin',?1,'current',?2,'TWD','2020-01-01T00:00:00Z','2020-01-01','2020-01-01')",
+        )
+        .bind(id, balance)
+        .run();
+    }
+    const before = {
+      assetsTwd: 10000,
+      creditCardDebtTwd: 300,
+      loanDebtTwd: 400,
+    };
+    expect(await calculateCurrentFinancialSnapshot(db)).toMatchObject(before);
+    await rebuildBankDepositHistory(db, ["2020-01-01"]);
+    await unlinkConnector(db, "taishin", false);
+    expect(await calculateCurrentFinancialSnapshot(db)).toMatchObject({
+      assetsTwd: 0,
+      creditCardDebtTwd: 0,
+      loanDebtTwd: 0,
+    });
+    expect(await calculateBankDepositValue(db, today)).toBe(0);
+    await db
+      .prepare(
+        "UPDATE bank_unlinked_periods SET start_date='2021-01-01' WHERE connector_id='taishin'",
+      )
+      .run();
+    await connect();
+    await expect(
+      unlinkConnector(db, "taishin", true, true),
+    ).rejects.toBeInstanceOf(AlreadyRelinkedError);
+    expect(await calculateCurrentFinancialSnapshot(db)).toMatchObject(before);
+    await rebuildBankDepositHistory(db, ["2020-01-01", "2021-01-01", today]);
+    expect(
+      await db
+        .prepare(
+          "SELECT net_worth FROM net_worth_history WHERE source='bank' ORDER BY date",
+        )
+        .raw(),
+    ).toEqual([[10000], [0], [10000]]);
+  } finally {
+    await h.mf.dispose();
+  }
+}, 60000);
 
 const key = "synthetic-test-encryption-key";
 const credentials = {
@@ -602,7 +677,11 @@ describe("解除連結資料來源（隔離 D1）", () => {
       },
     });
 
-    await unlinkConnector(db, "taishin", true);
+    await unlinkConnector(db, "taishin", false);
+    expect(
+      (await getConnectorDataSummary(db, "taishin")).data.transactions,
+    ).toBe(2);
+    await unlinkConnector(db, "taishin", true, true);
 
     for (const table of [
       "bank_accounts",

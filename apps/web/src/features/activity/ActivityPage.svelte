@@ -70,6 +70,7 @@
   import TagEditor from "./components/TagEditor.svelte";
   import { tagsOf, isInvestmentTag } from "./model/tags";
   import ActivityNoteEditor from "./components/ActivityNoteEditor.svelte";
+  import ManualEntry from "./components/ManualEntry.svelte";
   import CalculationUpdateDialog from "./components/CalculationUpdateDialog.svelte";
   import CategoryUpdateDialog from "./components/CategoryUpdateDialog.svelte";
   import CashFlowTrend from "./components/CashFlowTrend.svelte";
@@ -997,7 +998,7 @@
     // 月份與搜尋快取都以 bank 開頭；等重新載入後才結束儲存，避免顯示舊備註。
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.bank }),
   }));
-  // 手動記錄只能由 AI 助理新增；網頁提供刪除，讓記錯的項目不必回到對話修正。
+
   let manualDeleteConfirmKey = $state<string | null>(null);
   const manualDeleteMutation = createMutation(() => ({
     mutationFn: (transactionId: string) =>
@@ -1418,6 +1419,19 @@
   >
 {/snippet}
 
+{#if !searching && activityView === "list" && !subpageOpen && !detailKey && !categorySheet.key}
+  <ManualEntry
+    {api}
+    categories={categoryOptions}
+    onSaved={(date) => {
+      filterTags = [];
+      source = "all";
+      byCategory = false;
+      chooseFlow("all");
+      chooseMonth(date.slice(0, 7));
+    }}
+  />
+{/if}
 <div class="grid min-w-0 max-w-full grid-cols-1 gap-3 pt-0 md:gap-5 md:pt-2">
   <div
     bind:this={searchPanel}

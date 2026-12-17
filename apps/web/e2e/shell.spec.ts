@@ -998,6 +998,11 @@ test("即將付款依期限列出卡費、貸款與非刷卡定期支出，隱�
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
+  await page.route(isApiPath("/api/sync-jobs"), (route) =>
+    route.fulfill({
+      json: [{ connectorId: "taishin", scope: "all", configured: false }],
+    }),
+  );
   const asOfAt = "2026-12-25T12:00:00+08:00";
   await page.clock.install({ time: new Date(asOfAt) });
   const base = {
@@ -1030,6 +1035,14 @@ test("即將付款依期限列出卡費、貸款與非刷卡定期支出，隱�
       balance: -2100,
       paymentAccountId: "reserve",
       institutionName: "範例銀行",
+    },
+    {
+      ...base,
+      connectorId: "taishin",
+      id: "unlinked",
+      accountType: "loan",
+      loanPaymentAmount: 12345,
+      paymentDueDate: "2026-12-27",
     },
     { ...base, id: "reserve", accountType: "deposit", balance: 2100 },
   ].map((account) => ({ ...account, sourceId: account.id }));
@@ -1074,7 +1087,7 @@ test("即將付款依期限列出卡費、貸款與非刷卡定期支出，隱�
         monthly: 400,
         remaining: 400,
         missing: [],
-        active: ["card", "cash"].map((id, i) => ({
+        active: ["card", "cash", "unlinked"].map((id, i) => ({
           key: id,
           accountId: id,
           name: i ? "管理費" : "刷卡訂閱",
@@ -2092,4 +2105,90 @@ test("首頁淨資產排除解除連結銀行的存款與負債，重新連結�
   await expect(summary).toContainText("NT$71,000");
   await expect(summary).toContainText("NT$21,000");
   await expect(spending).toContainText("NT$456");
+});
+
+test("明細新增現金交易，保留備註與重試識別碼", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const writes: Record<string, unknown>[] = [];
+  await page.route(isApiPath("/api/manual-transactions"), (route) => {
+    writes.push(route.request().postDataJSON().transactions[0]);
+    return writes.length === 1
+      ? route.fulfill({ status: 400, json: { error: "INVALID_REQUEST" } })
+      : route.fulfill({ json: { transactions: [], balance: -123 } });
+  });
+  await page.goto("/#/activity");
+  await page.getByRole("button", { name: "手動新增明細" }).click();
+  const dialog = page.getByRole("dialog", { name: "手動記帳" });
+  await dialog.getByLabel("金額").fill("123");
+  await dialog.getByLabel("項目").fill("現金午餐");
+  await dialog.getByLabel("備註").fill("#旅遊");
+  const save = dialog.getByRole("button", { name: "儲存明細" });
+  await save.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toMatchObject({
+    type: "expense",
+    amount: 123,
+    description: "現金午餐",
+    note: "#旅遊",
+    externalId: expect.any(String),
+  });
+  expect(writes[1]).toEqual(writes[0]);
+});
+test("未連結來源可預覽保留資料並須另行確認才刪除", async ({ page }) => {
+  await page.route(isApiPath("/api/notifications/config"), (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.route(isApiPath("/api/classification/ai"), (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(isApiPath("/api/runtime"), (route) =>
+    route.fulfill({ json: { demoMode: false } }),
+  );
+  await page.route(isApiPath("/api/sync-jobs"), (route) =>
+    route.fulfill({
+      json: [{ connectorId: "taishin", scope: "all", configured: false }],
+    }),
+  );
+  await page.route(isApiPath("/api/connectors/taishin/data-summary"), (route) =>
+    route.fulfill({
+      json: {
+        connectorId: "taishin",
+        data: {
+          accounts: 1,
+          transactions: 2,
+          balanceSnapshots: 1,
+          creditCardBills: 0,
+          invoices: 0,
+          investmentPositions: 0,
+          investmentTransactions: 0,
+        },
+        userEdits: {
+          categoryOverrides: 0,
+          transactionPreferences: 0,
+          invoiceLinks: 0,
+          paymentAccounts: 0,
+        },
+      },
+    }),
+  );
+  let deleted = "";
+  await page.route(isApiPath("/api/connectors/taishin/settings"), (route) => {
+    if (route.request().method() === "DELETE")
+      deleted = new URL(route.request().url()).search;
+    return route.fulfill({ json: { dataDeleted: true } });
+  });
+  await page.goto("/#/data-sources");
+  await page.getByText("管理解除連結後的資料").click();
+  await page.getByLabel("選擇未連結的資料來源").selectOption("taishin");
+  await page.getByText("檢視及刪除保留資料").click();
+  const confirm = page.getByRole("button", { name: "永久刪除保留資料" });
+  await expect(confirm).toBeDisabled();
+  expect(deleted).toBe("");
+  await page.getByText("我了解這些資料刪除後無法復原").click();
+  await confirm.click();
+  await expect.poll(() => deleted).toBe("?deleteData=true&onlyIfUnlinked=true");
 });

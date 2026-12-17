@@ -12,6 +12,7 @@ import { jsonError } from "../../platform/http";
 import { validationHook } from "../../platform/validation";
 import {
   ConnectorConfigMissingError,
+  AlreadyRelinkedError,
   ConnectorSyncRunningError,
   getConnectorDataSummary,
   getConnectorSettingsView,
@@ -25,6 +26,7 @@ const settingsBodySchema = z.object({
 });
 
 const unlinkQuerySchema = z.object({
+  onlyIfUnlinked: z.literal("true").optional(),
   deleteData: z.enum(["true", "false"]).optional(),
 });
 
@@ -106,9 +108,16 @@ function registerConnectorSettingsRoutes(api: Hono<AppBindings>) {
             c.env.DB,
             c.get("connectorId"),
             c.req.valid("query").deleteData === "true",
+            c.req.valid("query").onlyIfUnlinked === "true",
           )) satisfies ConnectorUnlinkResponse,
         );
       } catch (error) {
+        if (error instanceof AlreadyRelinkedError)
+          return jsonError(
+            "INVALID_REQUEST",
+            "Source has been reconnected.",
+            409,
+          );
         if (error instanceof ConnectorSyncRunningError)
           return jsonError(
             "SYNC_ALREADY_RUNNING",

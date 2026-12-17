@@ -14,6 +14,16 @@ import {
 
 // SQL migrations remain authoritative for schema shape and constraints.
 
+export const bankUnlinkedPeriods = sqliteTable(
+  "bank_unlinked_periods",
+  {
+    connectorId: text("connector_id").notNull(),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date"),
+  },
+  (t) => [primaryKey({ columns: [t.connectorId, t.startDate] })],
+);
+
 export const bankAccounts = sqliteTable(
   "bank_accounts",
   {

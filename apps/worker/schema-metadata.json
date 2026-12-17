@@ -1,5 +1,13 @@
 {
   "tables": {
+    "bank_unlinked_periods": {
+      "description": "銀行解除連結期間，讓每日存款走勢按當日連結狀態計算。",
+      "columns": {
+        "connector_id": "銀行來源識別碼。",
+        "start_date": "開始排除日，含當日。",
+        "end_date": "重新計入日，不含當日。空值表示仍未連結。"
+      }
+    },
     "tag_plans": {
       "description": "標籤活動期間及專案內分類分攤，不修改每月帳務。",
       "columns": {

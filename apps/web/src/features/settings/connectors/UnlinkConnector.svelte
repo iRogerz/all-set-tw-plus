@@ -24,6 +24,7 @@
     title,
     demoMode,
     syncBusy,
+    retainedOnly = false,
     credentialBusy,
     onUnlinked,
   }: {
@@ -33,6 +34,7 @@
     demoMode: boolean;
     syncBusy: boolean;
     /** 儲存或連線流程正在寫入憑證；此時解除連結，稍後完成的寫入會把憑證建回來。 */
+    retainedOnly?: boolean;
     credentialBusy: boolean;
     onUnlinked: () => void;
   } = $props();
@@ -44,7 +46,7 @@
   let error = $state("");
   const summary = createQuery(() => ({
     ...connectorDataSummaryQuery(() => api, connectorId),
-    enabled: open && deleteData,
+    enabled: retainedOnly || (open && deleteData),
   }));
 
   const dataLines = $derived.by(() => {
@@ -76,7 +78,7 @@
   const unlink = createMutation(() => ({
     mutationFn: (withData: boolean) =>
       api.delete<ConnectorUnlinkResponse>(
-        `/api/connectors/${connectorId}/settings${withData ? "?deleteData=true" : ""}`,
+        `/api/connectors/${connectorId}/settings${retainedOnly ? "?deleteData=true&onlyIfUnlinked=true" : withData ? "?deleteData=true" : ""}`,
       ),
     onSuccess: (result) => {
       open = false;
@@ -92,47 +94,77 @@
     },
     onError: (e) => {
       error =
-        e instanceof ApiRequestError && e.code === "SYNC_ALREADY_RUNNING"
-          ? "此來源正在同步，請等同步結束後再解除連結。"
-          : messageFromError(e);
+        retainedOnly &&
+        e instanceof ApiRequestError &&
+        e.status === 409 &&
+        e.code === "INVALID_REQUEST"
+          ? "此來源已重新連結，未刪除資料。"
+          : e instanceof ApiRequestError && e.code === "SYNC_ALREADY_RUNNING"
+            ? "此來源正在同步，請等同步結束後再解除連結。"
+            : messageFromError(e);
       void qc.invalidateQueries({ queryKey: queryKeys.syncJobs });
     },
   }));
   // 刪除模式即使七類資料都是 0，也會刪除同步紀錄與淨資產歷史，因此一律要求確認。
   const canConfirm = $derived(
-    !unlink.isPending && (!deleteData || (summary.isSuccess && acknowledged)),
+    !unlink.isPending &&
+      (!deleteData ||
+        (summary.isSuccess &&
+          !summary.isFetching &&
+          (!retainedOnly || hasData || hasEdits) &&
+          acknowledged)),
   );
 
   function reset() {
-    deleteData = false;
+    deleteData = retainedOnly;
     acknowledged = false;
     error = "";
     unlink.reset();
   }
 </script>
 
-<section class="mt-6 border-t border-border pt-4">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div class="min-w-0">
-      <h3 class="text-sm font-semibold">解除連結</h3>
-      <p class="mt-0.5 text-sm text-muted-foreground">
-        {syncBusy
-          ? "同步進行中，結束後才能解除連結。"
-          : "刪除已儲存的登入資訊並停止同步，可選擇是否一併刪除已同步的資料。"}
-      </p>
-    </div>
-    <Button
-      size="sm"
+{#if retainedOnly}
+  {#if summary.isPending || summary.isFetching}<p class="mt-3">
+      正在檢查保留資料…
+    </p>
+  {:else if summary.isError}<button
+      class="min-h-11 text-coral"
+      onclick={() => void summary.refetch()}>無法讀取，點此重試</button
+    >
+  {:else if !hasData && !hasEdits}<p class="mt-3">沒有保留的同步資料。</p>
+  {:else}<Button
       variant="outline"
-      class="border-coral/40 text-coral hover:bg-coral/10 hover:text-coral"
-      disabled={demoMode || syncBusy || credentialBusy}
+      class="mt-3 text-coral"
+      disabled={demoMode || syncBusy || unlink.isPending}
       onclick={() => {
         reset();
         open = true;
-      }}><Unlink class="size-4" />解除連結</Button
-    >
-  </div>
-</section>
+      }}>檢視及刪除保留資料</Button
+    >{/if}
+{:else}
+  <section class="mt-6 border-t border-border pt-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h3 class="text-sm font-semibold">解除連結</h3>
+        <p class="mt-0.5 text-sm text-muted-foreground">
+          {syncBusy
+            ? "同步進行中，結束後才能解除連結。"
+            : "刪除已儲存的登入資訊並停止同步，可選擇是否一併刪除已同步的資料。"}
+        </p>
+      </div>
+      <Button
+        size="sm"
+        variant="outline"
+        class="border-coral/40 text-coral hover:bg-coral/10 hover:text-coral"
+        disabled={demoMode || syncBusy || credentialBusy}
+        onclick={() => {
+          reset();
+          open = true;
+        }}><Unlink class="size-4" />解除連結</Button
+      >
+    </div>
+  </section>
+{/if}
 
 <!-- bits-ui AlertDialog 負責焦點限制、Esc 關閉與背景捲動鎖定；點擊背景不關閉，避免誤觸。 -->
 <AlertDialog.Root bind:open>
@@ -142,49 +174,52 @@
       class="fixed inset-x-0 bottom-0 z-[70] max-h-[88vh] overflow-y-auto rounded-t-2xl bg-card p-5 shadow-2xl outline-none md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:w-[calc(100%-3rem)] md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:p-6"
     >
       <AlertDialog.Title level={2} class="text-xl font-semibold">
-        解除連結「{title}」
+        {retainedOnly ? "刪除保留資料" : "解除連結"}「{title}」
       </AlertDialog.Title>
       <AlertDialog.Description class="mt-2 text-sm leading-relaxed text-subtle">
-        會刪除已儲存的帳號密碼與登入狀態，並停止這個來源的同步。之後可以從「新增資料來源」重新連結。
+        {#if retainedOnly}永久刪除此來源的同步資料和相關紀錄，銀行歷史淨資產會重新計算。此操作無法復原。{:else}會刪除已儲存的帳號密碼與登入狀態，並停止這個來源的同步。之後可以從「新增資料來源」重新連結。{/if}
       </AlertDialog.Description>
 
-      <fieldset class="mt-4 grid gap-2" disabled={unlink.isPending}>
-        <legend class="sr-only">已同步的資料</legend>
-        <label
-          class={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${deleteData ? "border-border" : "border-steel/40 bg-steel/[0.055]"}`}
+      {#if !retainedOnly}<fieldset
+          class="mt-4 grid gap-2"
+          disabled={unlink.isPending}
         >
-          <input
-            type="radio"
-            name={`unlink-${connectorId}`}
-            class="mt-0.5 accent-primary"
-            checked={!deleteData}
-            onchange={() => (deleteData = false)}
-          />
-          <span>
-            <span class="font-semibold">只解除連結</span>
-            <span class="mt-0.5 block text-muted-foreground"
-              >保留已同步的帳戶、交易與歷史紀錄。已解除連結的銀行不再顯示於帳戶頁，重新連結後恢復。</span
-            >
-          </span>
-        </label>
-        <label
-          class={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${deleteData ? "border-coral/40 bg-coral/[0.06]" : "border-border"}`}
-        >
-          <input
-            type="radio"
-            name={`unlink-${connectorId}`}
-            class="mt-0.5 accent-primary"
-            checked={deleteData}
-            onchange={() => (deleteData = true)}
-          />
-          <span>
-            <span class="font-semibold">解除連結並刪除資料</span>
-            <span class="mt-0.5 block text-muted-foreground"
-              >一併刪除這個來源同步進來的資料。</span
-            >
-          </span>
-        </label>
-      </fieldset>
+          <legend class="sr-only">已同步的資料</legend>
+          <label
+            class={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${deleteData ? "border-border" : "border-steel/40 bg-steel/[0.055]"}`}
+          >
+            <input
+              type="radio"
+              name={`unlink-${connectorId}`}
+              class="mt-0.5 accent-primary"
+              checked={!deleteData}
+              onchange={() => (deleteData = false)}
+            />
+            <span>
+              <span class="font-semibold">只解除連結</span>
+              <span class="mt-0.5 block text-muted-foreground"
+                >保留已同步的帳戶、交易與歷史紀錄。已解除連結的銀行不再顯示於帳戶頁，重新連結後恢復。</span
+              >
+            </span>
+          </label>
+          <label
+            class={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${deleteData ? "border-coral/40 bg-coral/[0.06]" : "border-border"}`}
+          >
+            <input
+              type="radio"
+              name={`unlink-${connectorId}`}
+              class="mt-0.5 accent-primary"
+              checked={deleteData}
+              onchange={() => (deleteData = true)}
+            />
+            <span>
+              <span class="font-semibold">解除連結並刪除資料</span>
+              <span class="mt-0.5 block text-muted-foreground"
+                >一併刪除這個來源同步進來的資料。</span
+              >
+            </span>
+          </label>
+        </fieldset>{/if}
 
       {#if deleteData}
         <div class="mt-4 text-sm" aria-live="polite">
@@ -253,7 +288,9 @@
           >{unlink.isPending
             ? "處理中…"
             : deleteData
-              ? "解除並刪除資料"
+              ? retainedOnly
+                ? "永久刪除保留資料"
+                : "解除並刪除資料"
               : "解除連結"}</Button
         >
       </div>

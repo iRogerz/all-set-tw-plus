@@ -17,6 +17,7 @@ import { bankDepositHistoryRebuildStatements } from "../net-worth/service";
 import {
   connectorDataDeletionStatements,
   connectorIdleGuardStatement,
+  stillUnlinkedGuard,
   connectorUnlinkStatements,
   countConnectorData,
   findConnectorBalanceStartDate,
@@ -55,6 +56,8 @@ export async function getConnectorDataSummary(
   };
 }
 
+export class AlreadyRelinkedError extends Error {}
+
 /**
  * 解除連結：刪除憑證、session 與同步狀態；`deleteData` 時一併刪除這個來源同步的資料，
  * 並重算受影響的存款歷史。同步中不處理，檢查與刪除在同一個 batch，避免檢查後才開始的同步寫回資料。
@@ -63,6 +66,7 @@ export async function unlinkConnector(
   db: D1Database,
   connectorId: ConnectorId,
   deleteData: boolean,
+  onlyIfUnlinked = false,
 ): Promise<ConnectorUnlinkResponse> {
   const now = new Date().toISOString();
   if (await isConnectorSyncRunning(db, connectorId, now))
@@ -73,6 +77,7 @@ export async function unlinkConnector(
   try {
     await db.batch([
       connectorIdleGuardStatement(db, connectorId, now),
+      ...(onlyIfUnlinked ? [stillUnlinkedGuard(db, connectorId)] : []),
       ...(deleteData
         ? connectorDataDeletionStatements(db, connectorId, now)
         : []),
@@ -82,6 +87,8 @@ export async function unlinkConnector(
       ...connectorUnlinkStatements(db, connectorId, now),
     ]);
   } catch (error) {
+    if (onlyIfUnlinked && (await findConnectorSettings(db, connectorId)))
+      throw new AlreadyRelinkedError();
     if (await isConnectorSyncRunning(db, connectorId, new Date().toISOString()))
       throw new ConnectorSyncRunningError();
     throw error;
