@@ -20,6 +20,18 @@
 
   import ActivityAmount from "./ActivityAmount.svelte";
   import TagEditor from "./TagEditor.svelte";
+  function dateRange(start: string, end: string) {
+    const first = start.replaceAll("-", "/");
+    if (start === end) return first;
+    const offset =
+      start.slice(0, 7) === end.slice(0, 7)
+        ? 8
+        : start.slice(0, 4) === end.slice(0, 4)
+          ? 5
+          : 0;
+    return first + "–" + end.slice(offset).replaceAll("-", "/");
+  }
+
   let {
     api,
     items,
@@ -199,7 +211,7 @@
       {@const open = selected === group.name}
       <div class="finance-panel min-w-0 !py-1">
         <button
-          class="flex w-full items-center gap-3 py-3 text-left"
+          class="grid w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 py-3 text-left"
           aria-expanded={open}
           disabled={busy}
           onclick={() => toggle(group.name)}
@@ -208,18 +220,12 @@
             class="grid size-10 shrink-0 place-items-center rounded-full bg-steel/10 text-steel"
             ><Hash size={20} /></span
           >
-          <span class="min-w-0 flex-1"
-            ><strong class="block break-all">{group.name}</strong><span
-              class="text-caption text-subtle"
-              >{#if plan?.startDate && plan.endDate}{plan.startDate.replaceAll(
-                  "-",
-                  "/",
-                )} – {plan.endDate.replaceAll("-", "/")} · {Math.round(
-                  (Date.parse(plan.endDate) - Date.parse(plan.startDate)) /
-                    86400000,
-                ) + 1} 天<br />{/if}{group.rows.length + group.extras.length} 筆</span
-            ></span
-          >
+          <span class="min-w-0">
+            <strong class="block break-all">{group.name}</strong>
+            <span class="block text-caption text-subtle"
+              >{group.rows.length + group.extras.length} 筆</span
+            >
+          </span>
           <span class="text-right"
             ><span class="block text-caption text-subtle">總花費</span><strong
               class="tabular-nums"
@@ -232,6 +238,16 @@
             size={18}
             class={open ? "rotate-180 text-steel" : "text-subtle"}
           />
+          {#if plan?.startDate && plan.endDate}
+            <span
+              class="col-start-2 col-end-5 whitespace-nowrap text-caption tabular-nums text-subtle"
+            >
+              {dateRange(plan.startDate, plan.endDate)} · {Math.round(
+                (Date.parse(plan.endDate) - Date.parse(plan.startDate)) /
+                  86400000,
+              ) + 1} 天
+            </span>
+          {/if}
         </button>
         {#if open}
           {@const chart = tagChart(group, plan, rates, categories)}

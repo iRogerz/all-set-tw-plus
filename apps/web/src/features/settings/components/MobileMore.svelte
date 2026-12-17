@@ -74,7 +74,6 @@
       class="w-fit rounded-full bg-steel/10 px-3 py-1 text-sm font-semibold text-steel"
       >Demo 資料</span
     >{/if}
-  <OpeningSettings {api} />
   <SyncCenter {api} {demoMode} {jobs} unavailable={jobsLoading || jobsError}>
     <p class="text-sm font-semibold text-subtle">資料健康度</p>
     <p class="mt-1 text-base font-bold">
@@ -109,6 +108,7 @@
     <h2 class="mb-2 text-sm font-semibold text-subtle">設定與資料</h2>
     <Card
       ><div class="divide-y divide-ink/8">
+        <OpeningSettings {api} />
         <button
           class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("data-sources")}

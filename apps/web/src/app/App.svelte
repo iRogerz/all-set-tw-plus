@@ -750,7 +750,7 @@
 
 <QueryClientProvider client={queryClient}>
   <div
-    class="min-h-screen bg-paper text-ink xl:grid xl:grid-cols-[240px_minmax(0,1fr)]"
+    class="min-h-dvh bg-paper text-ink xl:grid xl:grid-cols-[240px_minmax(0,1fr)]"
     use:swipeBack={{
       enabled: isStandalone() && (recurring || backTarget !== null),
       onBack: recurring

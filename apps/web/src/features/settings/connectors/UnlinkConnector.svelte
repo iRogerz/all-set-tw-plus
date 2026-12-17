@@ -163,7 +163,7 @@
           <span>
             <span class="font-semibold">只解除連結</span>
             <span class="mt-0.5 block text-muted-foreground"
-              >保留已同步的帳戶、交易與歷史紀錄。</span
+              >保留已同步的帳戶、交易與歷史紀錄。已解除連結的銀行不再顯示於帳戶頁，重新連結後恢復。</span
             >
           </span>
         </label>

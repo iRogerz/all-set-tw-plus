@@ -500,3 +500,39 @@ test("配置以總資產為分母，桌面選取清冊、手機從帳戶直接�
   await expect(ledger.getByText("TWD", { exact: true })).toHaveCount(0);
   await expect(ledger.getByText("BTC", { exact: true })).toBeVisible();
 });
+
+test("帳戶隱藏已解除連結的銀行，保留停用排程者及重新連結的舊帳戶", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let linked = false;
+  await page.route("**/api/sync-jobs", (route) =>
+    route.fulfill({
+      json: [
+        {
+          connectorId: "taishin",
+          configured: linked,
+          enabled: false,
+          scope: "all",
+        },
+        {
+          connectorId: "sinopac",
+          configured: true,
+          enabled: false,
+          scope: "all",
+        },
+      ],
+    }),
+  );
+  await page.goto("/#/assets");
+  const bank = page.getByRole("button", { name: /^台新銀行/ });
+  await expect(page.getByRole("button", { name: /^永豐銀行/ })).toBeVisible();
+  await expect(bank).toHaveCount(0);
+  linked = true;
+  await page.reload();
+  await expect(bank).toBeVisible();
+  await bank.click();
+  await expect(
+    page.getByText("薪轉戶", { exact: true }).filter({ visible: true }).first(),
+  ).toBeVisible();
+});

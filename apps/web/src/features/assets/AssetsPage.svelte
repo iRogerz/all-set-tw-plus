@@ -49,9 +49,22 @@
   const sync = createAssetSync(() => api);
   const rates = createQuery(() => exchangeRatesQuery(() => api));
 
+  // 只過濾帳戶頁的清冊和配置，歷史明細仍使用原始帳戶。停用排程不等於解除連結。
+  const disconnected = $derived(
+    new Set<string>(
+      (sync.jobs.data ?? [])
+        .filter((job) => job.scope === "all" && job.configured === false)
+        .map((job) => job.connectorId),
+    ),
+  );
+  const visibleAccounts = $derived(
+    (bank.data ?? []).filter(
+      (account) => !disconnected.has(account.connectorId),
+    ),
+  );
   const summary = $derived(
     calculateAssetSummary({
-      bank: { accounts: bank.data ?? [], transactions: [] },
+      bank: { accounts: visibleAccounts, transactions: [] },
       investments: investments.data ?? [],
       manualAssets: manual.data ?? [],
       rates: rates.data,
@@ -74,7 +87,8 @@
 
   const showInvestments = $derived(securities.length > 0);
   const loading = $derived(
-    bank.isPending ||
+    sync.jobs.isPending ||
+      bank.isPending ||
       investments.isPending ||
       manual.isPending ||
       rates.isPending,
@@ -380,7 +394,7 @@
               billsPending={bills.isPending}
               billsError={isFailedWithoutData(bills)}
               {api}
-              accounts={bank.data ?? []}
+              accounts={visibleAccounts}
             />
           {:else if activeItem?.kind === "investments"}
             <InvestmentWorkspace
@@ -490,7 +504,7 @@
                       billsPending={bills.isPending}
                       billsError={isFailedWithoutData(bills)}
                       {api}
-                      accounts={bank.data ?? []}
+                      accounts={visibleAccounts}
                       compact
                     />
                   </div>

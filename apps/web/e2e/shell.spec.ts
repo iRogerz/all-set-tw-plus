@@ -895,8 +895,8 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
     .getByRole("button", { name: "我的", exact: true })
     .click();
   await expect(report).toBeVisible();
-  const opening = page.getByRole("region", { name: "投資設定" });
-  await opening.getByRole("button", { name: "設定期初投入" }).click();
+  const opening = page.getByRole("dialog", { name: "設定期初投入" });
+  await page.getByRole("button", { name: /投資設定.*設定期初投入/ }).click();
   await expect(opening.getByLabel("股票期初淨投入")).toHaveValue("0");
   await opening.getByRole("button", { name: "取消" }).click();
   await expect(button).toBeEnabled();
@@ -918,7 +918,7 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
   await nav.getByRole("button", { name: "首頁", exact: true }).click();
   await page.getByRole("button", { name: "隱藏金額" }).click();
   await nav.getByRole("button", { name: "我的", exact: true }).click();
-  await opening.getByRole("button", { name: "設定期初投入" }).click();
+  await page.getByRole("button", { name: /投資設定.*設定期初投入/ }).click();
   const stock = opening.getByLabel("股票期初淨投入");
   await stock.fill("1234");
   await expect(stock).toHaveValue("1234");
@@ -1506,7 +1506,7 @@ test("標籤跨頁加總、分攤與改名保留備註", async ({ page }) => {
   await report.getByLabel("活動開始").fill("2025-03-10");
   await report.getByLabel("活動結束").fill("2025-03-16");
   await report.getByText("儲存日期與分攤").click();
-  await expect(report).toContainText("2025/03/10");
+  await expect(report.getByText("2025/03/10–16 · 7 天")).toBeVisible();
   await report.getByText("管理標籤").click();
   await report.getByLabel("新標籤名稱").fill("春季旅行");
   page.once("dialog", (dialog) => dialog.accept());
@@ -1936,4 +1936,53 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
   await expect(
     page.getByRole("button", { name: /餐飲 100.0% NT\$250/ }),
   ).toBeVisible();
+});
+
+test("分類內容短時不捲動，長明細可捲離日期並保留切換列", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.clock.setFixedTime(new Date("2026-10-15T12:00:00+08:00"));
+  const transactions = Array.from({ length: 24 }, (_, i) => ({
+    id: String(i),
+    accountId: "example",
+    connectorId: "manual",
+    sourceId: String(i),
+    postedDate: "2026-10-12",
+    description: "消費" + i,
+    amount: -100,
+    currency: "TWD",
+    status: "posted",
+    classification: {
+      categoryId: "food",
+      label: "餐飲",
+      source: "system_rule",
+    },
+  }));
+  await page.route(
+    (url) => url.pathname === "/api/bank",
+    (route) => route.fulfill({ json: { accounts: [], transactions } }),
+  );
+  await page.goto("/#/activity");
+  const tabs = page.getByRole("group", { name: "收支表顯示方式" });
+  const date = page.getByRole("button", { name: /選擇活動月份/ });
+  await tabs.getByText("分類", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /餐飲 100.0% NT\$2,400/ }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollHeight - window.innerHeight,
+      ),
+    )
+    .toBeLessThanOrEqual(1);
+  await tabs.getByText("明細", { exact: true }).click();
+  await page
+    .getByRole("region", { name: "活動列表" })
+    .getByRole("button", { name: /查看 消費\d+ 活動詳情/ })
+    .last()
+    .scrollIntoViewIfNeeded();
+  await expect(date).not.toBeInViewport();
+  await expect(tabs).toBeInViewport();
+  await tabs.getByText("分類", { exact: true }).click();
+  await expect(date).toBeInViewport();
 });
