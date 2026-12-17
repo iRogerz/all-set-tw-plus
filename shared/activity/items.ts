@@ -191,7 +191,14 @@ export function buildActivityItems(
               ),
             }
           : {}),
-        investmentFlow: investmentFlow(t, t.classification),
+        investmentDate:
+          t.classification?.categoryId === "investment"
+            ? t.postedDate?.slice(0, 10)
+            : undefined,
+        investmentFlow:
+          isCard || t.connectorId === MANUAL_CONNECTOR_ID
+            ? undefined
+            : investmentFlow(t, t.classification),
         manual: t.connectorId === MANUAL_CONNECTOR_ID ? true : undefined,
         note: t.note ?? undefined,
         invoiceId: matchedInvoice?.id,

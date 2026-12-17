@@ -52,16 +52,22 @@
   import CategoryBadge from "./components/CategoryBadge.svelte";
   import ActivityAmount from "./components/ActivityAmount.svelte";
   import ReportCategoryChart from "./components/ReportCategoryChart.svelte";
+  import { investmentDate } from "./model/investment-report";
   import InvestmentReport from "./components/InvestmentReport.svelte";
   import TagReport from "./components/TagReport.svelte";
   import ProfitEditor from "./components/ProfitEditor.svelte";
-  import { plainNote, readProfit, withProfit } from "./model/investment-profit";
+  import InvestmentSettings from "./components/InvestmentSettings.svelte";
+  import {
+    visibleNote,
+    withVisibleNote,
+    investmentSettings,
+  } from "./model/investment-settings";
   import {
     INVESTMENT_START,
     type InvestmentAsset,
   } from "@taiwan-fin-hub/shared";
   import TagEditor from "./components/TagEditor.svelte";
-  import { tagsOf } from "./model/tags";
+  import { tagsOf, isInvestmentTag } from "./model/tags";
   import ActivityNoteEditor from "./components/ActivityNoteEditor.svelte";
   import CalculationUpdateDialog from "./components/CalculationUpdateDialog.svelte";
   import CategoryUpdateDialog from "./components/CategoryUpdateDialog.svelte";
@@ -582,6 +588,11 @@
   const categoryOptions = $derived(
     categoryRows.data?.length ? categoryRows.data : fallbackCategories,
   );
+  let analysisMode = $state<"收支" | "投資" | "標籤">("收支");
+  let selectedAsset = $state<InvestmentAsset | "全部">("全部");
+  const investmentView = $derived(
+    activityView === "analysis" && analysisMode === "投資" && !searching,
+  );
   const activityDataStatus = $derived(
     getActivityDataStatus(
       searching
@@ -611,7 +622,7 @@
             },
             {
               label: "投資活動",
-              isError: isFailedWithoutData(trades),
+              isError: !investmentView && isFailedWithoutData(trades),
             },
           ],
     ),
@@ -623,7 +634,7 @@
         invoiceMappings.isPending ||
         invoiceRules.isPending ||
         linkedTransactions.isLoading ||
-        trades.isPending),
+        (trades.isPending && !investmentView)),
   );
   const activitySummaryIncomplete = $derived(
     monthlyLoading || activityDataStatus.hasFailure,
@@ -700,11 +711,6 @@
   const detailItem = $derived(
     rawItems.find((item) => activityKey(item) === detailKey),
   );
-  let analysisMode = $state<"收支" | "投資" | "標籤">("收支");
-  let selectedAsset = $state<InvestmentAsset | "全部">("全部");
-  const investmentView = $derived(
-    activityView === "analysis" && analysisMode === "投資" && !searching,
-  );
   const tagView = $derived(
     activityView === "analysis" && analysisMode === "標籤" && !searching,
   );
@@ -712,13 +718,11 @@
     taggedTransactionsQuery(api, tagView || !!detailItem?.transactionId),
   );
   const tagNames = $derived([
-    ...new Set([
-      "股票",
-      "加密貨幣",
-      "投資回收",
-      "不計投資",
-      ...(tagged.data ?? rawItems).flatMap((t) => tagsOf(t.note)),
-    ]),
+    ...new Set(
+      (tagged.data ?? rawItems)
+        .flatMap((t) => tagsOf(t.note))
+        .filter((t) => !isInvestmentTag(t)),
+    ),
   ]);
   const detailInvoiceId = $derived(detailItem?.invoiceId ?? null);
   const detailInvoice = createQuery(() =>
@@ -1750,7 +1754,7 @@
                               />
                             </p>
                           {/if}
-                          {#if plainNote(item.note)}<p
+                          {#if visibleNote(item.note)}<p
                               class="mt-1 flex min-w-0 items-center gap-1 text-caption text-subtle"
                             >
                               <StickyNote
@@ -1758,7 +1762,7 @@
                                 class="size-3.5 shrink-0"
                               /><span class="truncate"
                                 ><SearchHighlight
-                                  text={plainNote(item.note)}
+                                  text={visibleNote(item.note)}
                                   query={submittedSearch}
                                 /></span
                               >
@@ -1819,12 +1823,11 @@
     {#if investmentView}
       <InvestmentReport
         bind:selectedAsset
-        trades={tradeData ?? []}
         items={rawItems}
         months={cashFlowMonths}
         {selectedMonth}
         rates={rateValues}
-        incomplete={activitySummaryIncomplete}
+        incomplete={isFailedWithoutData(bank)}
         onSelect={chooseMonth}
         {openDetail}
       />
@@ -2015,18 +2018,29 @@
             {#if detailItem.transactionId}
               {@const transactionId = detailItem.transactionId}
               {#key JSON.stringify([activityKey(detailItem), detailItem.note])}
-                {#if detailItem.investmentFlow === "sale" && activityDateKey(detailItem) >= INVESTMENT_START && !tagsOf(detailItem.note).includes("不計投資")}
+                {#if detailItem.investmentFlow && investmentDate(detailItem) >= INVESTMENT_START}
+                  {#if detailItem.investmentFlow === "hold" || detailItem.investmentFlow === "release"}
+                    <p class="py-3 text-caption text-subtle">
+                      申購預扣與退還只列明細，不計入淨投入。
+                    </p>
+                  {:else}
+                    <InvestmentSettings
+                      note={detailItem.note}
+                      asset={detailItem.investmentAsset ?? "其他"}
+                      sale={detailItem.investmentFlow === "sale"}
+                      busy={noteMutation.isPending}
+                      onSave={(note) =>
+                        noteMutation.mutateAsync({ transactionId, note })}
+                    />
+                  {/if}
+                {/if}
+                {#if detailItem.investmentFlow === "sale" && investmentDate(detailItem) >= INVESTMENT_START && investmentSettings(detailItem.note).included}
                   <ProfitEditor
                     note={detailItem.note}
                     busy={noteMutation.isPending}
                     onSave={(note) =>
                       noteMutation.mutateAsync({ transactionId, note })}
                   />
-                {/if}
-                {#if detailItem.investmentAsset && detailItem.investmentAsset !== "其他" && !tagsOf(detailItem.note).includes(detailItem.investmentAsset)}
-                  <p class="mt-3 text-sm text-steel">
-                    #{detailItem.investmentAsset} · 自動辨識
-                  </p>
                 {/if}
                 <TagEditor
                   note={detailItem.note}
@@ -2035,9 +2049,9 @@
                   onSave={(note) =>
                     noteMutation.mutateAsync({ transactionId, note })}
                 />
-                {@const profit = readProfit(detailItem.note)}
+                {@const originalNote = detailItem.note ?? ""}
                 <ActivityNoteEditor
-                  note={plainNote(detailItem.note)}
+                  note={visibleNote(originalNote)}
                   title={detailItem.title}
                   submitting={noteMutation.isPending &&
                     noteMutation.variables?.transactionId === transactionId}
@@ -2046,7 +2060,7 @@
                   onSave={(note) =>
                     noteMutation.mutateAsync({
                       transactionId,
-                      note: withProfit(note, profit),
+                      note: withVisibleNote(originalNote, note),
                     })}
                 />{/key}
             {/if}

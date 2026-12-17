@@ -242,7 +242,6 @@
           </button>
           {#if edit === row.transactionId}<TagEditor
               note={row.note}
-              spendingOnly
               suggestions={names}
               {busy}
               onSave={(note) => update(row, note)}

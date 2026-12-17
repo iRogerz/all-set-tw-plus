@@ -15,7 +15,9 @@ export function changeTag(note: string, old: string, name: string) {
     .trim();
   return withProfit(
     name && !tagsOf(keep).includes(name)
-      ? [keep, "#" + name].filter(Boolean).join(" ")
+      ? keep.includes("[投資設定 ")
+        ? ["#" + name, keep].filter(Boolean).join("\n")
+        : [keep, "#" + name].filter(Boolean).join(" ")
       : keep,
     readProfit(note),
   );

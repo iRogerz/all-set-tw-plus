@@ -45,6 +45,7 @@ export interface ActivityItem {
   }>;
   /** 這筆銀行交易是交割款時，配對到的證券成交；該成交不再另列一筆投資活動。 */
   trade?: ActivityItemTrade;
+  investmentDate?: string;
   investmentAsset?: import("./investment-flow").InvestmentAsset;
   investmentFlow?: "principal" | "purchase" | "sale" | "hold" | "release";
   status: string;

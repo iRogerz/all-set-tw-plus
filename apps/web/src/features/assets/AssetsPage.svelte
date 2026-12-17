@@ -6,10 +6,7 @@
   import { ChevronRight } from "@lucide/svelte";
   import { exchangeRatesQuery, manualAssetsQuery } from "@/data/assets/queries";
   import { bankAccountsQuery, creditCardBillsQuery } from "@/data/bank/queries";
-  import {
-    investmentsQuery,
-    investmentTransactionsQuery,
-  } from "@/data/investments/queries";
+  import { investmentsQuery } from "@/data/investments/queries";
   import type { ApiClient } from "@/shared/api/client";
   import { isFailedWithoutData } from "@/shared/api/query-state";
   import {
@@ -17,7 +14,6 @@
     rateMap,
     normalizeFinancialDate,
   } from "@/shared/format/financial";
-  import { withTradeSources } from "./model/investment-sources";
   import { groupInvestmentPositions } from "@/data/investments/holding-groups";
   import { tick } from "svelte";
   import NetWorthSummary, {
@@ -25,7 +21,6 @@
   } from "@/shared/ui/NetWorthSummary.svelte";
   import { createAssetSync } from "@/data/assets/asset-sync.svelte";
   import EmptyState from "@/shared/ui/EmptyState.svelte";
-  import CryptoWorkspace from "./components/CryptoWorkspace.svelte";
   import InvestmentSources from "./components/InvestmentSources.svelte";
   import InstitutionDetails from "./components/InstitutionDetails.svelte";
   import InvestmentWorkspace from "./components/InvestmentWorkspace.svelte";
@@ -49,7 +44,7 @@
   const bank = createQuery(() => bankAccountsQuery(() => api));
   const bills = createQuery(() => creditCardBillsQuery(() => api));
   const investments = createQuery(() => investmentsQuery(() => api));
-  const trades = createQuery(() => investmentTransactionsQuery(() => api));
+
   const manual = createQuery(() => manualAssetsQuery(() => api));
   const sync = createAssetSync(() => api);
   const rates = createQuery(() => exchangeRatesQuery(() => api));
@@ -70,20 +65,14 @@
     cryptoHoldingCount,
   } = $derived(summary);
   const securities = $derived(
-    withTradeSources(
-      groupInvestmentPositions(securityPositions, rateLookup),
-      trades.data?.map((trade) => trade.connectorId),
-    ),
+    groupInvestmentPositions(securityPositions, rateLookup),
   );
   const exchanges = $derived(
     groupInvestmentPositions(cryptoPositions, rateLookup),
   );
   const exchangeCount = $derived(exchanges.length);
 
-  // 證券持倉都賣光時仍保留投資入口，交易紀錄分頁才看得到歷史交易。
-  const showInvestments = $derived(
-    securityPositions.length > 0 || (trades.data?.length ?? 0) > 0,
-  );
+  const showInvestments = $derived(securities.length > 0);
   const loading = $derived(
     bank.isPending ||
       investments.isPending ||
@@ -332,7 +321,7 @@
                 <span class="min-w-0">
                   <strong class="block text-sm">投資</strong>
                   <small class="mt-1 block text-caption text-subtle">
-                    {holdingCount} 個持倉 · 持倉與交易紀錄
+                    {holdingCount} 個持倉 · {securities.length} 個來源
                   </small>
                 </span>
                 <strong class="text-sm tabular-nums text-steel">
@@ -397,13 +386,11 @@
             <InvestmentWorkspace
               positions={securityPositions}
               rates={rateLookup}
-              trades={trades.data ?? []}
               total={summary.investmentTotal}
-              tradesPending={trades.isPending}
-              tradesError={isFailedWithoutData(trades)}
             />
           {:else if activeItem?.kind === "crypto"}
-            <CryptoWorkspace
+            <InvestmentWorkspace
+              crypto
               positions={cryptoPositions}
               rates={rateLookup}
               total={summary.cryptoTotal}
@@ -539,9 +526,6 @@
               groups={securities}
               positions={securityPositions}
               {rateLookup}
-              trades={trades.data}
-              tradesPending={trades.isPending}
-              tradesError={isFailedWithoutData(trades)}
             />
           </section>
         {/if}

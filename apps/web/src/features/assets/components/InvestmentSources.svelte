@@ -4,29 +4,21 @@
   import { ChevronRight } from "@lucide/svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { formatCurrency } from "@/shared/format/financial";
-  import type {
-    InvestmentRow,
-    InvestmentTransactionRow,
-  } from "@/data/investments/types";
-  import type { SourceGroup } from "../model/investment-sources";
+  import type { InvestmentRow } from "@/data/investments/types";
+  import type { groupInvestmentPositions } from "@/data/investments/holding-groups";
+  type SourceGroup = ReturnType<typeof groupInvestmentPositions>[number];
   import InvestmentHoldings from "./InvestmentHoldings.svelte";
-  import InvestmentWorkspace from "./InvestmentWorkspace.svelte";
+
   let {
     groups,
     kind,
     positions,
     rateLookup,
-    trades = [],
-    tradesPending = false,
-    tradesError = false,
   }: {
     groups: SourceGroup[];
     kind: "security" | "crypto";
     positions: InvestmentRow[];
     rateLookup: Readonly<Record<string, number>>;
-    trades?: InvestmentTransactionRow[];
-    tradesPending?: boolean;
-    tradesError?: boolean;
   } = $props();
   const openSources = new SvelteSet<string>();
 </script>
@@ -49,7 +41,7 @@
           <small class="mt-1 block text-caption text-subtle">
             {group.visibleCount} 筆持倉{group.hiddenCount
               ? " · 另有 " + group.hiddenCount + " 筆小額"
-              : ""}{kind === "security" ? " · 交易紀錄" : ""}
+              : ""}
           </small>
         </span>
         <strong
@@ -65,26 +57,10 @@
       </button>
       <AccountDisclosure {expanded}>
         <div class="border-t border-ink/8 pb-2 pl-3">
-          {#if kind === "security"}
-            <InvestmentWorkspace
-              positions={positions.filter(
-                (row) => row.connectorId === group.key,
-              )}
-              rates={rateLookup}
-              trades={trades.filter((row) => row.connectorId === group.key)}
-              total={group.totalTwd}
-              {tradesPending}
-              {tradesError}
-              compact
-            />
-          {:else}
-            <InvestmentHoldings
-              positions={positions.filter(
-                (row) => row.connectorId === group.key,
-              )}
-              rates={rateLookup}
-            />
-          {/if}
+          <InvestmentHoldings
+            positions={positions.filter((row) => row.connectorId === group.key)}
+            rates={rateLookup}
+          />
         </div>
       </AccountDisclosure>
     </div>

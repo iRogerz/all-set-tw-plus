@@ -5,24 +5,22 @@
   let {
     note = "",
     suggestions,
-    spendingOnly = false,
+
     busy,
     onSave,
   }: {
     note?: string;
     suggestions: string[];
-    spendingOnly?: boolean;
+
     busy: boolean;
     onSave: (note: string) => Promise<unknown>;
   } = $props();
   let draft = $state("");
   let editing = $state(false);
   let error = $state("");
-  const tags = $derived(
-    tagsOf(note).filter((t) => !spendingOnly || !isInvestmentTag(t)),
-  );
+  const tags = $derived(tagsOf(note).filter((t) => !isInvestmentTag(t)));
   const name = $derived(draft.trim().replace(/^#/, ""));
-  const reserved = $derived(spendingOnly && isInvestmentTag(name));
+  const reserved = $derived(isInvestmentTag(name));
   async function update(old: string, next: string) {
     if (busy) return;
     error = "";

@@ -1536,10 +1536,24 @@ test("投資分析切換月份與查看原始扣款，排除預扣並遮罩金�
   await page.getByRole("button", { name: "返回活動列表" }).click();
   await expect(report).toContainText("NT$700");
   await report.getByRole("button", { name: "全部", exact: true }).click();
-  await report.getByText("券商成交", { exact: true }).click();
-  await expect(report).toContainText("買入 1 筆");
-  await expect(report).toContainText("缺少金額");
-  await report.getByText("銀行入帳", { exact: true }).click();
+  await expect(report.getByText("券商成交")).toHaveCount(0);
+  await report.getByText("範例加密貨幣交易所", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/#加密貨幣/)).toHaveCount(0);
+  const include = dialog.getByRole("switch", { name: "計入投資統計" });
+  await expect(include).toBeChecked();
+  await include.click();
+  await expect(include).not.toBeChecked();
+  await expect(
+    report.getByText("範例加密貨幣交易所", { exact: true }),
+  ).toHaveCount(0);
+  expect(transactions[1].note).toContain("匯回 #加密貨幣");
+  expect(transactions[1].note).toContain("成本=5900");
+  await include.click();
+  await expect(include).toBeChecked();
+  await page.getByRole("button", { name: "返回活動列表" }).click();
+  await expect(report).toContainText("NT$700");
+  await expect(report).toContainText("−NT$1,500");
   await report.getByRole("button", { name: /2026-12 淨投入/ }).click();
   await expect(
     report.getByText("NT$9,200", { exact: true }).first(),

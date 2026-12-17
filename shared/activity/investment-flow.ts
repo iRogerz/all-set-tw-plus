@@ -24,6 +24,9 @@ export function investmentFlow(
     transaction.status !== "posted"
   )
     return;
+  const tracking =
+    (transaction.postedDate ?? transaction.authorizedAt ?? "").slice(0, 10) >=
+    INVESTMENT_START;
   const text = transaction.description || transaction.counterparty || "";
   if (
     /手續費|處理費|交易費|服務費|管理費|保管費|交易稅|匯費|股利|配息|利息|收益分配|(?<!高)股息/.test(
@@ -31,32 +34,22 @@ export function investmentFlow(
     )
   )
     return;
-  if (transaction.amount > 0 && /申購退還/.test(text)) return "release";
+  if (
+    transaction.amount > 0 &&
+    /申購.{0,5}(?:退還|退回|退款|解款|解凍)/.test(text)
+  )
+    return "release";
   if (transaction.amount > 0) {
     if (/退款|退費|退回|退還|折讓|回饋|申購|預扣|借款|融資撥款/.test(text))
       return;
-    const start = (
-      transaction.postedDate ??
-      transaction.authorizedAt ??
-      ""
-    ).slice(0, 10);
-    if (start >= INVESTMENT_START) {
-      const explicit = transaction.note?.split(/\s+/) ?? [];
-      if (
-        explicit.includes("#加密貨幣") ||
-        explicit.includes("#股票") ||
-        (classification.source === "user_rule" &&
-          investmentAsset(text) === "加密貨幣")
-      )
-        return "sale";
-    }
+    if (tracking) return "sale";
     if (transaction.note?.split(/\s+/).includes("#投資回收")) return "sale";
     if (/股票款|證券款|交割款|證券交割|賣出|賣股|贖回|投資回收/.test(text))
       return "sale";
     return;
   }
   if (transaction.amount === 0) return;
-  if (/申購預扣/.test(text)) return "hold";
+  if (/申購.{0,5}(?:預扣|圈存)/.test(text)) return "hold";
   if (
     classification.ruleId === "system:bank:securities-settlement" ||
     /股票款|證券款|交割款|定期買股|定期定額扣款|申購扣款|基金申購|買入|買進/.test(
@@ -65,6 +58,7 @@ export function investmentFlow(
   )
     return "purchase";
   if (
+    tracking ||
     classification.source === "override" ||
     classification.source === "user_rule"
   )

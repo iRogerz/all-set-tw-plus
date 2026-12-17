@@ -362,14 +362,8 @@ test("資產清冊區分待繳與未知金額，並可新增手動資產", async
   await expect(
     page.getByRole("heading", { name: "投資組合", exact: true }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "交易紀錄", exact: true }).click();
-  await expect(page.getByText("買進 · 2026/8/1 · 100 股")).toBeVisible();
-  await expect(
-    page.getByText("賣出 · 2026/7/15 · 5 股 · 成交價 120"),
-  ).toBeVisible();
-  await expect(page.getByText("已實現損益 NT$97")).toBeVisible();
-  await expect(page.getByText("損益未提供")).toBeVisible();
-
+  await expect(ledger.getByText(/0050 元大台灣50/)).toBeVisible();
+  await expect(ledger.getByRole("tab", { name: "交易紀錄" })).toHaveCount(0);
   // 加密貨幣是獨立大類，依交易所分區且不需展開；投資面板不含加密貨幣。
   await ledger.getByRole("button", { name: /^加密貨幣/ }).click();
   await expect(
@@ -484,13 +478,12 @@ test("配置以總資產為分母，桌面選取清冊、手機從帳戶直接�
   }
   await tdcc.click();
   await expect(ledger.getByText(/0050 元大台灣50/)).toBeVisible();
-  await ledger.getByRole("tab", { name: "交易紀錄" }).click();
-  await expect(ledger.getByText("元大台灣50")).toBeVisible();
-  await expect(ledger.getByText("虛構 ETF")).toHaveCount(0);
+  await expect(ledger.getByRole("tab", { name: "交易紀錄" })).toHaveCount(0);
+  await expect(ledger.getByRole("button", { name: /永豐金證券/ })).toHaveCount(
+    0,
+  );
   await tdcc.click();
-  await ledger.getByRole("button", { name: /永豐金證券/ }).click();
-  await ledger.getByRole("tab", { name: "交易紀錄" }).click();
-  await expect(ledger.getByText("虛構 ETF")).toBeVisible();
+  await expect(ledger.getByText(/0050 元大台灣50/)).toHaveCount(0);
   await max.click();
   await expect(ledger.getByText("TWD", { exact: true })).toBeVisible();
   await expect(ledger.getByText("BTC", { exact: true })).toHaveCount(0);

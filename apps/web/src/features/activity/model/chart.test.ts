@@ -145,7 +145,7 @@ it("標籤跨月去重、換匯、退款、分攤與排除", () => {
   expect(tagsOf("abc#abc #旅遊住宿 #旅遊")).toEqual(["旅遊住宿", "旅遊"]);
 });
 
-import { monthlyInvestments, monthlyTrades } from "./investment-report";
+import { monthlyInvestments } from "./investment-report";
 import { investmentFlow } from "@taiwan-fin-hub/shared";
 it("以已入帳本金計算跨月投入，預扣、退還、重複成交與未入帳不加總", () => {
   const investment = (
@@ -220,40 +220,7 @@ it("銀行交割與手動註記回收按月相減，保留負淨投入", () => {
     count: 4,
   });
 });
-it("成交金額按方向及匯率去重，集保占位價不當作買進金額", () => {
-  const base = {
-    connectorId: "tdcc" as const,
-    accountId: "account",
-    sourceId: "source",
-    currency: "USD",
-    tradeDate: "2026-07-31",
-    postedDate: "2026-08-03",
-    transactionName: "買　進",
-    amount: 100,
-    id: "a",
-  };
-  const [july, aug] = monthlyTrades(
-    [
-      base,
-      base,
-      { ...base, id: "b", transactionName: "賣　出", amount: 120 },
-      { ...base, id: "c", tradeDate: "2026-08-01", price: 1 },
-      { ...base, id: "d", transactionName: "配息" },
-    ],
-    ["2026-07", "2026-08"],
-    { USD: 32 },
-  );
-  expect(july).toMatchObject({
-    purchase: 3200,
-    sale: 3840,
-    total: -640,
-    count: 2,
-    missing: false,
-  });
-  expect(aug).toMatchObject({ buyMissing: true, missing: true, count: 1 });
-});
-
-import { trackedBank, trackedTrades } from "./investment-report";
+import { trackedBank } from "./investment-report";
 import { investmentAsset } from "@taiwan-fin-hub/shared";
 import { withProfit, readProfit, plainNote } from "./investment-profit";
 it("新起點、雙標籤、重複移轉與已實現損益分開統計", () => {
@@ -310,32 +277,82 @@ it("新起點、雙標籤、重複移轉與已實現損益分開統計", () => {
     ),
   ).toBeUndefined();
 });
-it("券商只計有損益的賣出，缺成本不推算，歷史與重複成交不累加", () => {
-  const t = {
-    id: "a",
-    accountId: "b",
-    sourceId: "c",
-    connectorId: "sinotrade" as const,
-    assetType: "etf" as const,
-    transactionName: "賣出",
-    amount: 300,
-    currency: "USD",
-    realizedPnl: 25,
-    tradeDate: "2026-12-16",
-  };
-  const rows = trackedTrades(
-    [
-      t,
-      t,
-      { ...t, id: "b", realizedPnl: null },
-      { ...t, id: "c", tradeDate: "2026-12-15" },
-    ],
-    "股票",
-  );
-  expect(monthlyTrades(rows, ["2026-12"], { USD: 32 })[0]).toMatchObject({
-    profit: 800,
-    profitCount: 1,
-    unpriced: 1,
-    count: 2,
+
+import {
+  investmentSettings,
+  withInvestmentSettings,
+  visibleNote,
+  withVisibleNote,
+} from "./investment-settings";
+it("銀行只計已入帳本金，舊標籤、交易開關與損益可以各自變更", () => {
+  const flow = (amount: number, description: string) =>
+    investmentFlow(
+      { amount, description, status: "posted", postedDate: "2026-12-17" },
+      { categoryId: "investment", source: "override" },
+    );
+  expect(flow(400, "手機轉帳")).toBe("sale");
+  expect(flow(-400, "手機轉帳")).toBe("principal");
+  for (const text of ["股利", "利息", "退款", "手續費"])
+    expect(flow(400, text)).toBeUndefined();
+  expect(flow(-1000, "新股申購預扣")).toBe("hold");
+  expect(flow(1000, "申購款退還")).toBe("release");
+  const old = withProfit("原文 #股票 #投資回收 #不計投資 #旅行", {
+    net: 400,
+    cost: 500,
   });
+  expect(investmentSettings(old).included).toBe(false);
+  expect(visibleNote(old)).toBe("原文 #旅行");
+  const next = withInvestmentSettings(old, {
+    included: true,
+    asset: "加密貨幣",
+  });
+  const edit = changeTag(withVisibleNote(next, "新備註 #旅行"), "", "出遊");
+  expect(investmentSettings(edit)).toEqual({
+    included: true,
+    asset: "加密貨幣",
+  });
+  expect(readProfit(edit)?.profit).toBe(-100);
+  expect(visibleNote(edit)).toContain("新備註 #旅行");
+  expect(visibleNote(edit)).toContain("#出遊");
+  const bank = item({
+    date: "2026-12-18",
+    transactionId: "a",
+    amount: 400,
+    investmentFlow: "sale",
+    note: edit,
+  });
+  const rows = [
+    bank,
+    bank,
+    { ...bank, transactionId: "b", source: "card" as const },
+    { ...bank, transactionId: "c", manual: true },
+    { ...bank, transactionId: "d", note: old },
+  ];
+  expect(
+    monthlyInvestments(trackedBank(rows, "加密貨幣"), ["2026-12"], {})[0],
+  ).toMatchObject({ count: 1, sale: 400, total: -400, profit: -100 });
+});
+
+it("依銀行入帳月份去重，保留同額不同筆的投入", () => {
+  const t = item({
+    date: "2026-12-31",
+    investmentDate: "2027-01-02",
+    amount: -500,
+    investmentFlow: "principal",
+    transactionId: "t",
+  });
+  const rows = [
+    t,
+    t,
+    { ...t, transactionId: "u" },
+    { ...t, transactionId: "m", manual: true },
+    { ...t, transactionId: "p", status: "pending" as const },
+  ];
+  const [dec, jan] = monthlyInvestments(
+    trackedBank(rows, "全部"),
+    ["2026-12", "2027-01"],
+    {},
+  );
+  expect(dec.total).toBe(0);
+  expect(jan).toMatchObject({ count: 2, total: 1000 });
 });

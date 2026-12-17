@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { plainNote } from "../model/investment-profit";
+  import { visibleNote } from "../model/investment-settings";
   import { StickyNote, Sparkles } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import type { ExchangeRateRow } from "@/data/assets/types";
@@ -62,13 +62,13 @@
               <SearchHighlight text={item.searchText} query={submittedSearch} />
             </p>
           {/if}
-          {#if plainNote(item.note)}<p
+          {#if visibleNote(item.note)}<p
               class="mt-1 flex min-w-0 items-center gap-1 text-caption text-subtle"
             >
               <StickyNote aria-label="備註" class="size-3.5 shrink-0" /><span
                 class="truncate"
                 ><SearchHighlight
-                  text={plainNote(item.note)}
+                  text={visibleNote(item.note)}
                   query={submittedSearch}
                 /></span
               >
