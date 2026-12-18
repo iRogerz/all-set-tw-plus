@@ -1,6 +1,6 @@
 <script lang="ts">
   import AccountDisclosure from "./AccountDisclosure.svelte";
-  import { ChevronDown, Wallet } from "@lucide/svelte";
+  import { ChevronRight, Wallet } from "@lucide/svelte";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import {
     MANUAL_ACCOUNT_ID,
@@ -84,7 +84,7 @@
 >
   <button
     type="button"
-    class="flex w-full items-center gap-3 px-4 py-3 text-left"
+    class="flex w-full items-center gap-2 px-3.5 py-3 text-left"
     aria-expanded={open}
     onclick={() => {
       open = !open;
@@ -96,14 +96,14 @@
       class="grid size-9 place-items-center rounded-full bg-steel/10 text-steel"
       ><Wallet size={20} /></span
     >
-    <span class="grow text-sm font-semibold">現金錢包</span>
-    <strong class="tabular-nums text-steel"
+    <span class="grow text-base font-medium">現金錢包</span>
+    <strong class="text-base tabular-nums text-ink"
       >{formatCurrency(cash?.balance ?? 0)}</strong
     >
-    <ChevronDown
-      size={17}
+    <ChevronRight
+      size={16}
       class={open
-        ? "rotate-180 text-steel transition-transform"
+        ? "rotate-90 text-steel transition-transform"
         : "text-subtle transition-transform"}
     />
   </button>

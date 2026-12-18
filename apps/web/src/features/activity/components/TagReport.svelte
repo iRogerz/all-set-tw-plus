@@ -366,7 +366,7 @@
                 >
               {/each}
               <button
-                class="min-h-11 rounded-lg bg-steel text-white"
+                class="min-h-11 rounded-lg bg-steel-solid text-white"
                 disabled={busy}
                 onclick={savePlan}>儲存日期與分攤</button
               >

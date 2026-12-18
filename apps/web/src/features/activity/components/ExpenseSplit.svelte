@@ -153,7 +153,7 @@
         <button class="min-h-11" onclick={() => (open = false)}>取消</button
         ><button
           disabled={!validParts(parts, original)}
-          class="min-h-11 rounded-xl bg-steel font-semibold text-white disabled:opacity-40"
+          class="min-h-11 rounded-xl bg-steel-solid font-semibold text-white disabled:opacity-40"
           onclick={() => submit()}>{busy ? "儲存中…" : "儲存分割"}</button
         >
       </div>

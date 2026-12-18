@@ -106,7 +106,7 @@
     e.preventDefault();
     if (!submitting) onCancel();
   }}
-  class="fixed inset-x-0 top-auto bottom-0 mx-auto max-h-[90dvh] w-full max-w-md rounded-t-3xl bg-card text-ink shadow-xl backdrop:bg-black/40 md:inset-y-0 md:my-auto md:rounded-3xl"
+  class="fixed inset-x-0 top-auto bottom-0 mx-auto max-h-[90dvh] w-full max-w-md rounded-t-3xl bg-card text-ink shadow-xl backdrop:bg-inverse/45 md:inset-y-0 md:my-auto md:rounded-3xl"
 >
   <div class="flex max-h-[90dvh] flex-col">
     <header class="border-b border-ink/10 px-5 py-4">

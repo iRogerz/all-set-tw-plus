@@ -10,14 +10,26 @@
   --color-coral: #c44151;
   --color-steel: #007982;
 }
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 @layer utilities {
+  :root,
+  [data-theme="dark"] {
+    --primary: 184 100% 24%;
+    --color-steel-solid: hsl(var(--primary));
+  }
   :root:not([data-theme="dark"]) {
     --allocation-bank: #00796b;
     --allocation-stock: #5446ce;
     --allocation-crypto: #db8200;
     --allocation-other: #c02b67;
     --background: 225 20% 96%;
-    --primary: 184 100% 24%;
     --secondary: 190 22% 94%;
     --muted: 190 22% 94%;
     --accent: 181 50% 92%;
@@ -96,7 +108,7 @@ body {
     -webkit-tap-highlight-color: transparent;
   }
   .finance-panel button:not(:disabled):active {
-    background-color: color-mix(in srgb, var(--color-steel) 7%, transparent);
+    opacity: 0.78;
   }
 }
 @media (prefers-reduced-motion: reduce) {

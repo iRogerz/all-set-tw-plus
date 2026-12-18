@@ -1941,7 +1941,9 @@
         class="category-panel grid min-w-0 items-start gap-3 {activityView ===
         'analysis'
           ? 'lg:grid-cols-2'
-          : ''}"
+          : byCategory
+            ? 'max-md:-mt-1.5'
+            : ''}"
       >
         <div class="min-w-0">
           {#if activityView === "analysis"}<h2 class="font-semibold">

@@ -876,7 +876,7 @@
         {#each navItems as item (item.view)}
           {@const NavIcon = item.icon}
           <button
-            class={`flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium ${primaryView === item.view ? "bg-inverse text-white" : "text-subtle hover:bg-ink/5"}`}
+            class={`flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium ${primaryView === item.view ? "bg-steel-solid text-white" : "text-subtle hover:bg-ink/5"}`}
             onpointerdown={() => preloadView(item.view)}
             onclick={() => navigate(item.view)}
             ><NavIcon class="size-4" />{item.label}</button

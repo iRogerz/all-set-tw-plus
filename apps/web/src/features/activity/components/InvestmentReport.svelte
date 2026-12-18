@@ -74,7 +74,7 @@
       <div role="group" aria-label="資產類型" class="mt-3 flex flex-wrap gap-1">
         {#each assets as a}<button
             aria-pressed={selectedAsset === a}
-            class="min-h-10 rounded-full px-2.5 text-sm font-medium text-subtle aria-pressed:bg-steel aria-pressed:text-white"
+            class="min-h-10 rounded-full px-2.5 text-sm font-medium text-subtle aria-pressed:bg-steel-solid aria-pressed:text-white"
             onclick={() => (selectedAsset = a)}>{a}</button
           >{/each}
       </div>

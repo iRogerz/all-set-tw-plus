@@ -142,7 +142,6 @@
       <h2 class="mt-1 text-xl font-semibold tracking-tight">
         {group.institution}
       </h2>
-      <p class="mt-1 text-sm text-subtle">帳戶與信用卡依各自資料來源顯示</p>
     </header>
     <div
       class="grid grid-flow-col auto-cols-fr gap-4 border-b border-ink/10 px-5 py-4"
@@ -155,29 +154,28 @@
           </p>
         </div>{/if}
       {#if group.loans.length}
-        {#if group.cards.length}
-          <div>
-            <p class="text-sm text-subtle">貸款負債</p>
-            <p class="mt-2 text-lg font-medium tabular-nums text-coral">
-              {group.hasUnknownLoanBalance
-                ? "資料不完整"
-                : group.loans.length
-                  ? formatCurrency(group.loanDebtTotalTwd)
-                  : "—"}
-            </p>
-          </div>{/if}{/if}
-      <div>
-        <p class="text-sm text-subtle">
-          {group.debtTotalTwd < 0 ? "信用卡溢繳餘額" : "信用卡負債"}
-        </p>
-        <p class="mt-2 text-lg font-medium tabular-nums text-coral">
-          {group.hasUnknownCardBalance
-            ? "資料不完整"
-            : group.cards.length
-              ? formatCurrency(-group.debtTotalTwd)
-              : "—"}
-        </p>
-      </div>
+        <div>
+          <p class="text-sm text-subtle">貸款負債</p>
+          <p class="mt-2 text-lg font-medium tabular-nums text-coral">
+            {group.hasUnknownLoanBalance
+              ? "資料不完整"
+              : group.loans.length
+                ? formatCurrency(group.loanDebtTotalTwd)
+                : "—"}
+          </p>
+        </div>{/if}
+      {#if group.cards.length}<div>
+          <p class="text-sm text-subtle">
+            {group.debtTotalTwd < 0 ? "信用卡溢繳餘額" : "信用卡負債"}
+          </p>
+          <p class="mt-2 text-lg font-medium tabular-nums text-coral">
+            {group.hasUnknownCardBalance
+              ? "資料不完整"
+              : group.cards.length
+                ? formatCurrency(-group.debtTotalTwd)
+                : "—"}
+          </p>
+        </div>{/if}
     </div>
   {/if}
 
@@ -191,9 +189,6 @@
         >
           銀行帳戶
         </h3>
-        <span class="text-sm text-subtle">
-          {group.depositAccountCount} 個帳戶
-        </span>
       </div>
 
       <div class="mt-1 divide-y divide-border">
@@ -261,7 +256,6 @@
         >
           貸款帳戶
         </h3>
-        <span class="text-sm text-subtle">{group.loans.length} 筆貸款</span>
       </div>
 
       <div class="mt-1 divide-y divide-border">
@@ -309,9 +303,6 @@
         >
           信用卡帳戶
         </h3>
-        <span class="text-sm text-subtle">
-          {group.cardAccountCount} 個帳戶
-        </span>
       </div>
 
       <div class="mt-1 divide-y divide-border">
@@ -325,7 +316,9 @@
                 <p class="break-words text-base font-semibold">
                   {cardGroupName(members)}
                 </p>
-                <p class="mt-1 whitespace-pre-line text-sm text-subtle">
+              </div>
+              <div class="col-span-2">
+                <p class="whitespace-pre-line text-sm text-subtle">
                   {cardPaymentLabel(card)}
                 </p>
                 {#if api}
@@ -333,7 +326,7 @@
                 {/if}
               </div>
               <p
-                class="text-right text-base font-semibold tabular-nums text-coral"
+                class="col-start-2 row-start-1 text-right text-base font-semibold tabular-nums text-coral"
               >
                 {cardAmount(card)}
               </p>

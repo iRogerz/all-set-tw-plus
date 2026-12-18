@@ -30,26 +30,28 @@
     <div>
       <button
         type="button"
-        class="grid min-h-[68px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+        class="grid min-h-[60px] w-full {groups.length > 1
+          ? 'grid-cols-[auto_minmax(0,1fr)_auto_16px]'
+          : 'grid-cols-[auto_minmax(0,1fr)_16px]'} items-center gap-2 py-2 text-left"
         aria-expanded={expanded}
         onclick={() =>
           expanded ? openSources.delete(key) : openSources.add(key)}
       >
         <BrandIcon source={group.key} />
         <span class="min-w-0">
-          <strong class="block truncate text-base">{group.label}</strong>
-          <small class="mt-1 block text-sm text-subtle">
-            {group.visibleCount} 筆持倉{group.hiddenCount
-              ? " · 另有 " + group.hiddenCount + " 筆小額"
-              : ""}
-          </small>
+          <strong class="block truncate text-base font-medium"
+            >{group.label}</strong
+          >
+          {#if group.hiddenCount}<small class="block text-sm text-subtle"
+              >另有 {group.hiddenCount} 筆小額</small
+            >{/if}
         </span>
-        <strong
-          class="text-right text-base tabular-nums {group.totalTwd < 0
-            ? 'text-coral'
-            : 'text-steel'}">{formatCurrency(group.totalTwd)}</strong
-        >
-        <ChevronRight
+        {#if groups.length > 1}<strong
+            class="text-right text-base tabular-nums {group.totalTwd < 0
+              ? 'text-coral'
+              : 'text-ink'}">{formatCurrency(group.totalTwd)}</strong
+          >
+        {/if}<ChevronRight
           class="size-4 text-subtle transition-transform duration-200 ease-out motion-reduce:transition-none {expanded
             ? 'rotate-90'
             : ''}"

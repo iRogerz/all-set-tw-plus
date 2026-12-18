@@ -82,19 +82,13 @@
     }),
   );
   const rateLookup = $derived(rateMap(rates.data));
-  const {
-    securityPositions,
-    cryptoPositions,
-    holdingCount,
-    cryptoHoldingCount,
-  } = $derived(summary);
+  const { securityPositions, cryptoPositions } = $derived(summary);
   const securities = $derived(
     groupInvestmentPositions(securityPositions, rateLookup),
   );
   const exchanges = $derived(
     groupInvestmentPositions(cryptoPositions, rateLookup),
   );
-  const exchangeCount = $derived(exchanges.length);
 
   const showInvestments = $derived(securities.length > 0);
   const loading = $derived(
@@ -218,6 +212,44 @@
   }
 </script>
 
+{#snippet institutionRow(group: InstitutionAssetGroup)}
+  <BrandIcon source={group.key} />
+  <span class="min-w-0 break-words text-base font-medium"
+    >{group.institution}</span
+  >
+  <span
+    class="grid justify-items-end gap-0.5 text-right text-base font-semibold tabular-nums"
+  >
+    {#if group.accounts.length}
+      <span>{formatCurrency(group.assetTotalTwd)}</span>
+    {/if}
+    {#if group.cards.length && (group.hasUnknownCardBalance || group.debtTotalTwd || !group.accounts.length)}
+      <span
+        class:text-coral={group.debtTotalTwd > 0}
+        class:text-moss={group.debtTotalTwd < 0}
+        class:text-sm={group.accounts.length > 0}
+        class:font-medium={group.accounts.length > 0}
+      >
+        {group.hasUnknownCardBalance
+          ? "卡費待確認"
+          : (group.debtTotalTwd < 0 ? "溢繳 " : "卡債 ") +
+            formatCurrency(-group.debtTotalTwd)}
+      </span>
+    {/if}
+    {#if group.loans.length}
+      <span
+        class="text-coral"
+        class:text-sm={group.accounts.length > 0}
+        class:font-medium={group.accounts.length > 0}
+      >
+        {group.hasUnknownLoanBalance
+          ? "貸款待確認"
+          : "貸款 " + formatCurrency(group.loanDebtTotalTwd)}
+      </span>
+    {/if}
+  </span>
+{/snippet}
+
 <AddSourceDialog
   bind:open={assetPicker}
   sources={available}
@@ -225,7 +257,16 @@
   onAddAsset={!loading && !failed ? () => otherAssets?.openAdd() : undefined}
   onSelect={onPick}
   onSelectedClose={() => {}}
-/>
+>
+  {#snippet assetEditor()}
+    <ManualAssets
+      bind:this={otherAssets}
+      {api}
+      editorOnly
+      onAdded={() => (assetPicker = false)}
+    />
+  {/snippet}
+</AddSourceDialog>
 {#if loading}
   <FinanceSkeleton layout="assets" label="載入資產清冊中" />
 {:else if failed}
@@ -259,7 +300,6 @@
         : undefined}
     />
 
-    <ManualAssets bind:this={otherAssets} {api} editorOnly />
     <CashWallet {api} accounts={visibleAccounts} />
     {#if ledgerItems.length}
       <section
@@ -275,9 +315,6 @@
           >
             <div>
               <h2 class="font-semibold">帳戶與資產</h2>
-              <p class="mt-1 text-caption text-subtle">
-                同一金融機構的帳戶與信用卡合併顯示
-              </p>
             </div>
             <span class="text-caption text-subtle">
               {ledgerItems.length} 項
@@ -295,48 +332,7 @@
                   aria-pressed={activeKey === group.key}
                   onclick={() => (selectedKey = group.key)}
                 >
-                  <BrandIcon source={group.key} />
-                  <span class="min-w-0">
-                    <strong class="block truncate text-base">
-                      {group.institution}
-                    </strong>
-                    <small class="mt-1 block truncate text-caption text-subtle">
-                      {group.depositAccountCount} 帳戶 · {group.loans.length} 貸款
-                      · {group.cardAccountCount}
-                      信用卡帳戶{group.foreignCurrencies.length
-                        ? ` · 含 ${group.foreignCurrencies.join("、")}`
-                        : ""}
-                    </small>
-                  </span>
-                  <span class="text-right">
-                    <strong class="block text-base tabular-nums text-steel">
-                      {group.accounts.length
-                        ? formatCurrency(group.assetTotalTwd)
-                        : "—"}
-                    </strong>
-                    <small
-                      class={`mt-1 block text-caption tabular-nums ${group.cards.length || group.loans.length ? "text-coral" : "text-subtle"}`}
-                    >
-                      {#if group.cards.length && group.loans.length}
-                        {group.hasUnknownCardBalance
-                          ? "信用卡資料不完整"
-                          : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
-                        · {group.hasUnknownLoanBalance
-                          ? "貸款資料不完整"
-                          : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
-                      {:else if group.loans.length}
-                        {group.hasUnknownLoanBalance
-                          ? "貸款資料不完整"
-                          : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
-                      {:else if group.cards.length}
-                        {group.hasUnknownCardBalance
-                          ? "信用卡資料不完整"
-                          : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
-                      {:else}
-                        無負債帳戶
-                      {/if}
-                    </small>
-                  </span>
+                  {@render institutionRow(group)}
                 </button>
               {/each}
             {/if}
@@ -350,9 +346,6 @@
               >
                 <span class="min-w-0">
                   <strong class="block text-sm">投資</strong>
-                  <small class="mt-1 block text-caption text-subtle">
-                    {holdingCount} 個持倉 · {securities.length} 個來源
-                  </small>
                 </span>
                 <strong class="text-sm tabular-nums text-steel">
                   {formatCurrency(summary.investmentTotal)}
@@ -369,9 +362,6 @@
               >
                 <span class="min-w-0">
                   <strong class="block text-sm">加密貨幣</strong>
-                  <small class="mt-1 block text-caption text-subtle">
-                    {cryptoHoldingCount} 個持倉 · {exchangeCount} 個交易所
-                  </small>
                 </span>
                 <strong
                   class={`text-sm tabular-nums ${summary.cryptoTotal < 0 ? "text-coral" : "text-steel"}`}
@@ -390,11 +380,8 @@
               >
                 <span class="min-w-0">
                   <strong class="block text-sm">其他資產</strong>
-                  <small class="mt-1 block text-caption text-subtle">
-                    {summary.manualCount} 筆 · 手動維護估值
-                  </small>
                 </span>
-                <strong class="text-sm tabular-nums text-moss">
+                <strong class="text-sm tabular-nums text-steel">
                   {formatCurrency(summary.manualTotal)}
                 </strong>
               </button>
@@ -443,20 +430,17 @@
                 >
                   金融機構
                 </h2>
-                <p class="mt-1 text-caption text-subtle">
-                  {summary.institutionGroups.length} 個機構
-                </p>
               </div>
-              <strong
-                class="text-lg font-medium tracking-tight tabular-nums text-steel"
-              >
-                {formatCurrency(
-                  summary.institutionGroups.reduce(
-                    (sum, g) => sum + g.assetTotalTwd,
-                    0,
-                  ),
-                )}
-              </strong>
+              {#if summary.institutionGroups.filter((g) => g.accounts.length).length > 1}<strong
+                  class="text-sm font-medium tracking-tight tabular-nums text-steel"
+                >
+                  {formatCurrency(
+                    summary.institutionGroups.reduce(
+                      (sum, g) => sum + g.assetTotalTwd,
+                      0,
+                    ),
+                  )}
+                </strong>{/if}
             </div>
             {#each summary.institutionGroups as group (group.key)}
               <div
@@ -465,48 +449,12 @@
                   : "border-b border-ink/8 last:border-b-0"}
               >
                 <button
-                  class="grid min-h-[68px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+                  class="grid min-h-[60px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
                   type="button"
                   aria-expanded={mobileExpandedKey === group.key}
                   onclick={() => toggleMobile(group.key)}
                 >
-                  <BrandIcon source={group.key} />
-                  <span class="min-w-0">
-                    <strong class="block truncate text-base"
-                      >{group.institution}</strong
-                    >
-                    <small class="mt-1 block text-sm text-subtle"
-                      >{[
-                        group.depositAccountCount &&
-                          group.depositAccountCount + " 帳戶",
-                        group.cardAccountCount &&
-                          group.cardAccountCount + " 信用卡帳戶",
-                        group.loans.length && group.loans.length + " 貸款",
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}</small
-                    >
-                  </span>
-                  <span class="text-right tabular-nums">
-                    {#if group.accounts.length}<strong
-                        class="block text-base text-steel"
-                        >{formatCurrency(group.assetTotalTwd)}</strong
-                      >{/if}
-                    {#if group.cards.length}<span
-                        class="block text-sm text-coral"
-                        >{group.hasUnknownCardBalance
-                          ? "信用卡資料不完整"
-                          : (group.debtTotalTwd < 0 ? "溢繳 " : "卡債 ") +
-                            formatCurrency(-group.debtTotalTwd)}</span
-                      >{/if}
-                    {#if group.loans.length}<span
-                        class="block text-sm text-coral"
-                        >{group.hasUnknownLoanBalance
-                          ? "貸款資料不完整"
-                          : "貸款 " +
-                            formatCurrency(group.loanDebtTotalTwd)}</span
-                      >{/if}
-                  </span>
+                  {@render institutionRow(group)}
                   <ChevronRight
                     class={`size-4 text-subtle transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
                   />
@@ -540,12 +488,9 @@
                 >
                   投資
                 </h2>
-                <p class="mt-1 text-caption text-subtle">
-                  {holdingCount} 個持倉 · {securities.length} 個來源
-                </p>
               </div>
               <strong
-                class="text-lg font-medium tracking-tight tabular-nums text-steel"
+                class="text-sm font-medium tracking-tight tabular-nums text-steel"
               >
                 {formatCurrency(summary.investmentTotal)}
               </strong>
@@ -570,12 +515,9 @@
                 >
                   加密貨幣
                 </h2>
-                <p class="mt-1 text-caption text-subtle">
-                  {cryptoHoldingCount} 個持倉 · {exchangeCount} 個交易所
-                </p>
               </div>
               <strong
-                class={`text-lg font-medium tracking-tight tabular-nums ${summary.cryptoTotal < 0 ? "text-coral" : "text-steel"}`}
+                class={`text-sm font-medium tracking-tight tabular-nums ${summary.cryptoTotal < 0 ? "text-coral" : "text-steel"}`}
               >
                 {formatCurrency(summary.cryptoTotal)}
               </strong>
@@ -602,16 +544,13 @@
                 >
                   其他資產
                 </h2>
-                <p class="mt-1 text-caption text-subtle">
-                  {summary.manualCount} 筆 · 估值歷史
-                </p>
               </div>
               <div class="shrink-0 text-right">
-                <strong
-                  class="text-lg font-medium tracking-tight tabular-nums text-moss"
-                >
-                  {formatCurrency(summary.manualTotal)}
-                </strong>
+                {#if summary.manualCount > 1}<strong
+                    class="text-sm font-medium tracking-tight tabular-nums text-steel"
+                  >
+                    {formatCurrency(summary.manualTotal)}
+                  </strong>{/if}
               </div>
             </div>
             <ManualAssets {api} variant="embedded" hideSummary={true} />

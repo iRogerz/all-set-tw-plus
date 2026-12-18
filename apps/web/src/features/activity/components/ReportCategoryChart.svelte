@@ -246,7 +246,7 @@
     </div>
   {/if}
   {#if showList}
-    <h3 class="mt-3 md:mt-4 mb-1 text-base font-semibold">{label}分類</h3>
+    <h3 class="mb-1 text-base font-semibold">{label}分類</h3>
     <div class="grid min-w-0">
       {#each slices as slice (slice.category)}
         {@const group = groups.get(slice.category)}

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { Dialog } from "bits-ui";
   import { onMount, tick } from "svelte";
   import {
     createMutation,
     createQuery,
     useQueryClient,
   } from "@tanstack/svelte-query";
-  import { ChevronRight, Pencil, Trash2 } from "@lucide/svelte";
+  import { ChevronRight, Pencil, Trash2, X } from "@lucide/svelte";
   import Card from "@/shared/ui/Card.svelte";
   import CardHeader from "@/shared/ui/CardHeader.svelte";
   import CardContent from "@/shared/ui/CardContent.svelte";
@@ -34,11 +35,13 @@
     variant = "page",
     hideSummary = false,
     editorOnly = false,
+    onAdded,
   }: {
     api: ApiClient;
     variant?: "page" | "embedded";
     hideSummary?: boolean;
     editorOnly?: boolean;
+    onAdded?: () => void;
   } = $props();
   const qc = useQueryClient();
   const assets = createQuery(() => manualAssetsQuery(() => api));
@@ -58,7 +61,6 @@
   } | null>(null);
   let showSettled = $state(false);
   let formError = $state("");
-  let editorDialog = $state<HTMLDivElement>();
   let deleteDialog = $state<HTMLDivElement>();
   let returnFocus: HTMLElement | null = null;
   let form = $state({
@@ -109,6 +111,10 @@
       qc.invalidateQueries({ queryKey: queryKeys.manualAssets });
       qc.invalidateQueries({ queryKey: queryKeys.netWorthHistory });
       closeEditor();
+      onAdded?.();
+    },
+    onError: () => {
+      formError = "新增失敗，請稍後再試。";
     },
   }));
   const update = createMutation(() => ({
@@ -123,6 +129,9 @@
       qc.invalidateQueries({ queryKey: queryKeys.manualAssets });
       qc.invalidateQueries({ queryKey: queryKeys.netWorthHistory });
       closeEditor();
+    },
+    onError: () => {
+      formError = "更新失敗，請稍後再試。";
     },
   }));
   const remove = createMutation(() => ({
@@ -195,16 +204,9 @@
         ? document.activeElement
         : null;
   }
-  async function focusFirstControl(dialog: "editor" | "delete") {
+  async function focusDeleteButton() {
     await tick();
-    const element = dialog === "editor" ? editorDialog : deleteDialog;
-    element
-      ?.querySelector<HTMLElement>(
-        dialog === "editor"
-          ? "input:not([type='hidden']), select, textarea"
-          : "button",
-      )
-      ?.focus();
+    deleteDialog?.querySelector("button")?.focus();
   }
   function restoreFocus() {
     const target = returnFocus;
@@ -216,7 +218,6 @@
     adding = true;
     editing = null;
     reset();
-    void focusFirstControl("editor");
   }
   function closeEditor() {
     adding = false;
@@ -236,12 +237,11 @@
       date: asset.date ?? todayStr(),
       note: asset.note ?? "",
     };
-    void focusFirstControl("editor");
   }
   function requestDeleteAsset(asset: ManualAssetRow) {
     rememberFocus();
     deletingAsset = asset;
-    void focusFirstControl("delete");
+    void focusDeleteButton();
   }
   function requestDeleteHistory(
     assetId: string,
@@ -250,7 +250,7 @@
   ) {
     rememberFocus();
     deletingHistory = { assetId, assetName, date };
-    void focusFirstControl("delete");
+    void focusDeleteButton();
   }
   function closeDeleteConfirmation() {
     deletingAsset = null;
@@ -258,6 +258,11 @@
     restoreFocus();
   }
   function submit() {
+    if (add.isPending || update.isPending) return;
+    if (!editing && !form.date) {
+      formError = "請選擇估值日期。";
+      return;
+    }
     if (!form.name.trim()) {
       formError = "請輸入資產名稱。";
       return;
@@ -299,14 +304,13 @@
     const handleKeydown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (deletingAsset || deletingHistory) closeDeleteConfirmation();
-      else if (adding || editing) closeEditor();
     };
     window.addEventListener("keydown", handleKeydown);
     return () => window.removeEventListener("keydown", handleKeydown);
   });
 
   $effect(() => {
-    if (!adding && !editing && !deletingAsset && !deletingHistory) return;
+    if (!deletingAsset && !deletingHistory) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -563,91 +567,105 @@
           </div>
         </CardContent>
       </Card>{/if}
-    {#if adding || editing}<div
-        class="fixed inset-0 z-[70] flex items-end bg-inverse/45 md:items-center md:justify-center md:p-6"
+    {#if adding || editing}
+      <Dialog.Root
+        open={true}
+        onOpenChange={(value) => {
+          if (!value) closeEditor();
+        }}
       >
-        <div
-          aria-labelledby="manual-asset-editor-title"
-          aria-modal="true"
-          bind:this={editorDialog}
-          class="max-h-[92dvh] w-full min-w-0 overflow-y-auto overscroll-contain rounded-t-2xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:max-w-lg md:rounded-2xl"
-          role="dialog"
-          tabindex="-1"
-        >
-          <div class="flex items-center justify-between">
-            <h2 id="manual-asset-editor-title" class="text-xl font-semibold">
-              {editing ? "編輯資產" : "新增資產"}
-            </h2>
-            <Button
-              aria-label="關閉"
-              class="rounded-full text-xl"
-              size="icon"
-              variant="ghost"
-              onclick={closeEditor}>×</Button
-            >
-          </div>
-          <div class="mt-5 grid gap-3">
-            <label class="grid min-w-0 gap-1 text-sm"
-              >名稱<Input required bind:value={form.name} /></label
-            >
-            <div class="grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
-              <label class="grid min-w-0 gap-1 text-sm"
-                >類別<Select bind:value={form.category}
-                  >{#each Object.entries(categories) as [key, label] (key)}<option
-                      value={key}>{label}</option
-                    >{/each}</Select
-                ></label
-              ><label class="grid min-w-0 gap-1 text-sm"
-                >幣別<Select bind:value={form.currency}
-                  >{#each currencies as currency (currency)}<option
-                      value={currency}>{currency}</option
-                    >{/each}</Select
-                ></label
+        <Dialog.Portal>
+          <Dialog.Overlay class="fixed inset-0 z-[80] bg-inverse/45" />
+          <Dialog.Content
+            escapeKeydownBehavior={add.isPending || update.isPending
+              ? "ignore"
+              : "close"}
+            interactOutsideBehavior={add.isPending || update.isPending
+              ? "ignore"
+              : "close"}
+            class="fixed bottom-0 left-1/2 z-[81] -translate-x-1/2 md:top-1/2 md:bottom-auto md:-translate-y-1/2 max-h-[92dvh] w-full min-w-0 overflow-y-auto overscroll-contain rounded-t-2xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:max-w-lg md:rounded-2xl"
+          >
+            <div class="flex items-center justify-between">
+              <Dialog.Title class="text-xl font-semibold">
+                {editing ? "編輯資產" : "新增資產"}
+              </Dialog.Title>
+              <Button
+                aria-label="關閉"
+                class="rounded-full text-xl"
+                size="icon"
+                variant="ghost"
+                disabled={add.isPending || update.isPending}
+                onclick={closeEditor}><X aria-hidden="true" /></Button
               >
             </div>
-            {#if !editing}
+            <div class="mt-5 grid gap-3">
+              <label class="grid min-w-0 gap-1 text-sm"
+                >名稱<Input required bind:value={form.name} /></label
+              >
               <div class="grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
                 <label class="grid min-w-0 gap-1 text-sm"
-                  >目前估值<Input
-                    required
-                    type="number"
-                    inputmode="decimal"
-                    bind:value={form.value}
-                  /></label
+                  >類別<Select bind:value={form.category}
+                    >{#each Object.entries(categories) as [key, label] (key)}<option
+                        value={key}>{label}</option
+                      >{/each}</Select
+                  ></label
                 ><label class="grid min-w-0 gap-1 text-sm"
-                  >估值日期<span
-                    class="asset-date relative flex h-10 min-w-0 items-center overflow-hidden rounded-md border border-input bg-background px-2 text-sm text-ink tabular-nums shadow-xs focus-within:ring-2 focus-within:ring-ring"
-                    ><span aria-hidden="true"
-                      >{form.date.replaceAll("-", "/") || "選擇日期"}</span
-                    ><input
-                      aria-label="估值日期"
-                      type="date"
-                      bind:value={form.date}
-                    /></span
+                  >幣別<Select bind:value={form.currency}
+                    >{#each currencies as currency (currency)}<option
+                        value={currency}>{currency}</option
+                      >{/each}</Select
                   ></label
                 >
               </div>
-            {/if}
-            <label class="grid min-w-0 gap-1 text-sm"
-              >備註<Textarea rows="3" bind:value={form.note} /></label
-            >
-            {#if formError}<p
-                class="text-sm font-medium text-coral"
-                role="alert"
+              {#if !editing}
+                <div class="grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
+                  <label class="grid min-w-0 gap-1 text-sm"
+                    >目前估值<Input
+                      required
+                      type="number"
+                      inputmode="decimal"
+                      bind:value={form.value}
+                    /></label
+                  ><label class="grid min-w-0 gap-1 text-sm"
+                    >估值日期<span
+                      class="asset-date relative flex h-10 min-w-0 items-center overflow-hidden rounded-md border border-input bg-background px-2 text-sm text-ink tabular-nums shadow-xs focus-within:ring-2 focus-within:ring-ring"
+                      ><span aria-hidden="true"
+                        >{form.date.replaceAll("-", "/") || "選擇日期"}</span
+                      ><input
+                        aria-label="估值日期"
+                        type="date"
+                        bind:value={form.date}
+                      /></span
+                    ></label
+                  >
+                </div>
+              {/if}
+              <label class="grid min-w-0 gap-1 text-sm"
+                >備註<Textarea rows="3" bind:value={form.note} /></label
               >
-                {formError}
-              </p>{/if}
-          </div>
-          <div class="mt-5 grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
-            <Button variant="secondary" onclick={closeEditor}>取消</Button
-            ><Button
-              disabled={add.isPending || update.isPending}
-              onclick={submit}
-              >{add.isPending || update.isPending ? "儲存中…" : "儲存"}</Button
-            >
-          </div>
-        </div>
-      </div>{/if}
+              {#if formError}<p
+                  class="text-sm font-medium text-coral"
+                  role="alert"
+                >
+                  {formError}
+                </p>{/if}
+            </div>
+            <div class="mt-5 grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
+              <Button
+                variant="secondary"
+                disabled={add.isPending || update.isPending}
+                onclick={closeEditor}>取消</Button
+              ><Button
+                disabled={add.isPending || update.isPending}
+                onclick={submit}
+                >{add.isPending || update.isPending
+                  ? "儲存中…"
+                  : "儲存"}</Button
+              >
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal></Dialog.Root
+      >{/if}
     {#if deletingAsset || deletingHistory}<div
         class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse/45 p-5"
       >

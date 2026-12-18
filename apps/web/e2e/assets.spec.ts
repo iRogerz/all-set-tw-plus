@@ -391,6 +391,7 @@ test("資產清冊區分待繳與未知金額，並可新增手動資產", async
   await editor.getByLabel("名稱").fill("緊急預備金");
   await editor.getByLabel("目前估值").fill("300000");
   await editor.getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(ledger.getByText("緊急預備金", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/#\/assets$/);
 
@@ -481,6 +482,12 @@ test("配置以總資產為分母，桌面選取清冊、手機從帳戶直接�
   for (const source of [tdcc, max, binance]) {
     await expect(source).toHaveAttribute("aria-expanded", "false");
   }
+  await expect(
+    ledger.getByRole("region", { name: "投資", exact: true }),
+  ).toContainText("NT$1,193,800");
+  await expect(tdcc).not.toContainText("NT$");
+  await expect(max).toContainText("NT$");
+  await expect(binance).toContainText("NT$");
   await tdcc.click();
   await expect(ledger.getByText(/0050 元大台灣50/)).toBeVisible();
   await expect(ledger.getByRole("tab", { name: "交易紀錄" })).toHaveCount(0);
@@ -617,14 +624,31 @@ test("空帳戶仍可設定現金和新增資產，零庫存不顯示分類", as
     page.getByRole("button", { name: "新增資產", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: /新增帳戶資料來源/ }).click();
-  await page.getByRole("button", { name: "新增資產", exact: true }).click();
+  const search = page.getByRole("searchbox");
+  await search.fill("台新");
+  const add = page.getByRole("button", { name: "新增資產", exact: true });
+  const editor = page.getByRole("dialog", { name: "新增資產", exact: true });
+  await add.click();
+  await editor.getByRole("button", { name: "取消" }).click();
+  await expect(search).toHaveValue("台新");
+  await add.click();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("台新");
+  await add.click();
   const date = page.getByLabel("估值日期");
   await date.fill("2026-01-01");
   await expect(page.getByText("2026/01/01", { exact: true })).toBeVisible();
-  expect(
-    await page
-      .getByRole("dialog")
-      .evaluate((el) => el.scrollWidth <= el.clientWidth),
-  ).toBe(true);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await editor.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.route("**/api/manual-assets", (route) =>
+    route.fulfill({ status: 500, json: { error: "failed" } }),
+  );
+  await editor.getByLabel("名稱").fill("測試");
+  await editor.getByLabel("目前估值").fill("100");
+  await editor.getByRole("button", { name: "儲存" }).click();
+  await expect(editor.getByRole("alert")).toBeVisible();
+  await expect(editor.getByLabel("名稱")).toHaveValue("測試");
+  await editor.getByRole("button", { name: "取消" }).click();
+  await expect(search).toHaveValue("台新");
 });

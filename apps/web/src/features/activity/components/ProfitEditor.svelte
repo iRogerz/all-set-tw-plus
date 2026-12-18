@@ -91,8 +91,9 @@
             disabled={busy}
             onclick={() => save(true)}>移除損益</button
           >{/if}
-        <button class="rounded-xl bg-steel px-4 py-3 text-white" disabled={busy}
-          >儲存損益</button
+        <button
+          class="rounded-xl bg-steel-solid px-4 py-3 text-white"
+          disabled={busy}>儲存損益</button
         >
       </div>
     </form>

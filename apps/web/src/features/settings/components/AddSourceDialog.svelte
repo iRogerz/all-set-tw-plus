@@ -18,6 +18,7 @@
     onSelect,
     onSelectedClose,
     onAddAsset,
+    assetEditor,
     preview = false,
   }: {
     open?: boolean;
@@ -26,6 +27,7 @@
     onSelect: (id: ConnectorId) => void;
     /** 選取來源後關閉時呼叫，由頁面把焦點移到新顯示的詳情；一般取消仍還原到原觸發按鈕。 */
     onSelectedClose: () => void;
+    assetEditor?: import("svelte").Snippet;
     onAddAsset?: () => void;
     /** 只渲染靜態面板（不含 Dialog），供手機跟手返回時當作底層頁面。 */
     preview?: boolean;
@@ -33,7 +35,6 @@
   let query = $state("");
   let searchInput = $state<HTMLInputElement>();
   let selected = false;
-  let addingAsset = false;
   // 手機版是全螢幕子頁：左上返回鍵；PWA 中可從左緣跟手右滑返回，底下露出原頁面。
   const SWIPE_SETTLE_MS = 200;
   const mobileLayout = new MediaQuery("(width < 744px)");
@@ -94,10 +95,7 @@
         type="button"
         aria-label="新增資產"
         class="mb-4 flex w-full items-center gap-3 rounded-2xl bg-steel/8 p-3 text-left active:bg-steel/15"
-        onclick={() => {
-          addingAsset = true;
-          open = false;
-        }}
+        onclick={onAddAsset}
       >
         <span
           class="grid size-9 place-items-center rounded-full bg-steel-solid text-white"
@@ -222,12 +220,6 @@
           searchInput?.focus();
         }}
         onCloseAutoFocus={(event) => {
-          if (addingAsset) {
-            event.preventDefault();
-            addingAsset = false;
-            onAddAsset?.();
-            return;
-          }
           if (!selected) return;
           selected = false;
           event.preventDefault();
@@ -272,7 +264,9 @@
                 >
               </div>
               <Dialog.Description class="mt-1 text-sm text-muted-foreground">
-                選擇要連接的機構，接著輸入登入資訊。
+                {onAddAsset
+                  ? "手動新增資產，或選擇要連接的機構。"
+                  : "選擇要連接的機構，接著輸入登入資訊。"}
               </Dialog.Description>
             </div>
             {@render sourcePicker()}
@@ -280,5 +274,6 @@
         {/snippet}
       </Dialog.Content>
     </Dialog.Portal>
+    {@render assetEditor?.()}
   </Dialog.Root>
 {/if}

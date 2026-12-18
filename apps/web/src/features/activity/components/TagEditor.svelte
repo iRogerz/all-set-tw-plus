@@ -81,7 +81,7 @@
         bind:value={draft}
       />
       <button
-        class="rounded-xl bg-steel px-4 py-2 text-white disabled:opacity-40"
+        class="rounded-xl bg-steel-solid px-4 py-2 text-white disabled:opacity-40"
         disabled={busy || reserved || !validTag(name) || tags.includes(name)}
         >加入</button
       >

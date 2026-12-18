@@ -83,7 +83,7 @@
     >
     <span
       class="flex h-7 w-12 shrink-0 items-center rounded-full p-1 {settings.included
-        ? 'bg-steel'
+        ? 'bg-steel-solid'
         : 'bg-ink/30'}"
       ><span
         class="size-5 rounded-full bg-white shadow-sm motion-safe:transition-transform {settings.included
