@@ -227,26 +227,35 @@
         </div>
       {/if}
       {#if allocationOnly}
-        <div class="mt-1 grid grid-cols-2 gap-x-5">
+        <div
+          class="mt-3 grid gap-y-2 {allocation.length === 4
+            ? 'grid-cols-2 min-[360px]:grid-cols-4'
+            : 'grid-flow-col auto-cols-fr'}"
+        >
           {#each allocation as item (item.key)}
             <button
               type="button"
               disabled={!item.available}
               onclick={() => openAsset(item.key)}
-              class="flex min-h-11 items-center gap-1.5 rounded-lg text-left text-sm enabled:hover:bg-ink/5"
+              class="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg enabled:hover:bg-ink/5"
             >
-              <span
-                class="size-2 shrink-0 rounded-full"
-                style:background-color={item.color}
-              ></span>
-              <span>{item.label}</span>
-              <span class="ml-auto text-subtle tabular-nums">
+              <span class="flex items-center gap-1 text-caption text-subtle">
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  style:background-color={item.color}
+                ></span>
+                {item.label}
+              </span>
+              <span class="text-base font-semibold tabular-nums">
                 {#if showShares}
-                  <span class="sr-only"
-                    >{formatCurrency(item.value)}，占總資產</span
-                  >{((100 * item.value) / summary.grossAssets).toFixed(1)}%
+                  <span class="sr-only">占總資產</span>{(
+                    (100 * item.value) /
+                    summary.grossAssets
+                  ).toFixed(1)}%
                 {:else}
-                  {formatCompactTwd(item.value)}
+                  <span aria-hidden="true">—</span><span class="sr-only"
+                    >暫無比例</span
+                  >
                 {/if}
               </span>
             </button>
