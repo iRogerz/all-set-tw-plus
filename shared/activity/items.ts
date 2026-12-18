@@ -21,6 +21,7 @@ export interface ActivityAccount {
   accountLast4?: string | null;
 }
 export interface ActivityTransaction extends MatchingTransaction {
+  cashWithdrawal?: boolean;
   accountId: string;
   institutionName?: string | null;
   accountName?: string | null;
@@ -163,7 +164,9 @@ export function buildActivityItems(
         ]
           .filter(Boolean)
           .join(" "),
+        ...(t.cashWithdrawal ? { cashWithdrawal: true } : {}),
         subtitle: [
+          t.cashWithdrawal ? "已轉入現金錢包" : undefined,
           institutionName,
           accountName,
           matchedInvoice?.invoiceNumber,

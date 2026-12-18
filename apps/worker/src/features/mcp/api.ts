@@ -58,6 +58,9 @@ const ENDPOINT_NOTES: Record<string, string> = {
   "POST /manual-assets/:id/history": "新增或覆寫某日價值。body：value、date。",
   "DELETE /manual-assets/:id/history/:date":
     "刪除某日價值（date 為 YYYY-MM-DD）。",
+  "GET /cash-rules": "查詢已啟用 ATM 提款自動轉入現金錢包的帳戶 ID。",
+  "PUT /cash-rules":
+    "設定個別台幣存款帳戶自動轉入現金錢包。body 含 accountId 與 enabled（布林值）。只處理啟用日起新入帳的明確提款，停用保留已轉入金額。",
   "POST /manual-transactions":
     "記錄現金收支並更新現金餘額；請改用 record_manual_transactions 工具，body 與該工具的輸入相同。",
   "DELETE /manual-transactions/:id":

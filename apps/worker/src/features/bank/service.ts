@@ -400,6 +400,7 @@ async function presentBankTransactions(
   const eligibleTransactions = transferCandidates.filter((transaction) => {
     const classification = classificationMap.get(transaction.id);
     return (
+      !transaction.cashWithdrawal &&
       // An explicit include preference or user classification wins.
       transaction.calculationPreference !== 0 &&
       classification?.source !== "override" &&
@@ -414,6 +415,7 @@ async function presentBankTransactions(
     (transaction) => {
       const classification = classificationMap.get(transaction.id);
       return (
+        !transaction.cashWithdrawal &&
         transaction.calculationPreference !== 0 &&
         (classification?.source === "user_rule"
           ? classification.excludedFromCalculation === true
@@ -432,6 +434,9 @@ async function presentBankTransactions(
       .flat()
       .filter((id) => classificationMap.get(id)?.source !== "user_rule"),
   );
+  for (const tx of transactions)
+    if (tx.cashWithdrawal && tx.calculationPreference !== 0)
+      automaticTransferIds.add(tx.id);
   const automaticCreditOffsetIds = new Set(offsets.flat());
   for (const [id, peer] of transfers)
     matches?.push({ id, peer, type: "transfer" });
@@ -485,6 +490,8 @@ async function presentBankTransactions(
   }
   const calculatedTransactions = transactionsForClassification.filter(
     (transaction) =>
+      (!transaction.cashWithdrawal ||
+        transaction.calculationPreference === 0) &&
       !resolveCalculationExclusion({
         ...transaction,
         stalePending: stalePendingIds.has(transaction.id),

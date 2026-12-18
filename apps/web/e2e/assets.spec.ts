@@ -536,3 +536,55 @@ test("帳戶隱藏已解除連結的銀行，保留停用排程者及重新連�
     page.getByText("薪轉戶", { exact: true }).filter({ visible: true }).first(),
   ).toBeVisible();
 });
+
+test("現金錢包獨立顯示並可校正餘額、個別啟用提款規則", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  let balance = 620;
+  let selected: string[] = [];
+  await page.route("**/api/bank/accounts*", (route) =>
+    route.fulfill({
+      json: [
+        ...bankData.accounts,
+        {
+          id: "manual:cash",
+          connectorId: "manual",
+          accountType: "stored_value",
+          accountName: "現金",
+          institutionName: "手動記錄",
+          balance,
+          currency: "TWD",
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/cash-rules", (route) => {
+    if (route.request().method() === "PUT") {
+      const req = route.request().postDataJSON();
+      selected = req.enabled ? [req.accountId] : [];
+    }
+    return route.fulfill({ json: { accountIds: selected } });
+  });
+  await page.route("**/api/manual-transactions", (route) => {
+    balance = route.request().postDataJSON().balance;
+    return route.fulfill({ json: { transactions: [], balance } });
+  });
+  await page.goto("/#/assets");
+  const wallet = page.getByRole("region", { name: "現金錢包" });
+  await expect(page.getByRole("button", { name: /手動記錄/ })).toHaveCount(0);
+  await wallet.getByRole("button", { name: /現金錢包.*620/ }).click();
+  const toggle = wallet.getByRole("switch", { name: /台新銀行/ });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  expect(selected).toEqual(["taishin-deposit"]);
+  await wallet.getByLabel("實際現金餘額").fill("1250");
+  await wallet.getByRole("button", { name: "校正餘額" }).click();
+  await expect(
+    wallet.getByRole("button", { name: /現金錢包.*1,250/ }),
+  ).toBeVisible();
+  await page.reload();
+  await wallet.getByRole("button", { name: /現金錢包/ }).click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+});

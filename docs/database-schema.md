@@ -8,10 +8,10 @@
 
 ## 目錄
 
-- Tables：46
+- Tables：48
 - Explicit indexes：57
-- Other objects：35
-- Migrations：93
+- Other objects：44
+- Migrations：94
 
 ## Tables
 
@@ -28,6 +28,8 @@
 | [`bank_transaction_results`](#bank_transaction_results) | 可由交易、配對與設定重建的最終分類與計算結果。 | 9 | 3 | 0 |
 | [`bank_transactions`](#bank_transactions) | 銀行帳戶、信用卡與其他存款型連接器同步回來的交易明細。 | 19 | 3 | 9 |
 | [`bank_unlinked_periods`](#bank_unlinked_periods) | 銀行解除連結期間，讓每日存款走勢按當日連結狀態計算。 | 3 | 0 | 0 |
+| [`cash_atm_entries`](#cash_atm_entries) | 已自動轉入現金錢包的銀行交易。 | 1 | 1 | 0 |
+| [`cash_atm_rules`](#cash_atm_rules) | 啟用提款自動轉入現金的存款帳戶。 | 2 | 1 | 0 |
 | [`classification_categories`](#classification_categories) | 交易與發票使用的分類字典，包含系統預設分類與使用者分類。 | 6 | 0 | 1 |
 | [`classification_overrides`](#classification_overrides) | 使用者對單筆目標資料指定的分類覆寫。 | 6 | 1 | 1 |
 | [`classification_rules`](#classification_rules) | 以文字條件自動判斷交易或其他資料分類的規則。 | 14 | 1 | 2 |
@@ -612,6 +614,64 @@ CREATE TABLE bank_unlinked_periods (
   start_date TEXT NOT NULL,
   end_date TEXT,
   PRIMARY KEY (connector_id, start_date)
+)
+```
+
+### `cash_atm_entries`
+
+> 用途：已自動轉入現金錢包的銀行交易。
+
+#### Columns
+
+| 順序 | 欄位 | 意義 | SQLite type | 可為 NULL | 預設值 | PK 順序 | Generated |
+| ---: | --- | --- | --- | :---: | --- | ---: | --- |
+| 1 | `transaction_id` | 唯一提款交易，餘額沿用銀行實際金額。 | TEXT | NO | — | 1 | — |
+
+#### Foreign keys
+
+| 欄位 | 參照表 | 參照欄位 | ON UPDATE | ON DELETE |
+| --- | --- | --- | --- | --- |
+| `transaction_id` | `bank_transactions` | `id` | NO ACTION | CASCADE |
+
+#### Indexes
+
+—
+
+#### DDL
+
+```sql
+CREATE TABLE cash_atm_entries (
+  transaction_id TEXT NOT NULL PRIMARY KEY REFERENCES bank_transactions(id) ON DELETE CASCADE
+)
+```
+
+### `cash_atm_rules`
+
+> 用途：啟用提款自動轉入現金的存款帳戶。
+
+#### Columns
+
+| 順序 | 欄位 | 意義 | SQLite type | 可為 NULL | 預設值 | PK 順序 | Generated |
+| ---: | --- | --- | --- | :---: | --- | ---: | --- |
+| 1 | `account_id` | 存款帳戶。 | TEXT | NO | — | 1 | — |
+| 2 | `start_date` | 台北起始日期，不補登已存在的交易。 | TEXT | NO | — | — | — |
+
+#### Foreign keys
+
+| 欄位 | 參照表 | 參照欄位 | ON UPDATE | ON DELETE |
+| --- | --- | --- | --- | --- |
+| `account_id` | `bank_accounts` | `id` | NO ACTION | CASCADE |
+
+#### Indexes
+
+—
+
+#### DDL
+
+```sql
+CREATE TABLE cash_atm_rules (
+  account_id TEXT NOT NULL PRIMARY KEY REFERENCES bank_accounts(id) ON DELETE CASCADE,
+  start_date TEXT NOT NULL
 )
 ```
 
@@ -2295,8 +2355,17 @@ CREATE TABLE "tdcc_sync_runs" (
 
 | Type | Name | Definition |
 | --- | --- | --- |
+| view | `cash_atm_candidates` | CREATE VIEW cash_atm_candidates AS<br>SELECT t.id FROM bank_transactions t<br>JOIN cash_atm_rules r ON r.account_id=t.account_id<br>JOIN bank_accounts a ON a.id=r.account_id<br>WHERE a.canonical_account_id IS NULL AND a.inactive_at IS NULL<br>  AND a.connector_id=t.connector_id AND a.account_type IN ('checking','savings','deposit')<br>  AND t.connector_id <> 'manual' AND t.status='posted' AND t.transfer_peer_id IS NULL<br>  AND t.currency='TWD' AND t.amount<0 AND t.amount%100=0<br>  AND t.posted_date BETWEEN r.start_date AND date('now','+8 hours')<br>  AND NOT EXISTS (SELECT 1 FROM bank_unlinked_periods u WHERE u.connector_id=t.connector_id AND u.end_date IS NULL)<br>  AND upper(replace(replace(trim(t.description),' ',''),'　','')) IN<br>    ('ATM提款','ATM提領','ATM提現','ATM取款','跨行提款','跨行提領','跨行ATM提款','ATM跨行提款','自行提款','自動提款','現金提款','現金提領','無卡提款','提款機提款','ATM現金提款','ATM現金提領','提款','提領') |
+| view | `cash_ledger` | CREATE VIEW cash_ledger AS<br>SELECT id, posted_date, amount FROM bank_transactions<br>WHERE account_id = 'manual:cash'<br>UNION ALL<br>-- 同日同額的手動轉入按筆數一對一抵銷，先記或後記都不重複加錢。<br>SELECT id,posted_date,incoming FROM (<br>  SELECT t.id,t.posted_date,-t.amount AS incoming,<br>    row_number() OVER (PARTITION BY t.posted_date,t.amount ORDER BY t.id) AS seq<br>  FROM cash_atm_entries e JOIN bank_transactions t ON t.id=e.transaction_id<br>) atm<br>WHERE seq > (<br>  SELECT count(*) FROM bank_transactions m WHERE m.account_id='manual:cash'<br>    AND m.posted_date=atm.posted_date AND m.amount=atm.incoming<br>    AND json_extract(m.raw_payload,'$.type')='transfer_in'<br>) |
+| view | `cash_snapshot_refresh` | CREATE VIEW cash_snapshot_refresh AS SELECT 1 AS request WHERE 0 |
 | trigger | `bank_relinked_after_insert` | CREATE TRIGGER bank_relinked_after_insert AFTER INSERT ON connector_settings<br>BEGIN<br>  UPDATE bank_unlinked_periods SET end_date = date('now')<br>  WHERE connector_id = NEW.connector_id AND end_date IS NULL;<br>END |
 | trigger | `bank_unlinked_after_delete` | CREATE TRIGGER bank_unlinked_after_delete AFTER DELETE ON connector_settings<br>WHEN EXISTS (SELECT 1 FROM bank_accounts WHERE connector_id = OLD.connector_id)<br>BEGIN<br>  INSERT INTO bank_unlinked_periods (connector_id, start_date)<br>  VALUES (OLD.connector_id, date('now'))<br>  ON CONFLICT(connector_id, start_date) DO UPDATE SET end_date = NULL;<br>END |
+| trigger | `cash_atm_added` | CREATE TRIGGER cash_atm_added AFTER INSERT ON cash_atm_entries<br>BEGIN<br>  INSERT INTO bank_accounts (id,connector_id,source_id,institution_name,account_name,account_type,currency,created_at,updated_at)<br>  VALUES ('manual:cash','manual','cash','手動記錄','現金','stored_value','TWD',datetime('now'),datetime('now'))<br>  ON CONFLICT DO NOTHING;<br>  INSERT INTO cash_snapshot_refresh(request) VALUES (1);<br>END |
+| trigger | `cash_atm_corrected` | CREATE TRIGGER cash_atm_corrected AFTER UPDATE OF amount,posted_date,currency,status ON bank_transactions<br>WHEN (OLD.amount IS NOT NEW.amount OR OLD.posted_date IS NOT NEW.posted_date OR OLD.currency IS NOT NEW.currency OR OLD.status IS NOT NEW.status)<br>AND EXISTS (SELECT 1 FROM cash_atm_entries WHERE transaction_id=NEW.id)<br>BEGIN<br>  DELETE FROM cash_atm_entries WHERE transaction_id=NEW.id AND<br>    (NEW.amount>=0 OR NEW.currency<>'TWD' OR NEW.status<>'posted' OR NEW.posted_date IS NULL OR NEW.amount%100<>0);<br>  INSERT INTO cash_snapshot_refresh(request) VALUES (1);<br>END |
+| trigger | `cash_atm_removed` | CREATE TRIGGER cash_atm_removed AFTER DELETE ON cash_atm_entries<br>BEGIN<br>  INSERT INTO cash_snapshot_refresh(request) VALUES (1);<br>END |
+| trigger | `cash_new_atm` | CREATE TRIGGER cash_new_atm AFTER INSERT ON bank_transactions<br>WHEN NEW.connector_id <> 'manual' AND NEW.status='posted' AND NEW.amount<0<br>  AND EXISTS (SELECT 1 FROM cash_atm_rules WHERE account_id=NEW.account_id)<br>BEGIN<br>  INSERT INTO cash_atm_entries SELECT id FROM cash_atm_candidates WHERE id=NEW.id;<br>END |
+| trigger | `cash_posted_atm` | CREATE TRIGGER cash_posted_atm AFTER UPDATE OF status ON bank_transactions<br>WHEN OLD.status='pending' AND NEW.status='posted' AND NEW.amount<0<br>  AND EXISTS (SELECT 1 FROM cash_atm_rules WHERE account_id=NEW.account_id)<br>BEGIN<br>  INSERT INTO cash_atm_entries SELECT id FROM cash_atm_candidates WHERE id=NEW.id;<br>END |
+| trigger | `cash_rebuild` | CREATE TRIGGER cash_rebuild INSTEAD OF INSERT ON cash_snapshot_refresh<br>BEGIN<br>  DELETE FROM bank_balance_snapshots WHERE account_id='manual:cash';<br>  INSERT INTO bank_balance_snapshots (id,connector_id,account_id,source_id,balance,currency,as_of_at,created_at,updated_at)<br>  SELECT 'manual:cash:balance:'\|\|posted_date,'manual','manual:cash','cash:'\|\|posted_date,<br>         SUM(SUM(amount)) OVER (ORDER BY posted_date),'TWD',posted_date\|\|'T00:00:00.000Z',datetime('now'),datetime('now')<br>  FROM cash_ledger GROUP BY posted_date;<br>  INSERT INTO bank_balance_snapshots (id,connector_id,account_id,source_id,balance,currency,as_of_at,created_at,updated_at)<br>  SELECT 'manual:cash:balance','manual','manual:cash','cash',0,'TWD',datetime('now'),datetime('now'),datetime('now')<br>  WHERE NOT EXISTS (SELECT 1 FROM cash_ledger);<br>END |
 | trigger | `invalidate_recurring_source` | CREATE TRIGGER invalidate_recurring_source<br>AFTER DELETE ON bank_transactions<br>BEGIN<br>  UPDATE recurring_expense_snapshot<br>  SET token = lower(hex(randomblob(16))),<br>      analyzed_at = CASE WHEN instr(items, json_quote(OLD.id)) > 0 THEN NULL ELSE analyzed_at END;<br>END |
 | trigger | `invalidate_results_ai_classifications_delete` | CREATE TRIGGER invalidate_results_ai_classifications_delete<br>AFTER DELETE ON ai_classifications<br>BEGIN<br>  UPDATE bank_result_state SET revision = revision + 1, dirty_from = min(dirty_from,<br>    coalesce((SELECT date(coalesce(authorized_at, posted_date)) FROM bank_transactions WHERE id = OLD.transaction_id), ''))<br>  WHERE id = 1;<br>END |
 | trigger | `invalidate_results_ai_classifications_insert` | CREATE TRIGGER invalidate_results_ai_classifications_insert<br>AFTER INSERT ON ai_classifications<br>BEGIN<br>  UPDATE bank_result_state SET revision = revision + 1, dirty_from = min(dirty_from,<br>    coalesce((SELECT date(coalesce(authorized_at, posted_date)) FROM bank_transactions WHERE id = NEW.transaction_id), ''))<br>  WHERE id = 1;<br>END |
@@ -2428,6 +2497,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0092_tag_plans.sql`](../apps/worker/migrations/0092_tag_plans.sql)
 - [`0093_bank_unlinked_periods.sql`](../apps/worker/migrations/0093_bank_unlinked_periods.sql)
 - [`0094_bank_result_display_name.sql`](../apps/worker/migrations/0094_bank_result_display_name.sql)
+- [`0095_cash_wallet.sql`](../apps/worker/migrations/0095_cash_wallet.sql)
 
 ## 程式碼導覽
 

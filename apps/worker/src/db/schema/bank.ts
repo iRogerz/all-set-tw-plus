@@ -376,3 +376,15 @@ export const tagPlans = sqliteTable("tag_plans", {
     .$type<Record<string, string>>()
     .notNull(),
 });
+
+export const cashAtmRules = sqliteTable("cash_atm_rules", {
+  accountId: text("account_id")
+    .primaryKey()
+    .references(() => bankAccounts.id, { onDelete: "cascade" }),
+  startDate: text("start_date").notNull(),
+});
+export const cashAtmEntries = sqliteTable("cash_atm_entries", {
+  transactionId: text("transaction_id")
+    .primaryKey()
+    .references(() => bankTransactions.id, { onDelete: "cascade" }),
+});

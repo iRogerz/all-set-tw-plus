@@ -1,4 +1,5 @@
 export interface ActivityItem {
+  cashWithdrawal?: boolean;
   id: string;
   source: "bank" | "card" | "investment" | "invoice";
   date: string;

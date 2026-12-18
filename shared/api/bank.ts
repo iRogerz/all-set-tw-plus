@@ -69,6 +69,7 @@ export interface BankTransactionNoteResponse {
 }
 
 export interface BankTransactionResponse {
+  cashWithdrawal?: boolean;
   id: string;
   connectorId: string;
   accountId: string;

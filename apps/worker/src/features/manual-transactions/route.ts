@@ -1,3 +1,9 @@
+import { z } from "zod";
+import type {
+  CashRulesResponse,
+  CashRuleRequest,
+} from "@taiwan-fin-hub/shared";
+import { listCashRules, setCashRule } from "./repository";
 import { zValidator } from "@hono/zod-validator";
 import {
   type ManualTransactionDeleteResponse,
@@ -59,3 +65,23 @@ manualTransactionRoutes.delete("/manual-transactions/:id", async (c) => {
     throw error;
   }
 });
+
+manualTransactionRoutes.get("/cash-rules", async (c) =>
+  c.json((await listCashRules(c.env.DB)) satisfies CashRulesResponse),
+);
+manualTransactionRoutes.put(
+  "/cash-rules",
+  zValidator(
+    "json",
+    z.object({ accountId: z.string().min(1).max(512), enabled: z.boolean() }),
+    validationHook("INVALID_REQUEST", "Invalid cash rule."),
+  ),
+  async (c) => {
+    const { accountId, enabled } = c.req.valid(
+      "json",
+    ) satisfies CashRuleRequest;
+    if (!(await setCashRule(c.env.DB, accountId, enabled)))
+      return jsonError("INVALID_REQUEST", "Invalid deposit account.", 400);
+    return c.json((await listCashRules(c.env.DB)) satisfies CashRulesResponse);
+  },
+);

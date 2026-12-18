@@ -1,5 +1,16 @@
 {
   "tables": {
+    "cash_atm_rules": {
+      "description": "啟用提款自動轉入現金的存款帳戶。",
+      "columns": {
+        "account_id": "存款帳戶。",
+        "start_date": "台北起始日期，不補登已存在的交易。"
+      }
+    },
+    "cash_atm_entries": {
+      "description": "已自動轉入現金錢包的銀行交易。",
+      "columns": { "transaction_id": "唯一提款交易，餘額沿用銀行實際金額。" }
+    },
     "bank_unlinked_periods": {
       "description": "銀行解除連結期間，讓每日存款走勢按當日連結狀態計算。",
       "columns": {

@@ -1,4 +1,4 @@
-import { connectorBankCode } from "@taiwan-fin-hub/shared";
+import { MANUAL_ACCOUNT_ID, connectorBankCode } from "@taiwan-fin-hub/shared";
 import {
   cardAccountCount,
   depositAccountCount,
@@ -40,6 +40,7 @@ export function calculateAssetSummary(
     currency === "TWD" ? value : value * (rateValues[currency] ?? 0);
   const groups = bank.accounts.reduce<Record<string, BankAccountRow[]>>(
     (result, account) => {
+      if (account.id === MANUAL_ACCOUNT_ID) return result;
       (result[institutionKey(account)] ??= []).push(account);
       return result;
     },

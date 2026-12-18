@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CashWallet from "./components/CashWallet.svelte";
   import AccountDisclosure from "./components/AccountDisclosure.svelte";
   import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import BrandIcon from "@/shared/ui/BrandIcon.svelte";
@@ -228,12 +229,13 @@
         : undefined}
     />
 
-    {#if ledgerItems.length === 0}
+    <CashWallet {api} accounts={visibleAccounts} />
+    {#if ledgerItems.length === 0 && !visibleAccounts.length}
       <EmptyState
         title="尚無資產資料"
         body="完成資料來源同步，或新增一筆其他資產後即可在此查看。"
       />
-    {:else}
+    {:else if ledgerItems.length}
       <section
         bind:this={desktopLedger}
         class="hidden overflow-hidden rounded-xl bg-card h-[620px] min-w-0 grid-cols-[minmax(320px,0.9fr)_minmax(360px,1.1fr)] border-t border-ink/10 xl:grid"
@@ -422,7 +424,12 @@
               <strong
                 class="text-lg font-medium tracking-tight tabular-nums text-steel"
               >
-                {formatCurrency(summary.bankTotal)}
+                {formatCurrency(
+                  summary.institutionGroups.reduce(
+                    (sum, g) => sum + g.assetTotalTwd,
+                    0,
+                  ),
+                )}
               </strong>
             </div>
             {#each summary.institutionGroups as group (group.key)}

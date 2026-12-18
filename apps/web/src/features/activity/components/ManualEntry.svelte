@@ -101,9 +101,9 @@
         >
       </div>
       <Dialog.Description class="mb-4 text-caption text-subtle"
-        >這筆會更新現金餘額。{transfer
+        >帳戶 · 現金錢包。{transfer
           ? "現金轉入、轉出不計入收支。"
-          : "已同步的消費請勿重複記帳。"}</Dialog.Description
+          : "僅記現金收支，銀行消費由同步帶入。"}</Dialog.Description
       >
       <form onsubmit={save}>
         <fieldset disabled={saving} class="grid min-w-0 grid-cols-2 gap-3">
@@ -117,12 +117,15 @@
             ></label
           >
           <label
-            >日期<input
-              type="date"
-              required
-              max={todayStr()}
-              bind:value={date}
-            /></label
+            >日期<span class="date-field"
+              ><span aria-hidden="true">{date.replaceAll("-", "/")}</span><input
+                aria-label="日期"
+                type="date"
+                required
+                max={todayStr()}
+                bind:value={date}
+              /></span
+            ></label
           >
           <label class="col-span-2"
             >金額（新台幣）<input
@@ -178,6 +181,7 @@
     min-width: 0;
     font-size: 0.875rem;
   }
+  .date-field,
   input,
   select {
     display: block;
@@ -190,5 +194,39 @@
     padding: 0 0.625rem;
     font-size: 1rem;
     color: var(--color-ink);
+  }
+  /* iOS 的日期欄位有固有寬度，改由外層負責排版，整格仍可開啟原生選擇器。 */
+  .date-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(0.875rem, 4vw, 1rem);
+    white-space: nowrap;
+  }
+  .date-field:focus-within {
+    outline: 2px solid var(--color-steel);
+  }
+  .date-field input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .date-field input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+  }
+  @media (max-width: 340px) {
+    fieldset > label {
+      grid-column: 1/-1;
+    }
   }
 </style>

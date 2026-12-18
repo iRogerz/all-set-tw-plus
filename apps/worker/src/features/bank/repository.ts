@@ -41,6 +41,10 @@ const bankTransactionColumns = {
   accountId: sql<string>`${txn.accountId}`.as("accountId"),
   accountSourceId: sql<string>`${account.sourceId}`.as("accountSourceId"),
   accountName: sql<string>`${account.accountName}`.as("accountName"),
+  cashWithdrawal:
+    sql<number>`EXISTS (SELECT 1 FROM cash_atm_entries e WHERE e.transaction_id=${txn.id})`
+      .mapWith(Boolean)
+      .as("cashWithdrawal"),
   cardLast4: sql<string | null>`${txn.cardLast4}`.as("cardLast4"),
   cardName: sql<string | null>`${txn.cardName}`.as("cardName"),
   institutionName: sql<string>`${account.institutionName}`.as(
@@ -114,6 +118,7 @@ export type BankTransactionPageRow = {
   status: "pending" | "posted";
   effectiveDate: string;
   updatedAt: string;
+  cashWithdrawal?: boolean;
   calculationPreference: number | null;
   note?: string | null;
   transferPeerId?: string | null;

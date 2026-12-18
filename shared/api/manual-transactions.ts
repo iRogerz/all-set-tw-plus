@@ -49,3 +49,11 @@ export interface ManualTransactionsResponse {
 export interface ManualTransactionDeleteResponse {
   balance: number;
 }
+
+export interface CashRuleRequest {
+  accountId: string;
+  enabled: boolean;
+}
+export interface CashRulesResponse {
+  accountIds: string[];
+}

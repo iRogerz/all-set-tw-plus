@@ -85,7 +85,10 @@
               <span aria-hidden="true">·</span>
             {/if}
             <span class="truncate"
-              >{item.institutionName ?? sourceLabel(item)}{item.accountName
+              >{item.cashWithdrawal
+                ? "已轉入現金錢包 · "
+                : ""}{item.institutionName ??
+                sourceLabel(item)}{item.accountName
                 ? ` · ${item.accountName}`
                 : ""}</span
             >

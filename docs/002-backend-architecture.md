@@ -435,9 +435,9 @@ Managed OAuth 設定與客戶端連線步驟見 [AI 助理連線指南](006-mcp.
 
 ### 手動記錄的現金帳戶
 
-銀行與發票抓不到的現金收支由 `features/manual-transactions` 寫入。入口只有 `POST /api/manual-transactions`（MCP 的 `record_manual_transactions` 也呼叫它）與 `DELETE /api/manual-transactions/:id`；網頁版可新增與刪除現金交易。
+銀行與發票抓不到的現金收支由 `features/manual-transactions` 寫入。手動交易入口為 `POST /api/manual-transactions`（MCP 的 `record_manual_transactions` 也呼叫它）與 `DELETE /api/manual-transactions/:id`；網頁版可新增與刪除現金交易。
 
-- **資料模型**：不新增資料表。現金是一般的 `bank_accounts` 列（`id = manual:cash`、`connector_id = manual`、`account_type = stored_value`、TWD），第一次寫入時才建立。`manual` 不在 connector catalog 中，常數位於 `shared/api/manual-transactions.ts`，判斷手動記錄一律比對 `connector_id`。這個帳戶照常出現在資產、總覽與淨值，`stored_value` 本來就不是扣款帳戶候選。
+- **資料模型**：現金是一般的 `bank_accounts` 列（`id = manual:cash`、`connector_id = manual`、`account_type = stored_value`、TWD），第一次寫入時才建立。`manual` 不在 connector catalog 中，常數位於 `shared/api/manual-transactions.ts`，判斷手動記錄一律比對 `connector_id`。這個帳戶照常出現在資產、總覽與淨值，`stored_value` 本來就不是扣款帳戶候選。
 - **交易**：寫入 `bank_transactions`，`source_id` 為呼叫端的 `externalId`（省略時為 UUID），`id` 為 `manual:<source_id>`。既有的 `UNIQUE (connector_id, account_id, source_id)` 讓相同 `externalId` 重送時更新同一筆；`raw_payload` 只保存 `type`。
 - **餘額**：沒有獨立來源。每次寫入或刪除，都在同一個 D1 batch 最後重建這個帳戶的 `bank_balance_snapshots`：每個有記錄的日期一列，餘額為到當天為止的累計，因此補記過去日期或重建歷史淨值時也讀得到當時的現金；記錄全部刪除後保留一列 0。帶 `balance` 時由 SQL 算出差額並補一筆「餘額調整」，差額為 0 時不寫入。這些 statement 需要原子性與 set-based 的 `INSERT ... SELECT`，因此使用原生 SQL。
 
@@ -451,7 +451,11 @@ Managed OAuth 設定與客戶端連線步驟見 [AI 助理連線指南](006-mcp.
 | `transfer_out` | 負   | 1（排除）               | 參與，例如把現金存入銀行       |
 | 餘額調整       | 差額 | 1，並手動分類為「轉帳」 | 不參與（手動分類擋下配對）     |
 
-ATM 提款因此不會和之後的現金支出重複計算：現金轉入與銀行提款配成 `auto_transfer`，兩邊都不計入收支。沒有配到時（例如跨日），現金這一側仍排除，銀行那一側維持原本的計算方式，由使用者自行排除。
+`GET /api/cash-rules` 與 `PUT /api/cash-rules` 讀取及設定個別台幣活存帳戶的提款規則。`cash_atm_rules` 預設為空。啟用後由觸發器處理台北啟用日以後（含當日）的新入帳及待入帳轉正式交易，僅限符合清單、整百元且沒有既有轉帳關聯的提款。`cash_atm_entries` 以銀行交易 ID 去重，停用保留已轉入的款項。交易不另複製，原提款預設視為轉帳並排除收支。刪除原始資料時連帶移除該筆轉入。
+
+`cash_ledger` 合併手動記錄及提款的相反金額。同日同額的手動轉入視為已登錄的提款，按筆數一對一抵銷。手動寫入和銀行同步透過 `cash_snapshot_refresh` 在原交易內重建餘額，校正金額也使用同一份帳。若同額手動轉入另有來源，可用錢包校正實際餘額。
+
+未開啟規則時沿用既有配對方式。現金轉入與銀行提款配成 `auto_transfer`，兩邊都不計入收支。沒有配到時（例如跨日），現金這一側仍排除，銀行那一側維持原本的計算方式，由使用者自行排除。
 
 - **分類**：`categoryId` 只適用於收支，寫入 `classification_overrides`；省略時走一般規則。現金移動會移除既有的手動分類，否則會擋下互轉配對。分類不存在時回 `CATEGORY_NOT_FOUND`（404），整批不寫入。
 - **刪除**：只作用於 `connector_id = manual` 的交易，其他回 `MANUAL_TRANSACTION_NOT_FOUND`（404）。同一個 batch 先移除分類覆寫、AI 分類與交易偏好；已連結的發票配對刪除（發票回到自動配對），「保持分開」的決定保留但清掉交易引用；最後刪除交易並重算餘額。

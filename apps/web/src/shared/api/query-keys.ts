@@ -23,6 +23,7 @@ export const queryKeys = {
   invoiceMatchingRules: ["invoice-matching-rules"] as const,
   invoiceTransactionMappingsRange: (from: string, to: string) =>
     ["invoice-transaction-mappings", "range", from, to] as const,
+  cashRules: ["cash-rules"] as const,
   manualAssets: ["manualAssets"] as const,
   exchangeRates: ["exchange-rates"] as const,
   exchangeRateCurrencies: ["exchange-rates", "currencies"] as const,

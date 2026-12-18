@@ -1,3 +1,7 @@
+import {
+  listCashRules,
+  setCashRule,
+} from "../../../src/features/manual-transactions/repository";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MANUAL_ACCOUNT_ID,
@@ -364,3 +368,109 @@ describe("手動記錄的現金帳戶（隔離 D1）", () => {
     );
   });
 });
+
+it("提款規則只處理啟用後的新提款，重送、修正、停用與刪除不重算收支", async () => {
+  const h = await createTestD1();
+  const db = h.binding;
+  try {
+    await db
+      .prepare(
+        "INSERT INTO bank_accounts(id,connector_id,source_id,account_type,currency,created_at,updated_at) VALUES ('a','test','a','savings','TWD','2026','2026'),('b','test','b','checking','TWD','2026','2026')",
+      )
+      .run();
+    const today = (await db
+      .prepare("SELECT date('now','+8 hours') d")
+      .first<string>("d"))!;
+    const add = (
+      id: string,
+      text = "ATM提款",
+      amount = -1000,
+      account = "a",
+      status = "posted",
+      date = today,
+    ) =>
+      db
+        .prepare(
+          `INSERT INTO bank_transactions(id,connector_id,account_id,source_id,posted_date,amount,currency,description,status,created_at,updated_at)
+ VALUES (?1,'test',?2,?1,?3,?4,'TWD',?5,?6,'2026','2026') ON CONFLICT(connector_id, account_id, source_id) DO UPDATE SET amount=excluded.amount,status=excluded.status`,
+        )
+        .bind(id, account, date, amount, text, status)
+        .run();
+    const cash = async () =>
+      (await getBankAccounts(db)).find((a) => a.id === MANUAL_ACCOUNT_ID)
+        ?.balance;
+    expect(await listCashRules(db)).toEqual({ accountIds: [] });
+    await add("old");
+    expect(await setCashRule(db, "a", true)).toBe(true);
+    expect(await setCashRule(db, "invalid", true)).toBe(false);
+    await add("old");
+    await add("other", "ATM提款", -1000, "b");
+    await add("fee", "ATM提款手續費", -5);
+    await add("x", "ATM轉帳");
+    await add("backfill", "ATM提款", -500, "a", "posted", "2020-01-01");
+    await add("pending", "ATM提款", -300, "a", "pending");
+    expect(await cash()).toBeUndefined();
+    await add("one");
+    await add("one");
+    expect(await cash()).toBe(1000);
+    const range = await getBankRange(db, {
+      from: today,
+      to: new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10),
+    });
+    expect(range.transactions.find((t) => t.id === "one")).toMatchObject({
+      cashWithdrawal: true,
+      excludedFromCalculation: true,
+      classification: { categoryId: "transfer" },
+    });
+    expect(
+      range.transactions.filter((t) => t.connectorId === "manual"),
+    ).toHaveLength(0);
+    await add("pending", "ATM提款", -300);
+    await add("two");
+    expect(await cash()).toBe(2300);
+    await add("two", "ATM提款", -1500);
+    expect(await cash()).toBe(2800);
+    const spent = await recordManualTransactions(db, {
+      transactions: [
+        { type: "expense", date: today, amount: 120, description: "午餐" },
+      ],
+    });
+    expect(spent.balance).toBe(2680);
+    const manual = await recordManualTransactions(db, {
+      transactions: [
+        {
+          type: "transfer_in",
+          date: today,
+          amount: 700,
+          description: "已記提款",
+        },
+      ],
+    });
+    await add("manual", "ATM提款", -700);
+    expect(await cash()).toBe(manual.balance);
+    await add("manual2", "ATM提款", -700);
+    expect(await cash()).toBe(4080);
+    await recordManualTransactions(db, {
+      transactions: [
+        {
+          type: "transfer_in",
+          date: today,
+          amount: 700,
+          description: "同額第二次提款",
+        },
+      ],
+    });
+    expect(await cash()).toBe(4080);
+    await setCashRule(db, "a", false);
+    await add("off");
+    expect(await cash()).toBe(4080);
+    await db.prepare("DELETE FROM bank_transactions WHERE id='one'").run();
+    expect(await cash()).toBe(3080);
+    expect(
+      (await recordManualTransactions(db, { balance: 2000 })).adjustment
+        ?.amount,
+    ).toBe(-1080);
+  } finally {
+    await h.mf.dispose();
+  }
+}, 90000);

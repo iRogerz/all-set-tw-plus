@@ -2119,6 +2119,17 @@ test("明細新增現金交易，保留備註與重試識別碼", async ({ page 
   await page.goto("/#/activity");
   await page.getByRole("button", { name: "手動新增明細" }).click();
   const dialog = page.getByRole("dialog", { name: "手動記帳" });
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const date = dialog.getByLabel("日期", { exact: true });
+    await date.fill("2026-01-09");
+    await expect(dialog.getByText("2026/01/09")).toBeVisible();
+    const bounds = await date.boundingBox();
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width - 16);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  }
   await dialog.getByLabel("金額").fill("123");
   await dialog.getByLabel("項目").fill("現金午餐");
   await dialog.getByLabel("備註").fill("#旅遊");

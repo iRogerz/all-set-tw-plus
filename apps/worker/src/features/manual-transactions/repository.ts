@@ -1,7 +1,6 @@
 import { MANUAL_ACCOUNT_ID, MANUAL_CONNECTOR_ID } from "@taiwan-fin-hub/shared";
 
 const ACCOUNT_SOURCE_ID = "cash";
-const BALANCE_SNAPSHOT_ID = `${MANUAL_ACCOUNT_ID}:balance`;
 const OVERRIDE_TARGET_TYPE = "bank_transaction";
 
 export type ManualTransactionRow = {
@@ -68,7 +67,7 @@ export async function writeManualTransactions(
       ),
     ...rows.flatMap((row) => transactionStatements(db, row, now)),
     ...(adjustment ? adjustmentStatements(db, adjustment, now) : []),
-    ...balanceSnapshotStatements(db, now),
+    db.prepare("INSERT INTO cash_snapshot_refresh(request) VALUES (1)"),
     balanceQuery(db),
     db
       .prepare(`SELECT amount FROM bank_transactions WHERE id = ?`)
@@ -158,7 +157,7 @@ function adjustmentStatements(
          SELECT ?, ?, ?, ?, ?, diff, 'TWD', '餘額調整', '{"type":"adjustment"}', 'posted', ?, ?
          FROM (
            SELECT ? - COALESCE(SUM(amount), 0) AS diff
-           FROM bank_transactions WHERE account_id = ?
+           FROM cash_ledger
          )
          WHERE diff <> 0`,
       )
@@ -171,7 +170,6 @@ function adjustmentStatements(
         now,
         now,
         adjustment.target,
-        MANUAL_ACCOUNT_ID,
       ),
     db
       .prepare(
@@ -240,7 +238,7 @@ export async function deleteManualTransaction(
         `DELETE FROM bank_transactions WHERE id = ? AND connector_id = ?`,
       )
       .bind(id, MANUAL_CONNECTOR_ID),
-    ...balanceSnapshotStatements(db, now),
+    db.prepare("INSERT INTO cash_snapshot_refresh(request) VALUES (1)"),
     balanceQuery(db),
   ]);
   return results.at(-1)?.results[0]?.balance ?? 0;
@@ -281,54 +279,6 @@ function deleteOverrideStatement(db: D1Database, transactionId: string) {
     .bind(OVERRIDE_TARGET_TYPE, transactionId);
 }
 
-/**
- * 每個有記錄的日期各一列快照，餘額是到當天為止的累計，
- * 補記過去日期或重建歷史淨值時，各日期才讀得到當時的現金。
- */
-function balanceSnapshotStatements(db: D1Database, now: string) {
-  const columns = `id, connector_id, account_id, source_id, balance, currency, as_of_at, created_at, updated_at`;
-  return [
-    db
-      .prepare(`DELETE FROM bank_balance_snapshots WHERE account_id = ?`)
-      .bind(MANUAL_ACCOUNT_ID),
-    db
-      .prepare(
-        `INSERT INTO bank_balance_snapshots (${columns})
-         SELECT ? || ':' || posted_date, ?, ?, ? || ':' || posted_date,
-           SUM(SUM(amount)) OVER (ORDER BY posted_date), 'TWD',
-           posted_date || 'T00:00:00.000Z', ?, ?
-         FROM bank_transactions WHERE account_id = ?
-         GROUP BY posted_date`,
-      )
-      .bind(
-        BALANCE_SNAPSHOT_ID,
-        MANUAL_CONNECTOR_ID,
-        MANUAL_ACCOUNT_ID,
-        ACCOUNT_SOURCE_ID,
-        now,
-        now,
-        MANUAL_ACCOUNT_ID,
-      ),
-    // 記錄全數刪除後，帳戶仍顯示 0 而不是沒有餘額。
-    db
-      .prepare(
-        `INSERT INTO bank_balance_snapshots (${columns})
-         SELECT ?, ?, ?, ?, 0, 'TWD', ?, ?, ?
-         WHERE NOT EXISTS (SELECT 1 FROM bank_transactions WHERE account_id = ?)`,
-      )
-      .bind(
-        BALANCE_SNAPSHOT_ID,
-        MANUAL_CONNECTOR_ID,
-        MANUAL_ACCOUNT_ID,
-        ACCOUNT_SOURCE_ID,
-        now,
-        now,
-        now,
-        MANUAL_ACCOUNT_ID,
-      ),
-  ];
-}
-
 function balanceQuery(db: D1Database) {
   return db
     .prepare(
@@ -336,4 +286,35 @@ function balanceQuery(db: D1Database) {
        ORDER BY as_of_at DESC LIMIT 1`,
     )
     .bind(MANUAL_ACCOUNT_ID);
+}
+
+export async function listCashRules(db: D1Database) {
+  const rows = await db
+    .prepare("SELECT account_id FROM cash_atm_rules ORDER BY account_id")
+    .all<{ account_id: string }>();
+  return { accountIds: rows.results.map((r) => r.account_id) };
+}
+export async function setCashRule(
+  db: D1Database,
+  accountId: string,
+  enabled: boolean,
+) {
+  if (!enabled) {
+    await db
+      .prepare("DELETE FROM cash_atm_rules WHERE account_id=?")
+      .bind(accountId)
+      .run();
+    return true;
+  }
+  const result = await db
+    .prepare(
+      `INSERT INTO cash_atm_rules(account_id,start_date)
+ SELECT id,date('now','+8 hours') FROM bank_accounts
+ WHERE id=? AND currency='TWD' AND account_type IN ('savings','checking','deposit') AND connector_id<>'manual' AND inactive_at IS NULL AND canonical_account_id IS NULL
+ AND NOT EXISTS (SELECT 1 FROM bank_unlinked_periods u WHERE u.connector_id=bank_accounts.connector_id AND u.end_date IS NULL)
+ ON CONFLICT(account_id) DO UPDATE SET start_date=cash_atm_rules.start_date`,
+    )
+    .bind(accountId)
+    .run();
+  return result.meta.changes > 0;
 }
