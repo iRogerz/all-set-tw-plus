@@ -168,6 +168,15 @@ test("Workers Builds 以官方 main 最新版本建置，不修改部署 reposit
     ]);
     assert.equal(git(origin, "rev-parse", "main"), deployed);
 
+    // 一鍵部署可能省略 workflows，Plus 仍須使用現在的版本。
+    rmSync(npmLog);
+    const custom = path.join(root, "custom");
+    git(root, "clone", "--quiet", origin, custom);
+    write(custom, "deploy/community.md", "# Plus\n");
+    main(custom, environment, upstream);
+    assert.equal(git(custom, "rev-parse", "HEAD"), deployed);
+    assert.equal(readFileSync(npmLog, "utf8").trim(), "run build repository");
+
     // 已有 .github/workflows（例如安裝同步 workflow）時照舊建置目前檔案。
     rmSync(npmLog);
     const synced = path.join(root, "synced");

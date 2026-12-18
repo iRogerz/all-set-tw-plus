@@ -131,11 +131,13 @@ Cloudflare Access 預設可能使用 Email OTP。如要限定 Cloudflare 帳號�
 
 ## 版本更新
 
-一般部署只要在 Cloudflare 重新部署（Retry build）即可取得官方最新版本，GitHub repository 不需要任何變更。想每天自動更新，或修改過程式碼、需要保留修改的部署，可改用[同步 workflow](#同步-workflow選用)。
+**Plus 版**保留 `deploy/community.md`，會直接建置所選提交。Retry build 不會取得官方新版。請參閱 [Plus 更新方式](../deploy/community.md)。以下重新部署說明適用於未含此標記的官方版本。
+
+官方一般部署只要在 Cloudflare 重新部署（Retry build）即可取得官方最新版本，GitHub repository 不需要任何變更。想每天自動更新，或修改過程式碼、需要保留修改的部署，可改用[同步 workflow](#同步-workflow選用)。
 
 ### 重新部署取得最新版本
 
-Build command `npm run build` 執行 `scripts/cloudflare-build.mjs`。在 Workers Builds（`WORKERS_CI=1`）中，且 repository 沒有 `.github/workflows` 時，會：
+Build command `npm run build` 執行 `scripts/cloudflare-build.mjs`。在 Workers Builds（`WORKERS_CI=1`）中，且 repository 同時缺少 `deploy/community.md` 和 `.github/workflows` 時，會：
 
 1. 以 `git fetch --depth=1` 取得 `TedLin1993/all-set-tw` 的最新 `main`，並將這次 build 的 checkout 重設為該版本。只影響建置環境的暫存檔案，不會推送到部署 repository。
 2. 保留部署 repository 的 Worker 名稱。部署時從該 Worker 的線上 bindings 取得 D1 與 Queue。

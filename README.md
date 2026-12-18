@@ -121,9 +121,11 @@
 
 ### 步驟一：一鍵部署
 
+這是基於 [不用記帳](https://github.com/TedLin1993/all-set-tw) 的 Plus 版，包含客製介面、投資分析、活動標籤與現金錢包。若要自行開發，請先看 [Fork 與更新方式](deploy/community.md)。
+
 點擊下方按鈕。Cloudflare 會在你的 GitHub 帳號建立新的 repository、自動建立 D1 Database，並部署至 Cloudflare Workers：
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/TedLin1993/all-set-tw)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/iRogerz/all-set-tw-plus)
 
 首次使用時，依畫面透過 **Git account → New Github Connection → Install & Authorize** 授權 Cloudflare 存取 GitHub。
 

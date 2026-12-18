@@ -1,7 +1,7 @@
 // `npm run build` 的入口。
 //
 // Deploy to Cloudflare 建立的 repository 不會自動取得新版本。在 Workers Builds 中，
-// 本 script 會先把建置目錄換成官方 main 的最新版本，再執行該版本的 `build:app`；
+// 未保留 Plus 版本標記或 workflow 的官方部署會先把建置目錄換成官方 main 的最新版本，再執行該版本的 `build:app`；
 // 使用者只要在 Cloudflare 重新部署即可更新，GitHub repository 本身不會被修改。
 //
 // 舊版部署可在 Build command 以 curl 下載本檔執行，因此只能使用 Node 內建模組，
@@ -37,6 +37,7 @@ export function shouldUseLatestUpstream(directory, environment = process.env) {
   // fork 或已安裝同步 workflow，由 repository 自己管理版本，照舊建置目前檔案。
   return (
     environment.WORKERS_CI === "1" &&
+    !existsSync(join(directory, "deploy", "community.md")) &&
     !existsSync(join(directory, ".github", "workflows"))
   );
 }
@@ -166,7 +167,7 @@ export function main(
     npm("ci");
     buildEnvironment[UPDATE_METHOD_VARIABLE] = "cloudflare";
   } else if (environment.WORKERS_CI === "1") {
-    console.log("[build] repository 含 .github/workflows，使用目前檔案建置。");
+    console.log("[build] 使用 repository 目前檔案建置。");
     buildEnvironment[UPDATE_METHOD_VARIABLE] = "repository";
   }
 
