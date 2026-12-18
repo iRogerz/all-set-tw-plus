@@ -40,7 +40,22 @@
     | { key: "crypto"; kind: "crypto"; label: "加密貨幣" }
     | { key: "manual-assets"; kind: "manual-assets"; label: "其他資產" };
 
-  let { api }: { api: ApiClient } = $props();
+  import {
+    connectorList,
+    type ConnectorId,
+    EMPTY_INVESTMENT_SOURCE_ID,
+  } from "@taiwan-fin-hub/shared";
+  import AddSourceDialog from "../settings/components/AddSourceDialog.svelte";
+  import { groupSourcesByStatus } from "../settings/model/sources";
+  let {
+    api,
+    assetPicker = $bindable(false),
+    onPick,
+  }: {
+    api: ApiClient;
+    assetPicker?: boolean;
+    onPick: (id: ConnectorId) => void;
+  } = $props();
 
   const bank = createQuery(() => bankAccountsQuery(() => api));
   const bills = createQuery(() => creditCardBillsQuery(() => api));
@@ -50,11 +65,18 @@
   const sync = createAssetSync(() => api);
   const rates = createQuery(() => exchangeRatesQuery(() => api));
 
+  const available = $derived(
+    groupSourcesByStatus(connectorList, sync.jobs.data ?? []).available,
+  );
   const visibleAccounts = $derived(sync.currentAccounts(bank.data ?? []));
   const summary = $derived(
     calculateAssetSummary({
       bank: { accounts: visibleAccounts, transactions: [] },
-      investments: investments.data ?? [],
+      investments: (investments.data ?? []).filter(
+        (row) =>
+          row.sourceId !== EMPTY_INVESTMENT_SOURCE_ID &&
+          !row.sourceId.startsWith(EMPTY_INVESTMENT_SOURCE_ID + ":"),
+      ),
       manualAssets: manual.data ?? [],
       rates: rates.data,
     }),
@@ -196,6 +218,13 @@
   }
 </script>
 
+<AddSourceDialog
+  bind:open={assetPicker}
+  sources={available}
+  connectedCount={connectorList.length - available.length}
+  onSelect={onPick}
+  onSelectedClose={() => {}}
+/>
 {#if loading}
   <FinanceSkeleton layout="assets" label="載入資產清冊中" />
 {:else if failed}
@@ -230,12 +259,19 @@
     />
 
     <CashWallet {api} accounts={visibleAccounts} />
-    {#if ledgerItems.length === 0 && !visibleAccounts.length}
-      <EmptyState
-        title="尚無資產資料"
-        body="完成資料來源同步，或新增一筆其他資產後即可在此查看。"
+    {#if !manual.data?.length}
+      <button
+        class="min-h-11 justify-self-center rounded-full px-4 text-sm font-semibold text-steel hover:bg-steel/5"
+        onclick={() => otherAssets?.openAdd()}>＋ 新增資產</button
+      >
+      <ManualAssets
+        bind:this={otherAssets}
+        {api}
+        variant="embedded"
+        hideSummary
       />
-    {:else if ledgerItems.length}
+    {/if}
+    {#if ledgerItems.length}
       <section
         bind:this={desktopLedger}
         class="hidden overflow-hidden rounded-xl bg-card h-[620px] min-w-0 grid-cols-[minmax(320px,0.9fr)_minmax(360px,1.1fr)] border-t border-ink/10 xl:grid"
@@ -271,7 +307,7 @@
                 >
                   <BrandIcon source={group.key} />
                   <span class="min-w-0">
-                    <strong class="block truncate text-sm">
+                    <strong class="block truncate text-base">
                       {group.institution}
                     </strong>
                     <small class="mt-1 block truncate text-caption text-subtle">
@@ -283,7 +319,7 @@
                     </small>
                   </span>
                   <span class="text-right">
-                    <strong class="block text-sm tabular-nums text-steel">
+                    <strong class="block text-base tabular-nums text-steel">
                       {group.accounts.length
                         ? formatCurrency(group.assetTotalTwd)
                         : "—"}
@@ -439,60 +475,54 @@
                   : "border-b border-ink/8 last:border-b-0"}
               >
                 <button
-                  class="grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+                  class="grid min-h-[76px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
                   type="button"
                   aria-expanded={mobileExpandedKey === group.key}
                   onclick={() => toggleMobile(group.key)}
                 >
                   <BrandIcon source={group.key} />
                   <span class="min-w-0">
-                    <strong class="block truncate text-sm">
-                      {group.institution}
-                    </strong>
-                    <small class="mt-1 block truncate text-caption text-subtle">
-                      {group.depositAccountCount} 帳戶 · {group.loans.length} 貸款
-                      ·
-                      {group.cardAccountCount}
-                      信用卡帳戶{group.foreignCurrencies.length
-                        ? ` · 含 ${group.foreignCurrencies.join("、")}`
-                        : ""}
-                    </small>
-                  </span>
-                  <span class="text-right">
-                    <strong class="block text-sm tabular-nums text-steel">
-                      {group.accounts.length
-                        ? formatCurrency(group.assetTotalTwd)
-                        : "—"}
-                    </strong>
-                    <small
-                      class={`mt-1 block text-caption tabular-nums ${group.cards.length || group.loans.length ? "text-coral" : "text-subtle"}`}
+                    <strong class="block truncate text-base"
+                      >{group.institution}</strong
                     >
-                      {#if group.cards.length && group.loans.length}
-                        {group.hasUnknownCardBalance
+                    <small class="mt-1 block text-sm text-subtle"
+                      >{[
+                        group.depositAccountCount &&
+                          group.depositAccountCount + " 帳戶",
+                        group.cardAccountCount &&
+                          group.cardAccountCount + " 信用卡帳戶",
+                        group.loans.length && group.loans.length + " 貸款",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}</small
+                    >
+                  </span>
+                  <span class="text-right tabular-nums">
+                    {#if group.accounts.length}<strong
+                        class="block text-base text-steel"
+                        >{formatCurrency(group.assetTotalTwd)}</strong
+                      >{/if}
+                    {#if group.cards.length}<span
+                        class="block text-sm text-coral"
+                        >{group.hasUnknownCardBalance
                           ? "信用卡資料不完整"
-                          : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
-                        · {group.hasUnknownLoanBalance
+                          : (group.debtTotalTwd < 0 ? "溢繳 " : "卡債 ") +
+                            formatCurrency(-group.debtTotalTwd)}</span
+                      >{/if}
+                    {#if group.loans.length}<span
+                        class="block text-sm text-coral"
+                        >{group.hasUnknownLoanBalance
                           ? "貸款資料不完整"
-                          : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
-                      {:else if group.loans.length}
-                        {group.hasUnknownLoanBalance
-                          ? "貸款資料不完整"
-                          : `貸款 ${formatCurrency(group.loanDebtTotalTwd)}`}
-                      {:else if group.cards.length}
-                        {group.hasUnknownCardBalance
-                          ? "信用卡資料不完整"
-                          : `${group.debtTotalTwd < 0 ? "溢繳" : "卡債"} ${formatCurrency(-group.debtTotalTwd)}`}
-                      {:else}
-                        無負債帳戶
-                      {/if}
-                    </small>
+                          : "貸款 " +
+                            formatCurrency(group.loanDebtTotalTwd)}</span
+                      >{/if}
                   </span>
                   <ChevronRight
                     class={`size-4 text-subtle transition-transform duration-200 motion-reduce:transition-none ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
                   />
                 </button>
                 <AccountDisclosure expanded={mobileExpandedKey === group.key}>
-                  <div class="border-t border-ink/8 pb-5 pl-4 pt-3">
+                  <div class="border-t border-ink/8 pb-3 px-1 pt-4">
                     <InstitutionDetails
                       {group}
                       bills={bills.data ?? []}
@@ -569,42 +599,45 @@
           </section>
         {/if}
 
-        <section class="finance-panel" aria-labelledby="asset-manual-assets">
-          <div class="flex items-start justify-between gap-3 pb-1">
-            <div class="min-w-0">
-              <h2
-                id="asset-manual-assets"
-                tabindex="-1"
-                class="scroll-mt-24 text-base font-semibold"
-              >
-                其他資產
-              </h2>
-              <p class="mt-1 text-caption text-subtle">
-                {summary.manualCount} 筆 · 估值歷史
-              </p>
+        {#if manual.data?.length}<section
+            class="finance-panel"
+            aria-labelledby="asset-manual-assets"
+          >
+            <div class="flex items-start justify-between gap-3 pb-1">
+              <div class="min-w-0">
+                <h2
+                  id="asset-manual-assets"
+                  tabindex="-1"
+                  class="scroll-mt-24 text-base font-semibold"
+                >
+                  其他資產
+                </h2>
+                <p class="mt-1 text-caption text-subtle">
+                  {summary.manualCount} 筆 · 估值歷史
+                </p>
+              </div>
+              <div class="shrink-0 text-right">
+                <strong
+                  class="text-lg font-medium tracking-tight tabular-nums text-moss"
+                >
+                  {formatCurrency(summary.manualTotal)}
+                </strong>
+                <button
+                  type="button"
+                  class="mt-1 block w-full text-sm font-medium text-steel hover:text-steel/80"
+                  onclick={() => otherAssets?.openAdd()}
+                >
+                  新增資產
+                </button>
+              </div>
             </div>
-            <div class="shrink-0 text-right">
-              <strong
-                class="text-lg font-medium tracking-tight tabular-nums text-moss"
-              >
-                {formatCurrency(summary.manualTotal)}
-              </strong>
-              <button
-                type="button"
-                class="mt-1 block w-full text-sm font-medium text-steel hover:text-steel/80"
-                onclick={() => otherAssets?.openAdd()}
-              >
-                新增資產
-              </button>
-            </div>
-          </div>
-          <ManualAssets
-            bind:this={otherAssets}
-            {api}
-            variant="embedded"
-            hideSummary={true}
-          />
-        </section>
+            <ManualAssets
+              bind:this={otherAssets}
+              {api}
+              variant="embedded"
+              hideSummary={true}
+            />
+          </section>{/if}
       </section>
     {/if}
   </div>

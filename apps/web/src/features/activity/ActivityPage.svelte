@@ -1899,7 +1899,6 @@
     </section>
     {#if investmentView}
       <InvestmentReport
-        {api}
         bind:selectedAsset
         items={rawItems}
         from={periodFrom}

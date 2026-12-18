@@ -30,22 +30,22 @@
     <div>
       <button
         type="button"
-        class="grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+        class="grid min-h-[76px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
         aria-expanded={expanded}
         onclick={() =>
           expanded ? openSources.delete(key) : openSources.add(key)}
       >
         <BrandIcon source={group.key} />
         <span class="min-w-0">
-          <strong class="block truncate text-sm">{group.label}</strong>
-          <small class="mt-1 block text-caption text-subtle">
+          <strong class="block truncate text-base">{group.label}</strong>
+          <small class="mt-1 block text-sm text-subtle">
             {group.visibleCount} 筆持倉{group.hiddenCount
               ? " · 另有 " + group.hiddenCount + " 筆小額"
               : ""}
           </small>
         </span>
         <strong
-          class="text-right text-sm tabular-nums {group.totalTwd < 0
+          class="text-right text-base tabular-nums {group.totalTwd < 0
             ? 'text-coral'
             : 'text-steel'}">{formatCurrency(group.totalTwd)}</strong
         >

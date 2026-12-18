@@ -342,208 +342,219 @@
         </div>
       </div>
     {/if}
-    <Card class="border-0 bg-transparent shadow-none">
-      {#if !hideSummary}
-        <CardHeader class={variant === "embedded" ? "px-4" : ""}
-          ><h2 class="text-lg font-semibold">
-            {variant === "embedded" ? "資產與估值" : "資產清單"}
-          </h2></CardHeader
-        >
-      {/if}
-      <CardContent class="p-0">
-        <div class="divide-y divide-ink/8">
-          {#if (assets.data ?? []).length === 0}
-            <p class="p-8 text-center text-sm text-subtle">尚無其他資產。</p>
-          {:else}
-            {#snippet assetRow(asset: ManualAssetRow)}
-              {@const expanded = expandedAssetId === asset.id}
-              <div class={hideSummary ? "" : "px-5 py-4"}>
-                <button
-                  class="grid min-h-[72px] w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 py-2 text-left transition hover:bg-ink/3"
-                  onclick={() => toggleHistory(asset.id)}
-                  aria-expanded={expanded}
-                  aria-label={`${asset.name}，估值歷史`}
-                >
-                  <span class="min-w-0">
-                    <strong class="block truncate text-sm">{asset.name}</strong>
-                    <small class="mt-1 block truncate text-caption text-subtle">
-                      {categories[asset.category as keyof typeof categories] ??
-                        asset.category} · {asset.currency} · {asset.date
-                        ? formatDate(asset.date)
-                        : "尚未估值"}
-                    </small>
-                    {#if asset.note && !expanded}
-                      <small
-                        class="mt-1 line-clamp-2 text-caption break-words whitespace-pre-line text-subtle"
-                      >
-                        {asset.note}
-                      </small>
-                    {/if}
-                  </span>
-                  <strong class="text-sm font-medium tabular-nums">
-                    {formatCurrency(asset.value ?? 0, asset.currency)}
-                  </strong>
-                  <ChevronRight
-                    class={`size-4 text-subtle transition ${expanded ? "rotate-90" : ""}`}
-                  />
-                </button>
-                {#if expanded}
-                  <div
-                    data-block-auto-reload={hasAmount(historyValue) ||
-                    editingHistoryDate !== null
-                      ? ""
-                      : undefined}
-                    class="mt-2 rounded-lg bg-paper/70 p-3"
+    {#if !hideSummary || assets.data?.length}<Card
+        class="border-0 bg-transparent shadow-none"
+      >
+        {#if !hideSummary}
+          <CardHeader class={variant === "embedded" ? "px-4" : ""}
+            ><h2 class="text-lg font-semibold">
+              {variant === "embedded" ? "資產與估值" : "資產清單"}
+            </h2></CardHeader
+          >
+        {/if}
+        <CardContent class="p-0">
+          <div class="divide-y divide-ink/8">
+            {#if (assets.data ?? []).length === 0}
+              <p class="p-8 text-center text-sm text-subtle">尚無其他資產。</p>
+            {:else}
+              {#snippet assetRow(asset: ManualAssetRow)}
+                {@const expanded = expandedAssetId === asset.id}
+                <div class={hideSummary ? "" : "px-5 py-4"}>
+                  <button
+                    class="grid min-h-[72px] w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 py-2 text-left transition hover:bg-ink/3"
+                    onclick={() => toggleHistory(asset.id)}
+                    aria-expanded={expanded}
+                    aria-label={`${asset.name}，估值歷史`}
                   >
-                    {#if asset.note}
-                      <p
-                        class="mb-3 border-b border-ink/8 pb-3 text-sm leading-6 break-words whitespace-pre-line text-subtle"
+                    <span class="min-w-0">
+                      <strong class="block truncate text-sm"
+                        >{asset.name}</strong
                       >
-                        {asset.note}
-                      </p>
-                    {/if}
-                    <div class="flex flex-wrap items-end gap-2">
-                      <label class="grid gap-1 text-caption text-subtle"
-                        >估值（{asset.currency}）<Input
-                          class="w-32"
-                          type="number"
-                          inputmode="decimal"
-                          bind:value={historyValue}
-                        /></label
-                      ><label class="grid gap-1 text-caption text-subtle"
-                        >日期<Input
-                          type="date"
-                          bind:value={historyDate}
-                        /></label
-                      ><Button
-                        disabled={!hasAmount(historyValue) ||
-                          addHistory.isPending}
-                        onclick={() =>
-                          addHistory.mutate({
-                            assetId: asset.id,
-                            value: Number(historyValue),
-                            date: historyDate,
-                          })}>更新估值</Button
+                      <small
+                        class="mt-1 block truncate text-caption text-subtle"
                       >
-                    </div>
+                        {categories[
+                          asset.category as keyof typeof categories
+                        ] ?? asset.category} · {asset.currency} · {asset.date
+                          ? formatDate(asset.date)
+                          : "尚未估值"}
+                      </small>
+                      {#if asset.note && !expanded}
+                        <small
+                          class="mt-1 line-clamp-2 text-caption break-words whitespace-pre-line text-subtle"
+                        >
+                          {asset.note}
+                        </small>
+                      {/if}
+                    </span>
+                    <strong class="text-sm font-medium tabular-nums">
+                      {formatCurrency(asset.value ?? 0, asset.currency)}
+                    </strong>
+                    <ChevronRight
+                      class={`size-4 text-subtle transition ${expanded ? "rotate-90" : ""}`}
+                    />
+                  </button>
+                  {#if expanded}
                     <div
-                      class="mt-4 flex items-center justify-between border-t border-ink/8 pt-3"
+                      data-block-auto-reload={hasAmount(historyValue) ||
+                      editingHistoryDate !== null
+                        ? ""
+                        : undefined}
+                      class="mt-2 rounded-lg bg-paper/70 p-3"
                     >
-                      <h3 class="text-sm font-semibold">估值歷史</h3>
-                      <span class="text-caption text-subtle"
-                        >{(history.data ?? []).length} 筆</span
-                      >
-                    </div>
-                    {#if history.isPending}<p class="mt-3 text-sm text-subtle">
-                        載入歷史中…
-                      </p>{:else if (history.data ?? []).length === 0}<p
-                        class="mt-3 text-sm text-subtle"
-                      >
-                        尚無歷史紀錄。
-                      </p>{:else}
-                      <div class="mt-2 divide-y divide-ink/8">
-                        {#each history.data ?? [] as entry (entry.date)}
-                          <div
-                            class="flex items-center justify-between gap-3 py-2 text-sm"
-                          >
-                            <span>{formatDate(entry.date)}</span
-                            >{#if editingHistoryDate === entry.date}<div
-                                class="flex items-center gap-2"
-                              >
-                                <Input
-                                  class="h-8 w-28 px-2 py-1"
-                                  type="number"
-                                  inputmode="decimal"
-                                  bind:value={editingHistoryValue}
-                                /><Button
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={!hasAmount(editingHistoryValue)}
-                                  onclick={() =>
-                                    editHistory.mutate({
-                                      assetId: asset.id,
-                                      value: Number(editingHistoryValue),
-                                      date: entry.date,
-                                    })}>儲存</Button
-                                ><Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onclick={() => (editingHistoryDate = null)}
-                                  >取消</Button
-                                >
-                              </div>{:else}<div class="flex items-center gap-2">
-                                <span class="font-medium tabular-nums"
-                                  >{formatCurrency(
-                                    entry.value,
-                                    asset.currency,
-                                  )}</span
-                                ><Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onclick={() => {
-                                    editingHistoryDate = entry.date;
-                                    editingHistoryValue = String(entry.value);
-                                  }}>編輯</Button
-                                ><Button
-                                  class="text-coral hover:text-coral"
-                                  size="sm"
-                                  variant="ghost"
-                                  onclick={() =>
-                                    requestDeleteHistory(
-                                      asset.id,
-                                      asset.name,
-                                      entry.date,
-                                    )}>刪除</Button
-                                >
-                              </div>{/if}
-                          </div>
-                        {/each}
+                      {#if asset.note}
+                        <p
+                          class="mb-3 border-b border-ink/8 pb-3 text-sm leading-6 break-words whitespace-pre-line text-subtle"
+                        >
+                          {asset.note}
+                        </p>
+                      {/if}
+                      <div class="flex flex-wrap items-end gap-2">
+                        <label class="grid gap-1 text-caption text-subtle"
+                          >估值（{asset.currency}）<Input
+                            class="w-32"
+                            type="number"
+                            inputmode="decimal"
+                            bind:value={historyValue}
+                          /></label
+                        ><label class="grid gap-1 text-caption text-subtle"
+                          >日期<Input
+                            type="date"
+                            bind:value={historyDate}
+                          /></label
+                        ><Button
+                          disabled={!hasAmount(historyValue) ||
+                            addHistory.isPending}
+                          onclick={() =>
+                            addHistory.mutate({
+                              assetId: asset.id,
+                              value: Number(historyValue),
+                              date: historyDate,
+                            })}>更新估值</Button
+                        >
                       </div>
-                    {/if}
-                    <div
-                      class="mt-3 flex items-center justify-between gap-2 border-t border-ink/8 pt-3"
-                    >
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onclick={() => startEdit(asset)}
-                        ><Pencil class="size-4" />編輯資產</Button
-                      ><Button
-                        class="text-coral hover:text-coral"
-                        size="sm"
-                        variant="ghost"
-                        onclick={() => requestDeleteAsset(asset)}
-                        ><Trash2 class="size-4" />刪除資產</Button
+                      <div
+                        class="mt-4 flex items-center justify-between border-t border-ink/8 pt-3"
                       >
+                        <h3 class="text-sm font-semibold">估值歷史</h3>
+                        <span class="text-caption text-subtle"
+                          >{(history.data ?? []).length} 筆</span
+                        >
+                      </div>
+                      {#if history.isPending}<p
+                          class="mt-3 text-sm text-subtle"
+                        >
+                          載入歷史中…
+                        </p>{:else if (history.data ?? []).length === 0}<p
+                          class="mt-3 text-sm text-subtle"
+                        >
+                          尚無歷史紀錄。
+                        </p>{:else}
+                        <div class="mt-2 divide-y divide-ink/8">
+                          {#each history.data ?? [] as entry (entry.date)}
+                            <div
+                              class="flex items-center justify-between gap-3 py-2 text-sm"
+                            >
+                              <span>{formatDate(entry.date)}</span
+                              >{#if editingHistoryDate === entry.date}<div
+                                  class="flex items-center gap-2"
+                                >
+                                  <Input
+                                    class="h-8 w-28 px-2 py-1"
+                                    type="number"
+                                    inputmode="decimal"
+                                    bind:value={editingHistoryValue}
+                                  /><Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={!hasAmount(editingHistoryValue)}
+                                    onclick={() =>
+                                      editHistory.mutate({
+                                        assetId: asset.id,
+                                        value: Number(editingHistoryValue),
+                                        date: entry.date,
+                                      })}>儲存</Button
+                                  ><Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onclick={() => (editingHistoryDate = null)}
+                                    >取消</Button
+                                  >
+                                </div>{:else}<div
+                                  class="flex items-center gap-2"
+                                >
+                                  <span class="font-medium tabular-nums"
+                                    >{formatCurrency(
+                                      entry.value,
+                                      asset.currency,
+                                    )}</span
+                                  ><Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onclick={() => {
+                                      editingHistoryDate = entry.date;
+                                      editingHistoryValue = String(entry.value);
+                                    }}>編輯</Button
+                                  ><Button
+                                    class="text-coral hover:text-coral"
+                                    size="sm"
+                                    variant="ghost"
+                                    onclick={() =>
+                                      requestDeleteHistory(
+                                        asset.id,
+                                        asset.name,
+                                        entry.date,
+                                      )}>刪除</Button
+                                  >
+                                </div>{/if}
+                            </div>
+                          {/each}
+                        </div>
+                      {/if}
+                      <div
+                        class="mt-3 flex items-center justify-between gap-2 border-t border-ink/8 pt-3"
+                      >
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onclick={() => startEdit(asset)}
+                          ><Pencil class="size-4" />編輯資產</Button
+                        ><Button
+                          class="text-coral hover:text-coral"
+                          size="sm"
+                          variant="ghost"
+                          onclick={() => requestDeleteAsset(asset)}
+                          ><Trash2 class="size-4" />刪除資產</Button
+                        >
+                      </div>
                     </div>
-                  </div>
+                  {/if}
+                </div>
+              {/snippet}
+              {#each activeAssets as asset (asset.id)}
+                {@render assetRow(asset)}
+              {/each}
+              {#if settledAssets.length > 0}
+                <button
+                  class={`flex w-full cursor-pointer items-center gap-2 py-3 text-left text-sm text-subtle transition hover:bg-ink/3 ${hideSummary ? "" : "px-5"}`}
+                  aria-expanded={showSettled}
+                  onclick={() => (showSettled = !showSettled)}
+                >
+                  <ChevronRight
+                    class={`size-4 transition ${showSettled ? "rotate-90" : ""}`}
+                  />
+                  已結清（{settledAssets.length}）
+                </button>
+                {#if showSettled}
+                  {#each settledAssets as asset (asset.id)}
+                    {@render assetRow(asset)}
+                  {/each}
                 {/if}
-              </div>
-            {/snippet}
-            {#each activeAssets as asset (asset.id)}
-              {@render assetRow(asset)}
-            {/each}
-            {#if settledAssets.length > 0}
-              <button
-                class={`flex w-full cursor-pointer items-center gap-2 py-3 text-left text-sm text-subtle transition hover:bg-ink/3 ${hideSummary ? "" : "px-5"}`}
-                aria-expanded={showSettled}
-                onclick={() => (showSettled = !showSettled)}
-              >
-                <ChevronRight
-                  class={`size-4 transition ${showSettled ? "rotate-90" : ""}`}
-                />
-                已結清（{settledAssets.length}）
-              </button>
-              {#if showSettled}
-                {#each settledAssets as asset (asset.id)}
-                  {@render assetRow(asset)}
-                {/each}
               {/if}
             {/if}
-          {/if}
-        </div>
-      </CardContent>
-    </Card>
+          </div>
+        </CardContent>
+      </Card>{/if}
     {#if adding || editing}<div
         class="fixed inset-0 z-[70] flex items-end bg-inverse/45 md:items-center md:justify-center md:p-6"
       >

@@ -69,6 +69,39 @@ describe("calculateAssetSummary", () => {
         ?.debtTotalTwd,
     ).toBe(-137);
   });
+  it("銀行提款轉入現金後，資產不變且錢包不重複列在機構中", () => {
+    const summary = calculateAssetSummary({
+      bank: {
+        accounts: [
+          {
+            id: "deposit",
+            connectorId: "esun",
+            sourceId: "deposit",
+            institutionName: "玉山銀行",
+            accountType: "savings",
+            balance: 9000,
+            currency: "TWD",
+          },
+          {
+            id: "manual:cash",
+            connectorId: "manual",
+            sourceId: "cash",
+            institutionName: "手動記錄",
+            accountType: "stored_value",
+            balance: 1000,
+            currency: "TWD",
+          },
+        ],
+        transactions: [],
+      },
+      investments: [],
+      manualAssets: [],
+    });
+    expect(summary.grossAssets).toBe(10000);
+    expect(summary.netWorth).toBe(10000);
+    expect(summary.institutionGroups).toHaveLength(1);
+    expect(summary.institutionGroups[0]?.assetTotalTwd).toBe(9000);
+  });
   it("converts balances and groups accounts and cards by institution", () => {
     const summary = calculateAssetSummary({
       bank: {

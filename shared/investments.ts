@@ -6,9 +6,3 @@ export const INVESTMENT_DUST_THRESHOLD_TWD = 10;
  * 前端據此不列出這一列，改顯示「目前沒有持倉」。
  */
 export const EMPTY_INVESTMENT_SOURCE_ID = "empty";
-
-export interface InvestmentOpening {
-  stock: number;
-  crypto: number;
-  other: number;
-}

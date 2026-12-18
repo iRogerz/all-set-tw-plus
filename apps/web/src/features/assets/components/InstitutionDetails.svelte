@@ -138,33 +138,36 @@
 <div class={compact ? "grid gap-3" : "flex min-h-full flex-col"}>
   {#if !compact}
     <header class="border-b border-ink/10 px-5 py-4">
-      <p class="text-caption font-medium text-subtle">金融機構</p>
+      <p class="text-sm font-medium text-subtle">金融機構</p>
       <h2 class="mt-1 text-xl font-semibold tracking-tight">
         {group.institution}
       </h2>
-      <p class="mt-1 text-caption text-subtle">
-        帳戶與信用卡依各自資料來源顯示
-      </p>
+      <p class="mt-1 text-sm text-subtle">帳戶與信用卡依各自資料來源顯示</p>
     </header>
-    <div class="grid grid-cols-3 gap-4 border-b border-ink/10 px-5 py-4">
+    <div
+      class="grid grid-flow-col auto-cols-fr gap-4 border-b border-ink/10 px-5 py-4"
+    >
+      {#if group.accounts.length}
+        <div>
+          <p class="text-sm text-subtle">銀行資產</p>
+          <p class="mt-2 text-lg font-medium tabular-nums text-steel">
+            {group.accounts.length ? formatCurrency(group.assetTotalTwd) : "—"}
+          </p>
+        </div>{/if}
+      {#if group.loans.length}
+        {#if group.cards.length}
+          <div>
+            <p class="text-sm text-subtle">貸款負債</p>
+            <p class="mt-2 text-lg font-medium tabular-nums text-coral">
+              {group.hasUnknownLoanBalance
+                ? "資料不完整"
+                : group.loans.length
+                  ? formatCurrency(group.loanDebtTotalTwd)
+                  : "—"}
+            </p>
+          </div>{/if}{/if}
       <div>
-        <p class="text-caption text-subtle">銀行資產</p>
-        <p class="mt-2 text-lg font-medium tabular-nums text-steel">
-          {group.accounts.length ? formatCurrency(group.assetTotalTwd) : "—"}
-        </p>
-      </div>
-      <div>
-        <p class="text-caption text-subtle">貸款負債</p>
-        <p class="mt-2 text-lg font-medium tabular-nums text-coral">
-          {group.hasUnknownLoanBalance
-            ? "資料不完整"
-            : group.loans.length
-              ? formatCurrency(group.loanDebtTotalTwd)
-              : "—"}
-        </p>
-      </div>
-      <div>
-        <p class="text-caption text-subtle">
+        <p class="text-sm text-subtle">
           {group.debtTotalTwd < 0 ? "信用卡溢繳餘額" : "信用卡負債"}
         </p>
         <p class="mt-2 text-lg font-medium tabular-nums text-coral">
@@ -178,37 +181,36 @@
     </div>
   {/if}
 
-  <section class={compact ? "" : "border-b border-ink/10 px-5 py-4"}>
-    <div class="flex items-center justify-between gap-3">
-      <h3
-        class={compact
-          ? "text-caption font-medium text-subtle"
-          : "text-sm font-semibold"}
-      >
-        銀行帳戶
-      </h3>
-      <span class="text-caption text-subtle">
-        {group.depositAccountCount} 個帳戶
-      </span>
-    </div>
-    {#if group.accounts.length === 0}
-      <p class="py-3 text-sm text-subtle">此機構沒有銀行帳戶。</p>
-    {:else}
-      <div class="mt-2 divide-y divide-border">
+  {#if group.accounts.length}
+    <section class={compact ? "" : "border-b border-ink/10 px-5 py-4"}>
+      <div class="flex items-center justify-between gap-3">
+        <h3
+          class={compact
+            ? "text-sm font-medium text-subtle"
+            : "text-base font-semibold"}
+        >
+          銀行帳戶
+        </h3>
+        <span class="text-sm text-subtle">
+          {group.depositAccountCount} 個帳戶
+        </span>
+      </div>
+
+      <div class="mt-1 divide-y divide-border">
         {#each depositGroups as members (members[0]!.id)}
           {@const account = members[0]!}
           {@const notice = balanceOnlyNotice(members)}
           <div
             class={members.length === 1
-              ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"
+              ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3.5"
               : "py-3"}
           >
             <div class="min-w-0">
-              <p class="break-words text-sm font-semibold">
+              <p class="break-words text-base font-semibold">
                 {account.accountName ?? formatBankAccountName(account)}
               </p>
               {#if account.accountType === "time_deposit"}
-                <p class="mt-1 text-caption text-subtle">
+                <p class="mt-1 text-sm text-subtle">
                   起息日 {account.openedDate
                     ? formatDate(account.openedDate)
                     : "尚未取得"}
@@ -217,24 +219,26 @@
                     : "尚未取得"}
                 </p>
               {/if}
-              <p class="mt-1 text-caption text-subtle">
+              <p class="mt-1 text-sm text-subtle">
                 {depositGroupDetail(members)}
               </p>
               {#if notice}
-                <p class="mt-1 text-caption text-coral">{notice}</p>
+                <p class="mt-1 text-sm text-coral">{notice}</p>
               {/if}
             </div>
             {#if members.length === 1}
-              <p class="text-right text-sm font-medium tabular-nums text-steel">
+              <p
+                class="text-right text-base font-semibold tabular-nums text-steel"
+              >
                 {formatCurrency(account.balance ?? 0, account.currency)}
               </p>
             {:else}
               <dl class="mt-2 grid gap-1.5 border-l border-ink/10 pl-3">
                 {#each members as member (member.id)}
                   <div class="flex items-baseline justify-between gap-3">
-                    <dt class="text-caption text-subtle">{member.currency}</dt>
+                    <dt class="text-sm text-subtle">{member.currency}</dt>
                     <dd
-                      class={`text-right text-sm font-medium tabular-nums ${member.balance ? "text-steel" : "text-subtle"}`}
+                      class={`text-right text-base font-semibold tabular-nums ${member.balance ? "text-steel" : "text-subtle"}`}
                     >
                       {formatCurrency(member.balance ?? 0, member.currency)}
                     </dd>
@@ -245,47 +249,51 @@
           </div>
         {/each}
       </div>
-    {/if}
-  </section>
+    </section>{/if}
 
-  <section class={compact ? "" : "border-b border-ink/10 px-5 py-4"}>
-    <div class="flex items-center justify-between gap-3">
-      <h3
-        class={compact
-          ? "text-caption font-medium text-subtle"
-          : "text-sm font-semibold"}
-      >
-        貸款帳戶
-      </h3>
-      <span class="text-caption text-subtle">{group.loans.length} 筆貸款</span>
-    </div>
-    {#if group.loans.length === 0}
-      <p class="py-3 text-sm text-subtle">此機構沒有貸款。</p>
-    {:else}
-      <div class="mt-2 divide-y divide-border">
+  {#if group.loans.length}
+    <section class={compact ? "" : "border-b border-ink/10 px-5 py-4"}>
+      <div class="flex items-center justify-between gap-3">
+        <h3
+          class={compact
+            ? "text-sm font-medium text-subtle"
+            : "text-base font-semibold"}
+        >
+          貸款帳戶
+        </h3>
+        <span class="text-sm text-subtle">{group.loans.length} 筆貸款</span>
+      </div>
+
+      <div class="mt-1 divide-y divide-border">
         {#each group.loans as loan (loan.id)}
           <div
             id={prefix + "-loan-" + loan.id}
             tabindex="-1"
-            class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3"
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3.5"
           >
             <div class="min-w-0">
-              <p class="break-words text-sm font-semibold">
+              <p class="break-words text-base font-semibold">
                 {loan.accountName ?? "貸款帳戶"}
               </p>
-              <p class="mt-1 text-caption text-subtle">
+              <p class="mt-1 text-sm text-subtle">
                 {loanPaymentLabel(loan)}
               </p>
-              <p class="mt-1 text-caption text-subtle">
+              <p class="mt-1 text-sm text-subtle">
                 {loan.currency}{loan.asOfAt
                   ? ` · 更新 ${formatDate(loan.asOfAt)}`
                   : " · 尚未取得更新時間"}
               </p>
               {#if api}
-                <PaymentAccountSelect {api} account={loan} {accounts} />
+                <details class="mt-1 text-sm">
+                  <summary class="cursor-pointer py-1 text-steel"
+                    >扣款設定</summary
+                  ><PaymentAccountSelect {api} account={loan} {accounts} />
+                </details>
               {/if}
             </div>
-            <p class="text-right text-sm font-medium tabular-nums text-coral">
+            <p
+              class="text-right text-base font-semibold tabular-nums text-coral"
+            >
               {loan.balance == null
                 ? "剩餘貸款餘額未取得"
                 : formatCurrency(Math.abs(loan.balance), loan.currency)}
@@ -293,73 +301,81 @@
           </div>
         {/each}
       </div>
-    {/if}
-  </section>
+    </section>{/if}
 
-  <section class={compact ? "" : "border-b border-ink/10 px-5 py-4"}>
-    <div class="flex items-center justify-between gap-3">
-      <h3
-        class={compact
-          ? "text-caption font-medium text-subtle"
-          : "text-sm font-semibold"}
-      >
-        信用卡帳戶
-      </h3>
-      <span class="text-caption text-subtle">
-        {group.cardAccountCount} 個帳戶
-      </span>
-    </div>
-    {#if group.cards.length === 0}
-      <p class="py-3 text-sm text-subtle">此機構沒有信用卡。</p>
-    {:else}
-      <div class="mt-2 divide-y divide-border">
+  {#if group.cards.length}
+    <section class={compact ? "" : "border-b border-ink/10 px-5 py-4"}>
+      <div class="flex items-center justify-between gap-3">
+        <h3
+          class={compact
+            ? "text-sm font-medium text-subtle"
+            : "text-base font-semibold"}
+        >
+          信用卡帳戶
+        </h3>
+        <span class="text-sm text-subtle">
+          {group.cardAccountCount} 個帳戶
+        </span>
+      </div>
+
+      <div class="mt-1 divide-y divide-border">
         {#each cardGroups as members (members[0]!.id)}
           {@const card = members[0]!}
           {#if members.length === 1}
             <div
-              class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3"
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3.5"
             >
               <div class="min-w-0">
-                <p class="break-words text-sm font-semibold">
+                <p class="break-words text-base font-semibold">
                   {cardGroupName(members)}
                 </p>
-                <p class="mt-1 whitespace-pre-line text-caption text-subtle">
+                <p class="mt-1 whitespace-pre-line text-sm text-subtle">
                   {cardPaymentLabel(card)}
                 </p>
                 {#if api}
-                  <PaymentAccountSelect {api} account={card} {accounts} />
+                  <details class="mt-1 text-sm">
+                    <summary class="cursor-pointer py-1 text-steel"
+                      >扣款設定</summary
+                    ><PaymentAccountSelect {api} account={card} {accounts} />
+                  </details>
                 {/if}
               </div>
-              <p class="text-right text-sm font-medium tabular-nums text-coral">
+              <p
+                class="text-right text-base font-semibold tabular-nums text-coral"
+              >
                 {cardAmount(card)}
               </p>
             </div>
           {:else}
             <!-- 同一信用卡帳戶的各幣別帳單：卡片資訊共用，繳款狀態與扣款帳戶依幣別分列。 -->
             <div class="py-3">
-              <p class="break-words text-sm font-semibold">
+              <p class="break-words text-base font-semibold">
                 {cardGroupName(members)}
               </p>
               <div class="mt-2 grid gap-3 border-l border-ink/10 pl-3">
                 {#each members as member (member.id)}
                   <div class="min-w-0">
                     <div class="flex items-baseline justify-between gap-3">
-                      <span class="text-caption text-subtle"
-                        >{member.currency}</span
-                      >
+                      <span class="text-sm text-subtle">{member.currency}</span>
                       <span
-                        class="text-right text-sm font-medium tabular-nums text-coral"
+                        class="text-right text-base font-semibold tabular-nums text-coral"
                       >
                         {cardAmount(member)}
                       </span>
                     </div>
-                    <p
-                      class="mt-1 whitespace-pre-line text-caption text-subtle"
-                    >
+                    <p class="mt-1 whitespace-pre-line text-sm text-subtle">
                       {cardPaymentLabel(member)}
                     </p>
                     {#if api}
-                      <PaymentAccountSelect {api} account={member} {accounts} />
+                      <details class="mt-1 text-sm">
+                        <summary class="cursor-pointer py-1 text-steel"
+                          >扣款設定</summary
+                        ><PaymentAccountSelect
+                          {api}
+                          account={member}
+                          {accounts}
+                        />
+                      </details>
                     {/if}
                   </div>
                 {/each}
@@ -368,8 +384,7 @@
           {/if}
         {/each}
       </div>
-    {/if}
-  </section>
+    </section>{/if}
 
   {#if group.cards.length > 0}
     <details
@@ -380,11 +395,11 @@
     >
       <summary
         class={compact
-          ? "flex min-h-11 cursor-pointer items-center justify-between gap-3 text-caption font-medium text-subtle"
+          ? "flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-subtle"
           : "flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium"}
       >
         查看信用卡帳單
-        <span class="text-caption font-normal text-subtle">
+        <span class="text-sm font-normal text-subtle">
           {institutionBills.length} 筆
         </span>
       </summary>
@@ -403,8 +418,8 @@
               class="grid gap-1 py-3 sm:grid-cols-[1fr_auto] sm:gap-3"
             >
               <div>
-                <p class="text-sm font-semibold">{billAccountName(bill)}</p>
-                <p class="mt-1 text-caption text-subtle">
+                <p class="text-base font-semibold">{billAccountName(bill)}</p>
+                <p class="mt-1 text-sm text-subtle">
                   {bill.billingPeriod} · {bill.paymentDueDate
                     ? `期限 ${formatDate(bill.paymentDueDate)}`
                     : "期限未提供"} · {cardPayment(bill).status}

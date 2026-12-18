@@ -216,11 +216,11 @@
               <button
                 type="button"
                 aria-label={`查看 ${row.item.title} 活動詳情`}
-                class="flex w-full min-w-0 items-center gap-3 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none"
+                class="flex w-full min-w-0 items-center min-h-[76px] gap-3 py-3.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none"
                 onclick={() => onOpenDetail(row.item)}
               >
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-semibold">
+                  <p class="truncate text-base font-semibold">
                     {row.item.title}
                   </p>
                   <p
@@ -244,7 +244,7 @@
                   </p>
                 </div>
                 <p
-                  class={`shrink-0 text-right text-sm font-semibold tabular-nums ${(flow === "expense") === row.amount > 0 ? "text-coral" : "text-moss"}`}
+                  class={`shrink-0 text-right text-base font-semibold tabular-nums ${(flow === "expense") === row.amount > 0 ? "text-coral" : "text-moss"}`}
                 >
                   {flowAmountSign(flow, row.amount)}{formatCurrency(
                     Math.abs(row.amount),

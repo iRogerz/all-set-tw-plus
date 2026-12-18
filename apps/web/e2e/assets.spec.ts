@@ -569,6 +569,9 @@ test("現金錢包獨立顯示並可校正餘額、個別啟用提款規則", as
     return route.fulfill({ json: { transactions: [], balance } });
   });
   await page.goto("/#/assets");
+  await page.getByRole("button", { name: "新增帳戶資料來源" }).click();
+  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await expect(page).toHaveURL(/#\/assets$/);
   const wallet = page.getByRole("region", { name: "現金錢包" });
   await expect(page.getByRole("button", { name: /手動記錄/ })).toHaveCount(0);
   await wallet.getByRole("button", { name: /現金錢包.*620/ }).click();
@@ -587,4 +590,32 @@ test("現金錢包獨立顯示並可校正餘額、個別啟用提款規則", as
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
+});
+
+test("空帳戶仍可設定現金和新增資產，零庫存不顯示分類", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const path of ["bank/accounts", "manual-assets", "investments"]) {
+    await page.route("**/api/" + path + "*", (route) =>
+      route.fulfill({
+        json:
+          path === "investments"
+            ? [
+                {
+                  sourceId: "empty:spot",
+                  connectorId: "binance",
+                  assetType: "crypto",
+                  marketValue: 0,
+                  currency: "TWD",
+                },
+              ]
+            : [],
+      }),
+    );
+  }
+  await page.goto("/#/assets");
+  await expect(page.getByRole("region", { name: "現金錢包" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "資產配置" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "資產清冊" })).toHaveCount(0);
+  await page.getByRole("button", { name: /新增資產/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
 });

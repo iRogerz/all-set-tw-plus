@@ -1,4 +1,3 @@
-import { readOpening, saveOpening } from "./repository";
 import type { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -37,19 +36,6 @@ export const investmentRoutes = honoFactory.createApp();
 registerInvestmentRoutes(investmentRoutes);
 
 function registerInvestmentRoutes(api: Hono<AppBindings>) {
-  const amount = z.int().min(-1e12).max(1e12);
-  api.get("/investment-opening", async (c) =>
-    c.json(await readOpening(c.env.DB)),
-  );
-  api.put(
-    "/investment-opening",
-    zValidator(
-      "json",
-      z.object({ stock: amount, crypto: amount, other: amount }).strict(),
-      validationHook("INVALID_REQUEST", "Invalid opening balance."),
-    ),
-    async (c) => c.json(await saveOpening(c.env.DB, c.req.valid("json"))),
-  );
   api.get("/investments", async (c) => {
     const { limit, cursor } = parseKeysetPagination(
       c.req.query(),

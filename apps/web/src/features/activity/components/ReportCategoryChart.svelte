@@ -246,13 +246,13 @@
     </div>
   {/if}
   {#if showList}
-    <h3 class="mt-3 md:mt-4 mb-1 text-sm font-semibold">{label}分類</h3>
+    <h3 class="mt-3 md:mt-4 mb-1 text-base font-semibold">{label}分類</h3>
     <div class="grid min-w-0">
       {#each slices as slice (slice.category)}
         {@const group = groups.get(slice.category)}
         <button
           type="button"
-          class="flex min-h-14 md:min-h-16 items-center gap-2.5 md:gap-3 rounded-lg py-2 text-left hover:bg-ink/5"
+          class="flex min-h-[72px] items-center gap-3 border-b border-ink/8 last:border-0 py-3 text-left hover:bg-ink/5"
           class:linked={preview === slice && !moneyState.hidden}
           onpointerenter={(e) => {
             if (e.pointerType === "mouse") highlighted = slice;
@@ -266,14 +266,15 @@
             : `${slice.category} ${slice.percentage.toFixed(1)}% ${formatCurrency(slice.amount)}`}
         >
           <CategoryIcon categoryId={group?.categoryId} color={slice.color} />
-          <span class="grid min-w-0 flex-1 gap-1">
+          <span class="grid min-w-0 flex-1 gap-1.5">
             <span class="flex flex-wrap items-baseline gap-x-2">
-              <span class="truncate text-sm font-semibold"
+              <span class="truncate text-base font-semibold"
                 >{slice.category}</span
               >
-              <span class="text-xs text-subtle">{group?.count ?? 0} 筆明細</span
+              <span class="text-[0.8125rem] text-subtle"
+                >{group?.count ?? 0} 筆明細</span
               >
-              <span class="ml-auto text-sm font-semibold tabular-nums"
+              <span class="ml-auto text-base font-semibold tabular-nums"
                 >{formatCurrency(
                   flow === "expense" ? -slice.amount : slice.amount,
                 )}</span
@@ -281,7 +282,7 @@
             </span>
             {#if !moneyState.hidden}
               <span class="flex items-center gap-2">
-                <span class="text-xs font-medium tabular-nums"
+                <span class="text-[0.8125rem] font-medium tabular-nums"
                   >{slice.percentage.toFixed(1)}%</span
                 >
                 <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/8"

@@ -1,6 +1,5 @@
 <script lang="ts">
   import UnlinkConnector from "./connectors/UnlinkConnector.svelte";
-  import OpeningSettings from "./components/OpeningSettings.svelte";
   import SyncCenter from "./components/SyncCenter.svelte";
   import { tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -721,7 +720,6 @@
         </p>
       </section>
 
-      <OpeningSettings {api} />
       <SyncCenter
         {api}
         {demoMode}

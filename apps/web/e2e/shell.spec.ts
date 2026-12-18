@@ -24,8 +24,6 @@ test.beforeEach(async ({ page }) => {
       path === "/api/activity/tag-expenses"
     )
       body = [];
-    else if (path === "/api/investment-opening")
-      body = { stock: 0, crypto: 0, other: 0 };
     else if (path === "/api/investments") body = [];
     else if (path === "/api/investment-transactions") body = [];
     else if (path === "/api/invoices") body = [];
@@ -895,10 +893,6 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
     .getByRole("button", { name: "我的", exact: true })
     .click();
   await expect(report).toBeVisible();
-  const opening = page.getByRole("dialog", { name: "設定期初投入" });
-  await page.getByRole("button", { name: /投資設定.*設定期初投入/ }).click();
-  await expect(opening.getByLabel("股票期初淨投入")).toHaveValue("0");
-  await opening.getByRole("button", { name: "取消" }).click();
   await expect(button).toBeEnabled();
   page.once("dialog", (dialog) => dialog.dismiss());
   await button.click();
@@ -918,11 +912,7 @@ test("我的集中排程報告與同步所有，略過忙碌來源並保留其�
   await nav.getByRole("button", { name: "首頁", exact: true }).click();
   await page.getByRole("button", { name: "隱藏金額" }).click();
   await nav.getByRole("button", { name: "我的", exact: true }).click();
-  await page.getByRole("button", { name: /投資設定.*設定期初投入/ }).click();
-  const stock = opening.getByLabel("股票期初淨投入");
-  await stock.fill("1234");
-  await expect(stock).toHaveValue("1234");
-  await opening.getByRole("button", { name: "取消" }).click();
+  await expect(page.getByText("設定期初投入")).toHaveCount(0);
   await nav.getByRole("button", { name: "首頁", exact: true }).click();
   await expect(page.getByRole("button", { name: "顯示金額" })).toBeVisible();
   await page.reload();
@@ -1103,10 +1093,11 @@ test("即將付款依期限列出卡費、貸款與非刷卡定期支出，隱�
   );
   await page.goto("/#/overview");
   const panel = page.getByRole("region", { name: "即將付款" });
+  // 同一帳戶有卡費 4000 和管理費 200，存款 3000，兩列顯示同一筆預估缺口。
   await expect(panel.locator("summary")).toHaveText([
-    /今天.*管理費.*定期支出\s*NT\$200/,
+    /今天.*管理費.*扣款帳戶預估差 NT\$1,200.*NT\$200/,
     /扣款帳戶餘額足夠.*NT\$2,100/,
-    /01\/04.*扣款帳戶差 NT\$1,000.*NT\$4,000/,
+    /01\/04.*扣款帳戶預估差 NT\$1,200.*NT\$4,000/,
   ]);
   await expect(
     panel.locator("summary").filter({ hasText: /帳單金額|剩餘應繳/ }),
@@ -1429,7 +1420,9 @@ test("定期支出可查看扣款、保留名稱及復原取消決定", async ({
   await expect(summary).toBeVisible();
   await expect(page.getByText("尚無淨資產歷史資料。")).toBeVisible();
   await expect(page.getByText("讀取最近同步結果中")).toBeHidden();
-  await summary.scrollIntoViewIfNeeded();
+  await summary.evaluate((button) =>
+    button.scrollIntoView({ block: "center" }),
+  );
   const scroll = await page.evaluate(() => window.scrollY);
   expect(scroll).toBeGreaterThan(0);
   await summary.click();
@@ -1625,7 +1618,7 @@ test("投資分析切換月份與查看原始扣款，排除預扣且不受首�
   await expect(startWheel).toHaveAttribute("aria-valuetext", "2026 年 12 月");
   await page.getByRole("button", { name: "全部期間", exact: true }).click();
   await expect(report).toContainText("NT$18,200");
-  await expect(report).toContainText("NT$111,700");
+  await expect(report).toContainText("NT$11,700");
   await report.getByRole("button", { name: /2027-01 淨投入/ }).click();
   await expect(report.getByText("NT$5,000", { exact: true })).toBeVisible();
   await expect(report).toContainText("申購預扣（另列）");
@@ -1748,6 +1741,7 @@ test("從活動明細建立定期支出，月底依週期調整且可回看原�
   await page.getByRole("button", { name: "查看 虛構月刊 活動詳情" }).click();
   await page.getByRole("button", { name: "設為定期支出" }).click();
   const dialog = page.getByRole("dialog", { name: "新增定期支出" });
+  await expect(dialog.getByLabel(/扣款帳戶/)).toHaveCount(0);
   await expect(dialog.getByLabel("下次扣款日")).toHaveValue("2026-02-28");
   const name = dialog.getByLabel("定期支出名稱");
   await expect(name).toHaveValue("虛構月刊");
@@ -1767,6 +1761,7 @@ test("從活動明細建立定期支出，月底依週期調整且可回看原�
     next: today,
   });
   await expect(page.getByText("扣款紀錄 · 1 期")).toBeVisible();
+  await expect(page.getByLabel(/扣款帳戶/)).toHaveCount(0);
 });
 
 test("定期支出新增可跨月選擇交易、返回重選或自行輸入", async ({ page }) => {
@@ -1855,6 +1850,7 @@ test("定期支出新增可跨月選擇交易、返回重選或自行輸入", as
   await expect(search).toHaveValue("月刊");
   await dialog.getByRole("button", { name: "自行輸入" }).click();
   await expect(dialog.getByLabel("定期支出名稱")).toHaveValue("");
+  await expect(dialog.getByLabel(/扣款帳戶/)).toHaveCount(0);
   await dialog.getByRole("button", { name: "返回選擇支出" }).click();
   await search.fill("1,200");
   await row.click();

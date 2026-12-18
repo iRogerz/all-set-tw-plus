@@ -122,9 +122,6 @@ const ENDPOINT_NOTES: Record<string, string> = {
   "DELETE /activity/invoice-mappings/:invoiceId": "取消發票的手動配對。",
   "POST /bank/sinopac-statement":
     "補登永豐台幣信用卡。cardLast4、commit（預設 false 預覽）、rows（最多20筆，date、posted、charge 消費正退款負、description、note?、categoryId?）。同日同額整組送出，不含繳款。",
-  "GET /investment-opening": "投資期初淨投入。",
-  "PUT /investment-opening":
-    "設定期初淨投入，body 為 stock、crypto、other 台幣整數。",
   "GET /bank/accounts": "存款、信用卡與貸款帳戶及最新餘額。",
   "PUT /bank/accounts/:id/payment-account":
     "設定信用卡或貸款的扣款帳戶。body：paymentAccountId（存款帳戶 ID，或 null 取消）。",

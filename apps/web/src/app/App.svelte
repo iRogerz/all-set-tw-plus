@@ -160,6 +160,8 @@
   );
   // 連接器詳情是否從「新增資料來源」面板選入；決定返回時要不要重新打開面板。
   let connectorFromAddSource = $state(false);
+  let pickedFromAssets = $state(false);
+  let assetPicker = $state(false);
   let addSourceOpen = $state(false);
   let runtime = $state<RuntimeInfo>({ demoMode: false });
   let runtimeResolved = $state(false);
@@ -396,6 +398,7 @@
       saveCurrentScroll();
       recurring = !!next.recurring;
       retainParent = !recurring || next.view === view;
+      assetPicker = pickedFromAssets = false;
       view = next.view;
       connectorTarget = next.connectorId;
       connectorFromAddSource = false;
@@ -468,6 +471,8 @@
     saveCurrentScroll();
     recurring = false;
     retainParent = true;
+    if (!options?.fromAddSource) pickedFromAssets = false;
+    if (next !== "assets") assetPicker = false;
     view = next;
     connectorTarget = nextConnector;
     connectorFromAddSource = Boolean(connectorTarget && options?.fromAddSource);
@@ -493,6 +498,11 @@
   }
   function navigateBack(resetScroll = false) {
     if (!backTarget) return;
+    if (backTarget.addSource && pickedFromAssets) {
+      navigate("assets");
+      assetPicker = true;
+      return;
+    }
     const reopenAddSource = backTarget.addSource;
     navigate(backTarget.view, undefined, { resetScroll });
     if (reopenAddSource) addSourceOpen = true;
@@ -578,7 +588,7 @@
       : undefined}
   <header
     class:primary-header={!headerSetting}
-    class="sticky top-0 z-20 border-b border-ink/10 bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm xl:static xl:bg-transparent xl:pt-0 xl:backdrop-blur-0"
+    class="sticky top-0 z-20 border-b border-ink/10 bg-card pt-[env(safe-area-inset-top)] max-md:bg-card/95 max-md:backdrop-blur-sm xl:static xl:bg-transparent xl:pt-0"
   >
     <div
       class="mx-auto flex max-w-[1440px] flex-col justify-center gap-3 px-3 md:px-6 md:py-4 max-md:min-h-(--mobile-header-height) xl:px-8 xl:py-6"
@@ -696,8 +706,7 @@
                 class="grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10 md:hidden"
                 aria-label="新增帳戶資料來源"
                 onclick={() => {
-                  navigate("data-sources");
-                  addSourceOpen = true;
+                  assetPicker = true;
                 }}><Plus class="size-6" /></button
               >
             {/if}
@@ -724,7 +733,15 @@
   {#if view === "assets"}
     {@const Page =
       module.default as typeof import("@/features/assets/AssetsPage.svelte").default}
-    <Page {api} />
+    <Page
+      {api}
+      bind:assetPicker
+      onPick={(id) => {
+        assetPicker = false;
+        pickedFromAssets = true;
+        navigate("data-sources", id, { fromAddSource: true });
+      }}
+    />
   {:else if view === "activity"}
     {@const Page =
       module.default as typeof import("@/features/activity/ActivityPage.svelte").default}
@@ -851,8 +868,9 @@
         ? `translateX(${pageSwipe.offset}px)`
         : undefined}
     >
+      <!-- 讓 WebKit 在頂端辨識到不透明的吸頂列，捲動時由頁首蓋過導覽列。 -->
       <div
-        class="no-scrollbar hidden border-b border-ink/10 bg-paper px-4 py-2 md:flex md:items-center md:gap-1 md:overflow-x-auto xl:hidden"
+        class="no-scrollbar hidden border-b border-ink/10 bg-paper px-4 py-2 [html.is-standalone_&]:sticky [html.is-standalone_&]:top-0 md:flex md:items-center md:gap-1 md:overflow-x-auto xl:hidden"
       >
         {#each navItems as item (item.view)}
           {@const NavIcon = item.icon}

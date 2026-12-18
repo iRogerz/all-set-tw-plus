@@ -12,11 +12,7 @@
   } from "../model/investment-report";
   import { INVESTMENT_START } from "@taiwan-fin-hub/shared";
   import ActivityAmount from "./ActivityAmount.svelte";
-  import { openingQuery } from "@/data/investments/queries";
-  import { createQuery } from "@tanstack/svelte-query";
-  import type { ApiClient } from "@/shared/api/client";
   let {
-    api,
     selectedAsset = $bindable(),
     items,
     from,
@@ -29,7 +25,6 @@
     onSelect,
     openDetail,
   }: {
-    api: ApiClient;
     selectedAsset: AssetFilter;
     items: ActivityItem[];
     from: string;
@@ -49,18 +44,6 @@
   const points = $derived(
     monthlyInvestments(trackedBank(items, selectedAsset), activeMonths, rates),
   );
-  const opening = createQuery(() => ({ ...openingQuery(api), enabled: all }));
-  const base = $derived.by(() => {
-    const o = opening.data;
-    if (!all || !o) return 0;
-    return selectedAsset === "全部"
-      ? o.stock + o.crypto + o.other
-      : selectedAsset === "股票"
-        ? o.stock
-        : selectedAsset === "加密貨幣"
-          ? o.crypto
-          : o.other;
-  });
   const current = $derived.by(() => {
     if (selectedMonth < INVESTMENT_START.slice(0, 7)) return;
     const selected = trackedBank(items, selectedAsset).filter((t) => {
@@ -79,9 +62,7 @@
     hold: "申購預扣",
     release: "申購退還",
   };
-  const unavailable = $derived(
-    incomplete || !current || current.missing || (all && !opening.data),
-  );
+  const unavailable = $derived(incomplete || !current || current.missing);
 </script>
 
 {#if current}
@@ -107,9 +88,9 @@
       </div>
       <div class="mt-1 flex flex-wrap items-center gap-2">
         <strong class="break-all text-2xl tabular-nums"
-          >{unavailable ? "—" : formatCurrency(current.total + base)}</strong
+          >{unavailable ? "—" : formatCurrency(current.total)}</strong
         >
-        {#if !moneyState.hidden && !unavailable && current.total + base < 0}<span
+        {#if !moneyState.hidden && !unavailable && current.total < 0}<span
             class="rounded-full bg-moss/10 px-2 py-1 text-xs font-medium text-moss"
             >淨回收</span
           >{/if}
@@ -135,15 +116,7 @@
         </div>
       </div>
       {#if all}<p class="mt-2 text-caption text-subtle">
-          {opening.isError
-            ? "期初資料讀取失敗"
-            : opening.data
-              ? "淨投入包含期初 " +
-                formatCurrency(base) +
-                "，自 " +
-                INVESTMENT_START +
-                " 起統計銀行資金。"
-              : "讀取期初設定中…"}
+          自 {INVESTMENT_START} 起統計已入帳的投資資金。
         </p>{/if}
       {#if current.profitCount > 0}<div
           class="mt-3 rounded-xl border border-ink/10 p-3 text-sm"

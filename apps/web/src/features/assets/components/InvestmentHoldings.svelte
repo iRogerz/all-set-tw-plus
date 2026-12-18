@@ -57,33 +57,38 @@
   <div class="divide-y divide-ink/8">
     {#each holdings as holding (holding.row.id)}
       <div
-        class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5"
+        class="grid grid-cols-[minmax(0,1fr)_auto] min-h-[72px] items-center gap-3 py-3"
       >
         <div class="min-w-0">
-          <p class="break-words text-sm font-semibold">
+          <p class="break-words text-base font-semibold">
             {holdingTitle(holding.row)}
           </p>
-          <p class="mt-0.5 text-caption text-subtle">
+          <p class="mt-0.5 text-sm text-subtle">
             {holdingDetail(holding)}
           </p>
           {#if hasInvestmentPerformance(holding.row)}
-            <p class="mt-1 text-caption text-subtle">
-              成本 {formatInvestmentCurrency(
-                holding.row.costBasis,
-                holding.row.currency,
-              )}
-              <span aria-hidden="true"> · </span>
-              <span class={performanceClass(holding.row.unrealizedPnl)}>
-                未實現損益 {formatInvestmentCurrency(
-                  holding.row.unrealizedPnl,
+            <details class="mt-1 text-sm text-subtle">
+              <summary class="cursor-pointer py-1 text-steel"
+                >成本與損益</summary
+              >
+              <p>
+                成本 {formatInvestmentCurrency(
+                  holding.row.costBasis,
                   holding.row.currency,
-                )}{formatUnrealizedPnlPercent(holding.row)}
-              </span>
-            </p>
+                )}
+                <span aria-hidden="true"> · </span>
+                <span class={performanceClass(holding.row.unrealizedPnl)}>
+                  未實現損益 {formatInvestmentCurrency(
+                    holding.row.unrealizedPnl,
+                    holding.row.currency,
+                  )}{formatUnrealizedPnlPercent(holding.row)}
+                </span>
+              </p>
+            </details>
           {/if}
         </div>
         <p
-          class={`text-right text-sm font-medium tabular-nums ${holding.valueTwd !== null && holding.valueTwd < 0 ? "text-coral" : "text-steel"}`}
+          class={`text-right text-base font-semibold tabular-nums ${holding.valueTwd !== null && holding.valueTwd < 0 ? "text-coral" : "text-steel"}`}
         >
           {holding.row.marketValue == null && holding.row.cashBalance == null
             ? "無法估值"
@@ -104,7 +109,7 @@
     {@render holdingList(flat.holdings)}
   {/if}
   {#if flat.hiddenCount}
-    <p class="border-t border-ink/8 py-3 text-caption text-subtle">
+    <p class="border-t border-ink/8 py-3 text-sm text-subtle">
       另有 {flat.hiddenCount} 筆台幣估值低於 NT$10 的持倉未顯示，仍計入市值。
     </p>
   {/if}
@@ -115,8 +120,10 @@
         <div class="flex items-center gap-3 pb-1">
           <BrandIcon source={institution.key} />
           <div class="min-w-0 flex-1">
-            <h3 class="truncate text-sm font-semibold">{institution.label}</h3>
-            <p class="mt-0.5 truncate text-caption text-subtle">
+            <h3 class="truncate text-base font-semibold">
+              {institution.label}
+            </h3>
+            <p class="mt-0.5 truncate text-sm text-subtle">
               {institution.visibleCount
                 ? `${institution.visibleCount} 筆持倉${institution.hiddenCount ? ` · 另有 ${institution.hiddenCount} 筆小額未顯示` : ""}`
                 : institution.hiddenCount

@@ -1227,11 +1227,7 @@ import {
   importStatement,
   statementSchema,
 } from "../../../src/features/bank/statement-import";
-import {
-  readOpening,
-  saveOpening,
-} from "../../../src/features/investments/repository";
-it("補登預覽不寫入，保留同額兩筆和退款，重送不改偏好與期初", async () => {
+it("補登預覽不寫入，保留同額兩筆和退款，重送不改偏好", async () => {
   const h = await createTestD1();
   const db = h.binding;
   try {
@@ -1315,10 +1311,6 @@ it("補登預覽不寫入，保留同額兩筆和退款，重送不改偏好與�
       splitJson: null,
       note: "#旅行",
     });
-    expect(await readOpening(db)).toEqual({ stock: 0, crypto: 0, other: 0 });
-    const amounts = { stock: 20000, crypto: -300, other: 0 };
-    await saveOpening(db, amounts);
-    expect(await readOpening(db)).toEqual(amounts);
   } finally {
     await h.mf.dispose();
   }
