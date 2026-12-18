@@ -131,16 +131,14 @@
   }
 </script>
 
-<div class="mt-1 min-w-0 text-caption text-subtle">
+<div class="mt-1 min-w-0 text-[0.8125rem] text-subtle">
   <div class="flex min-w-0 items-center gap-1.5">
     <span class="shrink-0" aria-hidden="true">扣款帳戶</span>
     <!-- 手機版全域將 select 設為 16px 以免 iOS 聚焦時放大；原生 select 透明覆蓋在小字標籤上，保留原生選單。 -->
     <span
       class="relative flex min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 text-ink hover:bg-ink/4 has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
     >
-      <span class="truncate underline decoration-ink/20 underline-offset-4"
-        >{selectedLabel}</span
-      >
+      <span class="truncate text-steel">{selectedLabel}</span>
       <ChevronDown class="size-3.5 shrink-0 text-subtle" aria-hidden="true" />
       <select
         class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-wait"

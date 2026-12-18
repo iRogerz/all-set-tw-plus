@@ -52,13 +52,22 @@ export function createPageMotion() {
       previousPage = page;
       previousTab = tab;
       previousDepth = depth;
-      if (!mobile || reduceMotion.current || swiping || !changed) return;
+      if (
+        (!mobile && !direction) ||
+        reduceMotion.current ||
+        swiping ||
+        !changed
+      )
+        return;
       const animation = node.animate(
         [
-          { opacity: 0.55, transform: `translateX(${direction * 10}px)` },
+          {
+            opacity: 0.82,
+            transform: `translateX(${direction * (mobile ? 8 : 4)}px)`,
+          },
           { opacity: 1, transform: "none" },
         ],
-        { duration: 180, easing: "cubic-bezier(.2,.72,.22,1)" },
+        { duration: 205, easing: "cubic-bezier(.2,.72,.22,1)" },
       );
       return () => animation.cancel();
     },

@@ -138,7 +138,7 @@
 <div class={compact ? "grid gap-3" : "flex min-h-full flex-col"}>
   {#if !compact}
     <header class="border-b border-ink/10 px-5 py-4">
-      <p class="text-sm font-medium text-subtle">金融機構</p>
+      <p class="text-[0.8125rem] font-semibold text-subtle">金融機構</p>
       <h2 class="mt-1 text-xl font-semibold tracking-tight">
         {group.institution}
       </h2>
@@ -186,7 +186,7 @@
       <div class="flex items-center justify-between gap-3">
         <h3
           class={compact
-            ? "text-sm font-medium text-subtle"
+            ? "text-[0.8125rem] font-semibold text-subtle"
             : "text-base font-semibold"}
         >
           銀行帳戶
@@ -202,7 +202,7 @@
           {@const notice = balanceOnlyNotice(members)}
           <div
             class={members.length === 1
-              ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3.5"
+              ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"
               : "py-3"}
           >
             <div class="min-w-0">
@@ -256,7 +256,7 @@
       <div class="flex items-center justify-between gap-3">
         <h3
           class={compact
-            ? "text-sm font-medium text-subtle"
+            ? "text-[0.8125rem] font-semibold text-subtle"
             : "text-base font-semibold"}
         >
           貸款帳戶
@@ -269,7 +269,7 @@
           <div
             id={prefix + "-loan-" + loan.id}
             tabindex="-1"
-            class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3.5"
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3"
           >
             <div class="min-w-0">
               <p class="break-words text-base font-semibold">
@@ -284,11 +284,7 @@
                   : " · 尚未取得更新時間"}
               </p>
               {#if api}
-                <details class="mt-1 text-sm">
-                  <summary class="cursor-pointer py-1 text-steel"
-                    >扣款設定</summary
-                  ><PaymentAccountSelect {api} account={loan} {accounts} />
-                </details>
+                <PaymentAccountSelect {api} account={loan} {accounts} />
               {/if}
             </div>
             <p
@@ -308,7 +304,7 @@
       <div class="flex items-center justify-between gap-3">
         <h3
           class={compact
-            ? "text-sm font-medium text-subtle"
+            ? "text-[0.8125rem] font-semibold text-subtle"
             : "text-base font-semibold"}
         >
           信用卡帳戶
@@ -323,7 +319,7 @@
           {@const card = members[0]!}
           {#if members.length === 1}
             <div
-              class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3.5"
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3"
             >
               <div class="min-w-0">
                 <p class="break-words text-base font-semibold">
@@ -333,11 +329,7 @@
                   {cardPaymentLabel(card)}
                 </p>
                 {#if api}
-                  <details class="mt-1 text-sm">
-                    <summary class="cursor-pointer py-1 text-steel"
-                      >扣款設定</summary
-                    ><PaymentAccountSelect {api} account={card} {accounts} />
-                  </details>
+                  <PaymentAccountSelect {api} account={card} {accounts} />
                 {/if}
               </div>
               <p
@@ -367,15 +359,7 @@
                       {cardPaymentLabel(member)}
                     </p>
                     {#if api}
-                      <details class="mt-1 text-sm">
-                        <summary class="cursor-pointer py-1 text-steel"
-                          >扣款設定</summary
-                        ><PaymentAccountSelect
-                          {api}
-                          account={member}
-                          {accounts}
-                        />
-                      </details>
+                      <PaymentAccountSelect {api} account={member} {accounts} />
                     {/if}
                   </div>
                 {/each}
@@ -395,7 +379,7 @@
     >
       <summary
         class={compact
-          ? "flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-subtle"
+          ? "flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[0.8125rem] font-semibold text-subtle"
           : "flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium"}
       >
         查看信用卡帳單

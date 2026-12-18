@@ -18,7 +18,7 @@ apps/web/src/
 
 `theme.css` 載入官方 `styles.css` 並集中管理配色、手機尺寸與共用樣式。`app/mobile-navigation.svelte.ts` 管理手機分頁與轉場。收支頁將摘要、切換與逐筆列表交給 `ReportSummary`、`ReportSwitch` 與 `ActivityRows`，分類圖由 `ReportCategoryChart` 呈現。帳戶頁的 `InvestmentSources` 管理個別展開狀態，`withTradeSources` 補上僅有歷史交易的來源。畫面元件沿用官方查詢、分類及持倉計算。上游改動相同頁面時，需核對傳入資料與事件，保留同步腳本的衝突檢查。
 
-交易詳情由 `TransactionSummary` 呈現分類、金額與入帳狀態，沿用 `ActivityAmount` 的外幣換算與隱私遮罩。帳戶清冊共用 `AccountDisclosure` 控制展開動畫，載入時以 `FinanceSkeleton` 提示進度。兩者皆遵循減少動態效果偏好。
+交易詳情由 `TransactionSummary` 呈現分類、金額與入帳狀態，沿用 `ActivityAmount` 的外幣換算與隱私遮罩。帳戶清冊與現金錢包共用 AccountDisclosure，以單一 Grid 軌道控制展開動畫，載入時以 `FinanceSkeleton` 提示進度。兩者皆遵循減少動態效果偏好。
 
 交易明細的 `CategoryUpdateDialog` 提供分類搜尋、近期手動分類及多條件規則預覽。與設定頁共用 `RuleConditions`，使用 `shared/activity/compound-rule.ts` 比對已載入交易，筆數不代表實際變更數。自訂顯示名稱不覆寫銀行摘要。
 
@@ -234,7 +234,7 @@ App 保留首頁的金額遮罩偏好，僅在總覽且未開啟定期支出時�
 
 ## 資產
 
-帳戶頁直接開啟新增來源面板，關閉後保留帳戶清冊的位置。無資料的分類不顯示，保留現金錢包及新增資產入口。持倉成本及損益可展開查看。
+帳戶頁直接開啟新增來源面板，關閉後保留帳戶清冊的位置。無資料的分類不顯示，保留現金錢包。所有尺寸均從右上角「＋」選擇新增資產，日期以固定外框搭配原生日期選擇器。銀行及持倉展開時直接顯示扣款帳戶、成本和未實現損益。
 
 ### 信用卡負債與匯率提示
 

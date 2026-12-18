@@ -1577,11 +1577,16 @@
           <div
             role="group"
             aria-label="分析方式"
-            class="grid grid-cols-3 rounded-xl bg-ink/[0.07] p-1"
+            class="analysis-tabs relative isolate grid grid-cols-3 rounded-[11px] bg-ink/[0.065] p-[3px]"
+            style:--tab={analysisMode === "收支"
+              ? 0
+              : analysisMode === "投資"
+                ? 1
+                : 2}
           >
             {#each ["收支", "投資", "標籤"] as const as mode}
               <button
-                class="min-h-10 rounded-lg text-sm font-medium text-subtle aria-pressed:bg-card aria-pressed:text-steel aria-pressed:shadow-sm"
+                class="min-h-10 rounded-lg text-sm font-medium text-subtle transition-colors aria-pressed:font-semibold aria-pressed:text-steel"
                 aria-pressed={analysisMode === mode}
                 onclick={() => (analysisMode = mode)}>{mode}</button
               >
@@ -2772,6 +2777,23 @@
         opacity: 0.65;
         transform: translateY(4px);
       }
+    }
+  }
+
+  .analysis-tabs::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 3px auto 3px 3px;
+    width: calc((100% - 6px) / 3);
+    border-radius: 8px;
+    background: var(--color-card);
+    box-shadow: 0 1px 3px #0002;
+    transform: translateX(calc(var(--tab) * 100%));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .analysis-tabs::before {
+      transition: transform 220ms cubic-bezier(0.22, 0.8, 0.22, 1);
     }
   }
 </style>

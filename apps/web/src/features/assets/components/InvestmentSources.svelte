@@ -30,7 +30,7 @@
     <div>
       <button
         type="button"
-        class="grid min-h-[76px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+        class="grid min-h-[68px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
         aria-expanded={expanded}
         onclick={() =>
           expanded ? openSources.delete(key) : openSources.add(key)}
@@ -50,7 +50,7 @@
             : 'text-steel'}">{formatCurrency(group.totalTwd)}</strong
         >
         <ChevronRight
-          class="size-4 text-subtle transition-transform duration-200 motion-reduce:transition-none {expanded
+          class="size-4 text-subtle transition-transform duration-200 ease-out motion-reduce:transition-none {expanded
             ? 'rotate-90'
             : ''}"
         />

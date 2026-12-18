@@ -1,7 +1,9 @@
 @import "./styles.css";
 @theme {
+  --default-transition-timing-function: cubic-bezier(0.22, 0.76, 0.24, 1);
+  --default-transition-duration: 180ms;
   --color-ink: #203342;
-  --color-paper: #eff3f4;
+  --color-paper: #f3f4f7;
   --color-inverse: #203342;
   --color-subtle: #566b75;
   --color-moss: #078456;
@@ -14,7 +16,7 @@
     --allocation-stock: #5446ce;
     --allocation-crypto: #db8200;
     --allocation-other: #c02b67;
-    --background: 195 20% 95%;
+    --background: 225 20% 96%;
     --primary: 184 100% 24%;
     --secondary: 190 22% 94%;
     --muted: 190 22% 94%;
@@ -41,7 +43,7 @@
     --text-base: 0.9375rem;
     --text-lg: 1.0625rem;
     --text-xl: 1.125rem;
-    --radius-xl: 0.625rem;
+    --radius-xl: 1rem;
   }
   body {
     font-size: var(--text-base);
@@ -58,7 +60,7 @@
 
 @layer components {
   .finance-panel {
-    @apply min-w-0 rounded-xl bg-card p-3.5 shadow-[0_1px_5px_rgba(24,60,72,0.05)] md:p-6;
+    @apply min-w-0 rounded-xl bg-card p-3.5 shadow-[0_1px_3px_rgba(20,35,55,0.04)] md:p-6;
   }
 }
 
@@ -79,5 +81,29 @@
   /* Keep the open trend line unfilled. */
   .mobile-destination[aria-current="page"]:not([data-view="analysis"]) svg {
     fill: color-mix(in srgb, currentColor 18%, transparent);
+  }
+}
+
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, system-ui, "PingFang TC",
+    "Microsoft JhengHei", sans-serif;
+  text-rendering: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .finance-panel button:not(:disabled),
+  .mobile-destination {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .finance-panel button:not(:disabled):active {
+    background-color: color-mix(in srgb, var(--color-steel) 7%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
   }
 }

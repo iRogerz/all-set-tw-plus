@@ -252,7 +252,7 @@
         {@const group = groups.get(slice.category)}
         <button
           type="button"
-          class="flex min-h-[72px] items-center gap-3 border-b border-ink/8 last:border-0 py-3 text-left hover:bg-ink/5"
+          class="flex min-h-[62px] items-center gap-3 border-b border-ink/8 last:border-0 py-2 text-left hover:bg-ink/5"
           class:linked={preview === slice && !moneyState.hidden}
           onpointerenter={(e) => {
             if (e.pointerType === "mouse") highlighted = slice;
@@ -266,7 +266,7 @@
             : `${slice.category} ${slice.percentage.toFixed(1)}% ${formatCurrency(slice.amount)}`}
         >
           <CategoryIcon categoryId={group?.categoryId} color={slice.color} />
-          <span class="grid min-w-0 flex-1 gap-1.5">
+          <span class="grid min-w-0 flex-1 gap-1">
             <span class="flex flex-wrap items-baseline gap-x-2">
               <span class="truncate text-base font-semibold"
                 >{slice.category}</span
@@ -285,15 +285,15 @@
                 <span class="text-[0.8125rem] font-medium tabular-nums"
                   >{slice.percentage.toFixed(1)}%</span
                 >
-                <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/8"
+                <span class="h-1 flex-1 overflow-hidden rounded-full bg-ink/8"
                   ><span
-                    class="block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                    class="block h-full origin-left rounded-full transition-transform duration-300 ease-out motion-reduce:transition-none"
                     style:background-color={ring
                       ? slice.color
                       : flow === "income"
                         ? "#10b981"
                         : "#f8a62e"}
-                    style:width={slice.percentage + "%"}
+                    style:transform={"scaleX(" + slice.percentage / 100 + ")"}
                   ></span></span
                 >
               </span>

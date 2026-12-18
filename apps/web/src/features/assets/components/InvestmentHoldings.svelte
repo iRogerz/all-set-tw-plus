@@ -57,7 +57,7 @@
   <div class="divide-y divide-ink/8">
     {#each holdings as holding (holding.row.id)}
       <div
-        class="grid grid-cols-[minmax(0,1fr)_auto] min-h-[72px] items-center gap-3 py-3"
+        class="grid grid-cols-[minmax(0,1fr)_auto] min-h-16 items-center gap-3 py-3"
       >
         <div class="min-w-0">
           <p class="break-words text-base font-semibold">
@@ -67,24 +67,19 @@
             {holdingDetail(holding)}
           </p>
           {#if hasInvestmentPerformance(holding.row)}
-            <details class="mt-1 text-sm text-subtle">
-              <summary class="cursor-pointer py-1 text-steel"
-                >成本與損益</summary
-              >
-              <p>
-                成本 {formatInvestmentCurrency(
-                  holding.row.costBasis,
+            <p class="mt-1 text-[0.8125rem] leading-5 tabular-nums text-subtle">
+              成本 {formatInvestmentCurrency(
+                holding.row.costBasis,
+                holding.row.currency,
+              )}
+              <span aria-hidden="true"> · </span>
+              <span class={performanceClass(holding.row.unrealizedPnl)}>
+                未實現損益 {formatInvestmentCurrency(
+                  holding.row.unrealizedPnl,
                   holding.row.currency,
-                )}
-                <span aria-hidden="true"> · </span>
-                <span class={performanceClass(holding.row.unrealizedPnl)}>
-                  未實現損益 {formatInvestmentCurrency(
-                    holding.row.unrealizedPnl,
-                    holding.row.currency,
-                  )}{formatUnrealizedPnlPercent(holding.row)}
-                </span>
-              </p>
-            </details>
+                )}{formatUnrealizedPnlPercent(holding.row)}
+              </span>
+            </p>
           {/if}
         </div>
         <p

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AccountDisclosure from "./AccountDisclosure.svelte";
   import { ChevronDown, Wallet } from "@lucide/svelte";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import {
@@ -101,10 +102,12 @@
     >
     <ChevronDown
       size={17}
-      class={open ? "rotate-180 text-steel" : "text-subtle"}
+      class={open
+        ? "rotate-180 text-steel transition-transform"
+        : "text-subtle transition-transform"}
     />
   </button>
-  {#if open}
+  <AccountDisclosure expanded={open}>
     <div class="grid gap-4 border-t border-ink/10 p-4 text-sm">
       <form class="grid min-w-0 gap-2" onsubmit={adjust}>
         <label for="wallet-balance" class="font-semibold">實際現金餘額</label>
@@ -186,5 +189,5 @@
           {notice}
         </p>{/if}
     </div>
-  {/if}
+  </AccountDisclosure>
 </section>

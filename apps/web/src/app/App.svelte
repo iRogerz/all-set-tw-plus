@@ -703,8 +703,9 @@
             {/if}
             {#if headerView === "assets"}
               <button
-                class="grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10 md:hidden"
-                aria-label="新增帳戶資料來源"
+                class="grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10 active:bg-steel/15"
+                aria-haspopup="dialog"
+                aria-label="新增帳戶資料來源或資產"
                 onclick={() => {
                   assetPicker = true;
                 }}><Plus class="size-6" /></button

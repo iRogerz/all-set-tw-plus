@@ -37,7 +37,7 @@
       aria-label={item.matchedInvoiceLines?.length
         ? undefined
         : `查看 ${item.title} 活動詳情`}
-      class={`relative grid min-h-[76px] w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-3.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
+      class={`relative grid min-h-[66px] w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
       onclick={() => openDetail(item)}
     >
       {#if item.matchedInvoiceLines?.length}
@@ -63,7 +63,7 @@
             </p>
           {/if}
           {#if visibleNote(item.note)}<p
-              class="mt-1 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
+              class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
             >
               <StickyNote aria-label="備註" class="size-3.5 shrink-0" /><span
                 class="truncate"
@@ -74,7 +74,7 @@
               >
             </p>{/if}
           <div
-            class="mt-1 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
+            class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
           >
             {#if item.category}
               <span class="max-w-[45%] shrink-0 truncate font-medium"
@@ -103,13 +103,13 @@
         <p
           class={item.matchedInvoiceLines?.length
             ? "flex flex-wrap justify-end gap-x-1 text-[0.8125rem] text-subtle tabular-nums"
-            : `break-words text-base leading-5 font-semibold tracking-tight tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
+            : `break-words text-base leading-5 font-semibold tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
         >
           {#if item.matchedInvoiceLines?.length}<span>活動總額</span>{/if}
           <ActivityAmount {item} rates={rateValues} {exchangeRates} />
         </p>
         <p
-          class="mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-[0.8125rem] tabular-nums text-subtle"
+          class="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 text-[0.8125rem] tabular-nums text-subtle"
         >
           {#if time}<span>{time}</span>{/if}
           <span

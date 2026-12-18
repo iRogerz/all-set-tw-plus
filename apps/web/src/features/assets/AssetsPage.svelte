@@ -222,6 +222,7 @@
   bind:open={assetPicker}
   sources={available}
   connectedCount={connectorList.length - available.length}
+  onAddAsset={!loading && !failed ? () => otherAssets?.openAdd() : undefined}
   onSelect={onPick}
   onSelectedClose={() => {}}
 />
@@ -258,19 +259,8 @@
         : undefined}
     />
 
+    <ManualAssets bind:this={otherAssets} {api} editorOnly />
     <CashWallet {api} accounts={visibleAccounts} />
-    {#if !manual.data?.length}
-      <button
-        class="min-h-11 justify-self-center rounded-full px-4 text-sm font-semibold text-steel hover:bg-steel/5"
-        onclick={() => otherAssets?.openAdd()}>＋ 新增資產</button
-      >
-      <ManualAssets
-        bind:this={otherAssets}
-        {api}
-        variant="embedded"
-        hideSummary
-      />
-    {/if}
     {#if ledgerItems.length}
       <section
         bind:this={desktopLedger}
@@ -475,7 +465,7 @@
                   : "border-b border-ink/8 last:border-b-0"}
               >
                 <button
-                  class="grid min-h-[76px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+                  class="grid min-h-[68px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
                   type="button"
                   aria-expanded={mobileExpandedKey === group.key}
                   onclick={() => toggleMobile(group.key)}
@@ -518,11 +508,11 @@
                       >{/if}
                   </span>
                   <ChevronRight
-                    class={`size-4 text-subtle transition-transform duration-200 motion-reduce:transition-none ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
+                    class={`size-4 text-subtle transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileExpandedKey === group.key ? "rotate-90" : ""}`}
                   />
                 </button>
                 <AccountDisclosure expanded={mobileExpandedKey === group.key}>
-                  <div class="border-t border-ink/8 pb-3 px-1 pt-4">
+                  <div class="border-t border-ink/8 pb-2 px-1 pt-3">
                     <InstitutionDetails
                       {group}
                       bills={bills.data ?? []}
@@ -622,21 +612,9 @@
                 >
                   {formatCurrency(summary.manualTotal)}
                 </strong>
-                <button
-                  type="button"
-                  class="mt-1 block w-full text-sm font-medium text-steel hover:text-steel/80"
-                  onclick={() => otherAssets?.openAdd()}
-                >
-                  新增資產
-                </button>
               </div>
             </div>
-            <ManualAssets
-              bind:this={otherAssets}
-              {api}
-              variant="embedded"
-              hideSummary={true}
-            />
+            <ManualAssets {api} variant="embedded" hideSummary={true} />
           </section>{/if}
       </section>
     {/if}

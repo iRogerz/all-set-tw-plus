@@ -405,3 +405,91 @@ it("換卡調價後連續扣新價格仍沿用同一項，保留舊紀錄", () =
     expect(items[0].history).toHaveLength(transactions.length);
   }
 });
+
+it("不同帳單前綴、地名和換卡延續訂閱，不把單次購買或同月重送加進預估", () => {
+  const series = (titles: string[], day: number, amount: number) =>
+    titles.map((description, i) => {
+      const date = "2026-" + String(i + 9).padStart(2, "0") + "-" + day;
+      return charges([date], {
+        description,
+        amount: -amount,
+        accountId: i === 0 ? "old" : "new",
+        id: date + description,
+        sourceId: date + description,
+      })[0];
+    });
+  const youtube = series(
+    [
+      "GOOGLE *YouTubePremium SINGAPORE SG",
+      "電腦軟體／GOOGLE *YOUTUBEPREMIUM",
+      "軟體服務/Google * YouTube Premium",
+    ],
+    23,
+    479,
+  );
+  const apple = series(
+    [
+      "A- APPLE.COM/BILL 123456789 IE",
+      "軟體服務/APPLE.COM/BILL",
+      "APPLE.COM/BILL",
+    ],
+    29,
+    300,
+  );
+  const transactions = [
+    ...youtube,
+    ...apple,
+    ...series(["A- APPLE.COM/BILL ITUNES.COM IE"], 26, 49),
+    ...series(["GOOGLE*YOUTUBE VIDEOS"], 10, 60),
+    ...series(["GOOGLE *YouTubePremium 國外交易服務費"], 23, 7),
+    ...series(["GOOGLE*YouTubePremium"], 24, 479),
+  ];
+  const items = detectRecurring({ accounts: [], transactions }, "2026-12-19");
+  expect(items.map((i) => [i.name, i.amount, i.history.length])).toEqual([
+    ["YouTube Premium", 479, 3],
+    ["Apple 帳單", 300, 3],
+  ]);
+  expect(recurringSummary(items, {}, {}, "2026-12-19").monthly).toBe(779);
+});
+it("Apple 代收兩種方案可並存，不把每筆交易重複用於多項估算", () => {
+  const transactions = [
+    ...charges(dates, { description: "APPLE.COM/BILL", amount: -300 }),
+    ...charges(dates, {
+      description: "軟體服務/APPLE.COM/BILL",
+      amount: -49,
+    }).map((t) => ({ ...t, id: t.id + "b", sourceId: t.id + "b" })),
+  ];
+  const items = detectRecurring({ accounts: [], transactions }, "2026-03-01");
+  expect(
+    new Set(items.flatMap((i) => i.history.map((h) => h.transactionId))).size,
+  ).toBe(6);
+  expect(recurringSummary(items, {}, {}, "2026-03-01").monthly).toBe(349);
+});
+
+it("明示 iCloud 的不同名稱延續同一項，保留手動來源，不重複估算", () => {
+  const transactions = charges(dates).map((t, i) => ({
+    ...t,
+    description: [
+      "Apple iCloud+",
+      "軟體服務／iCloud",
+      "A- APPLE.COM/BILL ICLOUD PLUS IE",
+    ][i],
+  }));
+  const items = detectRecurring({ accounts: [], transactions }, "2026-03-01");
+  expect(items).toHaveLength(1);
+  expect(items[0].name).toBe("iCloud");
+  const result = recurringSummary(items, {}, {}, "2026-03-01", [
+    {
+      id: "icloud",
+      accountId: null,
+      name: "雲端空間",
+      kind: "訂閱服務",
+      amount: 180,
+      interval: 1,
+      next: dates[0],
+      source: items[0].history[2],
+    },
+  ]);
+  expect(result.active).toHaveLength(1);
+  expect(result.monthly).toBe(180);
+});

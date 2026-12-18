@@ -1,7 +1,7 @@
 <script lang="ts">
   import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import { Dialog } from "bits-ui";
-  import { Search, X } from "@lucide/svelte";
+  import { Search, X, Plus, ChevronRight } from "@lucide/svelte";
   import { MediaQuery } from "svelte/reactivity";
   import type { ConnectorId } from "@/data/connectors/types";
   import { swipeBack } from "@/shared/actions/swipe-back";
@@ -17,6 +17,7 @@
     connectedCount,
     onSelect,
     onSelectedClose,
+    onAddAsset,
     preview = false,
   }: {
     open?: boolean;
@@ -25,12 +26,14 @@
     onSelect: (id: ConnectorId) => void;
     /** 選取來源後關閉時呼叫，由頁面把焦點移到新顯示的詳情；一般取消仍還原到原觸發按鈕。 */
     onSelectedClose: () => void;
+    onAddAsset?: () => void;
     /** 只渲染靜態面板（不含 Dialog），供手機跟手返回時當作底層頁面。 */
     preview?: boolean;
   } = $props();
   let query = $state("");
   let searchInput = $state<HTMLInputElement>();
   let selected = false;
+  let addingAsset = false;
   // 手機版是全螢幕子頁：左上返回鍵；PWA 中可從左緣跟手右滑返回，底下露出原頁面。
   const SWIPE_SETTLE_MS = 200;
   const mobileLayout = new MediaQuery("(width < 744px)");
@@ -86,6 +89,28 @@
 
 {#snippet sourcePicker()}
   <div class="px-4 md:px-6">
+    {#if onAddAsset}
+      <button
+        type="button"
+        aria-label="新增資產"
+        class="mb-4 flex w-full items-center gap-3 rounded-2xl bg-steel/8 p-3 text-left active:bg-steel/15"
+        onclick={() => {
+          addingAsset = true;
+          open = false;
+        }}
+      >
+        <span
+          class="grid size-9 place-items-center rounded-full bg-steel-solid text-white"
+          ><Plus size={20} /></span
+        >
+        <span class="grow"
+          ><span class="block font-semibold">新增資產</span><span
+            class="text-caption text-subtle">手動記錄房產、保險或其他資產</span
+          ></span
+        >
+        <ChevronRight size={16} class="text-subtle" />
+      </button>
+    {/if}
     <label class="relative block">
       <span class="sr-only">搜尋機構</span>
       <Search
@@ -197,6 +222,12 @@
           searchInput?.focus();
         }}
         onCloseAutoFocus={(event) => {
+          if (addingAsset) {
+            event.preventDefault();
+            addingAsset = false;
+            onAddAsset?.();
+            return;
+          }
           if (!selected) return;
           selected = false;
           event.preventDefault();
@@ -232,7 +263,7 @@
                   level={2}
                   class="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight md:text-xl md:tracking-normal"
                 >
-                  新增資料來源
+                  {onAddAsset ? "新增帳戶或資產" : "新增資料來源"}
                 </Dialog.Title>
                 <Dialog.Close
                   aria-label="關閉"

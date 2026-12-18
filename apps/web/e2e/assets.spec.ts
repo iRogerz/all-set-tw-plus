@@ -384,11 +384,8 @@ test("資產清冊區分待繳與未知金額，並可新增手動資產", async
   ).toBeVisible();
   await expect(page).toHaveURL(/#\/assets$/);
 
-  const addAsset = ledger.getByRole("button", {
-    name: "新增資產",
-    exact: true,
-  });
-  await addAsset.click();
+  await page.getByRole("button", { name: /新增帳戶資料來源/ }).click();
+  await page.getByRole("button", { name: "新增資產", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "新增資產" });
   await expect(editor).toBeVisible();
   await editor.getByLabel("名稱").fill("緊急預備金");
@@ -616,6 +613,18 @@ test("空帳戶仍可設定現金和新增資產，零庫存不顯示分類", as
   await expect(page.getByRole("region", { name: "現金錢包" })).toBeVisible();
   await expect(page.getByRole("region", { name: "資產配置" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "資產清冊" })).toHaveCount(0);
-  await page.getByRole("button", { name: /新增資產/ }).click();
+  await expect(
+    page.getByRole("button", { name: "新增資產", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: /新增帳戶資料來源/ }).click();
+  await page.getByRole("button", { name: "新增資產", exact: true }).click();
+  const date = page.getByLabel("估值日期");
+  await date.fill("2026-01-01");
+  await expect(page.getByText("2026/01/01", { exact: true })).toBeVisible();
+  expect(
+    await page
+      .getByRole("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
   await expect(page.getByRole("dialog")).toBeVisible();
 });

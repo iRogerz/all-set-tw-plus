@@ -37,12 +37,12 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 3px;
-    border-radius: 9px;
-    background: color-mix(in srgb, var(--color-ink) 8%, var(--color-card));
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--color-ink) 6.5%, transparent);
   }
   .segments button {
     min-height: 36px;
-    border-radius: 7px;
+    border-radius: 8px;
     font-size: 0.875rem;
     font-weight: 500;
   }
@@ -63,7 +63,7 @@
     z-index: -1;
     inset: 3px auto 3px 3px;
     width: calc(50% - 3px);
-    border-radius: 7px;
+    border-radius: 8px;
     background: var(--color-card);
     box-shadow: 0 1px 4px #0002;
   }
@@ -72,7 +72,7 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     .segments::before {
-      transition: transform 185ms cubic-bezier(0.22, 0.8, 0.26, 1);
+      transition: transform 220ms cubic-bezier(0.22, 0.8, 0.26, 1);
     }
   }
   .segments button[aria-pressed="true"] {

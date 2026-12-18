@@ -18,6 +18,33 @@ import {
 type Charge = RecurringExpense["history"][number];
 
 export { shiftMonth };
+// 只處理已知帳單格式，避免把同品牌的商店消費、影片購買及手續費併入。
+function billingName(description: string) {
+  const value = description
+    .toUpperCase()
+    .replace(/^(?:A-\s*|(?:軟體服務|電腦軟體|郵購)\s*\/\s*)/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (
+    /^(?:GOOGLE\s*\*\s*)?YOUTUBE\s*PREMIUM(?: (?:SINGAPORE(?: SG)?|SG|SUPPORT\.GOOGLE\.COM))?$/.test(
+      value,
+    )
+  )
+    return "YouTube Premium";
+  if (
+    /^APPLE\.COM\/BILL(?: (?:ITUNES\.COM|[\d*]{4,}|\*))?(?: (?:IE|IRL|IRELAND|US))?$/.test(
+      value,
+    )
+  )
+    return "Apple 帳單";
+  if (
+    /^(?:APPLE(?:\.COM\/BILL)?[ *]+)?ICLOUD(?:\+| PLUS)?(?: (?:IE|US))?$/.test(
+      value,
+    )
+  )
+    return "iCloud";
+  return description;
+}
 function identity(t: BankTransactionRow) {
   const description = (
     t.description?.trim() ||
@@ -30,7 +57,11 @@ function identity(t: BankTransactionRow) {
   // 轉帳摘要可能夾有每次都不同的流水號，取穩定的收款對象。
   const recipient =
     description.match(/\*{2,}\d{4}(?!\d)/g)?.at(-1) || t.counterparty?.trim();
-  const name = transfer && recipient ? "轉帳 · " + recipient : description;
+  const name = transfer
+    ? recipient
+      ? "轉帳 · " + recipient
+      : description
+    : billingName(description);
   const merchant = name
     .toUpperCase()
     .replace(/([A-Z.])[AO](?:\d{4}\b|\*{4}\d{4}).*$/, "$1")

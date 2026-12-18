@@ -216,7 +216,7 @@
               <button
                 type="button"
                 aria-label={`查看 ${row.item.title} 活動詳情`}
-                class="flex w-full min-w-0 items-center min-h-[76px] gap-3 py-3.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none"
+                class="flex w-full min-w-0 items-center min-h-[66px] gap-3 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none"
                 onclick={() => onOpenDetail(row.item)}
               >
                 <div class="min-w-0 flex-1">

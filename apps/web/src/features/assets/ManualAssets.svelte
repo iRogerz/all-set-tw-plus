@@ -5,7 +5,7 @@
     createQuery,
     useQueryClient,
   } from "@tanstack/svelte-query";
-  import { ChevronRight, Pencil, Plus, Trash2 } from "@lucide/svelte";
+  import { ChevronRight, Pencil, Trash2 } from "@lucide/svelte";
   import Card from "@/shared/ui/Card.svelte";
   import CardHeader from "@/shared/ui/CardHeader.svelte";
   import CardContent from "@/shared/ui/CardContent.svelte";
@@ -33,10 +33,12 @@
     api,
     variant = "page",
     hideSummary = false,
+    editorOnly = false,
   }: {
     api: ApiClient;
     variant?: "page" | "embedded";
     hideSummary?: boolean;
+    editorOnly?: boolean;
   } = $props();
   const qc = useQueryClient();
   const assets = createQuery(() => manualAssetsQuery(() => api));
@@ -313,9 +315,9 @@
   });
 </script>
 
-{#if assets.isPending}
+{#if assets.isPending && !editorOnly}
   <EmptyState title="載入其他資產中" body="正在讀取估值紀錄。" />
-{:else}
+{:else if !editorOnly || adding}
   <div
     class={hideSummary
       ? ""
@@ -323,7 +325,7 @@
         ? "grid gap-3"
         : "grid gap-5"}
   >
-    {#if !hideSummary}
+    {#if !editorOnly && !hideSummary}
       <div
         class={`flex flex-wrap items-end justify-between gap-3 ${variant === "embedded" ? "px-4 pt-4" : ""}`}
       >
@@ -335,14 +337,9 @@
             {formatCurrency(total)}
           </p>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <Button variant="primary" onclick={openAdd}
-            ><Plus class="size-4" />新增資產</Button
-          >
-        </div>
       </div>
     {/if}
-    {#if !hideSummary || assets.data?.length}<Card
+    {#if !editorOnly && (!hideSummary || assets.data?.length)}<Card
         class="border-0 bg-transparent shadow-none"
       >
         {#if !hideSummary}
@@ -409,19 +406,30 @@
                           {asset.note}
                         </p>
                       {/if}
-                      <div class="flex flex-wrap items-end gap-2">
-                        <label class="grid gap-1 text-caption text-subtle"
+                      <div
+                        class="grid grid-cols-1 min-[400px]:grid-cols-2 items-end gap-2 md:flex md:flex-wrap"
+                      >
+                        <label
+                          class="grid min-w-0 gap-1 text-caption text-subtle"
                           >估值（{asset.currency}）<Input
-                            class="w-32"
+                            class="min-w-0 md:w-32"
                             type="number"
                             inputmode="decimal"
                             bind:value={historyValue}
                           /></label
-                        ><label class="grid gap-1 text-caption text-subtle"
-                          >日期<Input
-                            type="date"
-                            bind:value={historyDate}
-                          /></label
+                        ><label
+                          class="grid min-w-0 gap-1 text-caption text-subtle"
+                          >日期<span
+                            class="asset-date relative flex h-10 min-w-0 items-center overflow-hidden rounded-md border border-input bg-background px-2 text-sm text-ink tabular-nums shadow-xs focus-within:ring-2 focus-within:ring-ring"
+                            ><span aria-hidden="true"
+                              >{historyDate.replaceAll("-", "/") ||
+                                "選擇日期"}</span
+                            ><input
+                              aria-label="日期"
+                              type="date"
+                              bind:value={historyDate}
+                            /></span
+                          ></label
                         ><Button
                           disabled={!hasAmount(historyValue) ||
                             addHistory.isPending}
@@ -562,7 +570,7 @@
           aria-labelledby="manual-asset-editor-title"
           aria-modal="true"
           bind:this={editorDialog}
-          class="w-full rounded-t-2xl bg-card p-5 shadow-2xl md:max-w-lg md:rounded-2xl"
+          class="max-h-[92dvh] w-full min-w-0 overflow-y-auto overscroll-contain rounded-t-2xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl md:max-w-lg md:rounded-2xl"
           role="dialog"
           tabindex="-1"
         >
@@ -579,17 +587,17 @@
             >
           </div>
           <div class="mt-5 grid gap-3">
-            <label class="grid gap-1 text-sm"
+            <label class="grid min-w-0 gap-1 text-sm"
               >名稱<Input required bind:value={form.name} /></label
             >
-            <div class="grid grid-cols-2 gap-3">
-              <label class="grid gap-1 text-sm"
+            <div class="grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
+              <label class="grid min-w-0 gap-1 text-sm"
                 >類別<Select bind:value={form.category}
                   >{#each Object.entries(categories) as [key, label] (key)}<option
                       value={key}>{label}</option
                     >{/each}</Select
                 ></label
-              ><label class="grid gap-1 text-sm"
+              ><label class="grid min-w-0 gap-1 text-sm"
                 >幣別<Select bind:value={form.currency}
                   >{#each currencies as currency (currency)}<option
                       value={currency}>{currency}</option
@@ -598,20 +606,29 @@
               >
             </div>
             {#if !editing}
-              <div class="grid grid-cols-2 gap-3">
-                <label class="grid gap-1 text-sm"
+              <div class="grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
+                <label class="grid min-w-0 gap-1 text-sm"
                   >目前估值<Input
                     required
                     type="number"
                     inputmode="decimal"
                     bind:value={form.value}
                   /></label
-                ><label class="grid gap-1 text-sm"
-                  >估值日期<Input type="date" bind:value={form.date} /></label
+                ><label class="grid min-w-0 gap-1 text-sm"
+                  >估值日期<span
+                    class="asset-date relative flex h-10 min-w-0 items-center overflow-hidden rounded-md border border-input bg-background px-2 text-sm text-ink tabular-nums shadow-xs focus-within:ring-2 focus-within:ring-ring"
+                    ><span aria-hidden="true"
+                      >{form.date.replaceAll("-", "/") || "選擇日期"}</span
+                    ><input
+                      aria-label="估值日期"
+                      type="date"
+                      bind:value={form.date}
+                    /></span
+                  ></label
                 >
               </div>
             {/if}
-            <label class="grid gap-1 text-sm"
+            <label class="grid min-w-0 gap-1 text-sm"
               >備註<Textarea rows="3" bind:value={form.note} /></label
             >
             {#if formError}<p
@@ -621,7 +638,7 @@
                 {formError}
               </p>{/if}
           </div>
-          <div class="mt-5 grid grid-cols-2 gap-3">
+          <div class="mt-5 grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
             <Button variant="secondary" onclick={closeEditor}>取消</Button
             ><Button
               disabled={add.isPending || update.isPending}
@@ -654,7 +671,7 @@
               )} 的估值將永久刪除，無法復原。
             {/if}
           </p>
-          <div class="mt-5 grid grid-cols-2 gap-3">
+          <div class="mt-5 grid grid-cols-2 max-[360px]:grid-cols-1 gap-3">
             <Button
               variant="secondary"
               disabled={remove.isPending || deleteHistory.isPending}
@@ -679,3 +696,24 @@
       </div>{/if}
   </div>
 {/if}
+
+<style>
+  .asset-date input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .asset-date input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+  }
+</style>
