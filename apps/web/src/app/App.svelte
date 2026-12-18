@@ -510,7 +510,7 @@
   // 跟手返回：目前頁面跟著手指往右，底下暫時掛上返回目標的頁面；放開後動畫收尾。
   // 只在手機版版面啟用，較寬的版面維持放開後直接返回。
   const PAGE_SWIPE_SETTLE_MS = 220;
-  const mobileLayout = new MediaQuery("(max-width: 767.98px)");
+  const mobileLayout = new MediaQuery("(width < 744px)");
   let pageSwipe = $state<{
     phase: "dragging" | "settling" | "committing";
     offset: number;

@@ -31,7 +31,7 @@
     --color-steel: #64d6dc;
   }
 }
-@media (width < 768px) {
+@media (width < 744px) {
   :root {
     --mobile-header-height: 3.25rem;
     --mobile-tab-height: 3rem;

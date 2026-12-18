@@ -165,10 +165,12 @@ test("三方合併發生程式碼衝突時不改 working tree 且不 push", () =
 
     const runner = path.join(root, "runner");
     cloneRepository(originBare, runner);
+    write(runner, "docs/database-schema.md", "local");
     write(runner, "app.txt", "deployment change\n");
     const deploymentCommit = commitAll(runner, "deployment change");
     git(runner, "push", "origin", "main");
 
+    write(upstream.worktree, "docs/database-schema.md", "remote");
     write(upstream.worktree, "app.txt", "upstream change\n");
     commitAll(upstream.worktree, "upstream change");
     git(upstream.worktree, "push", "origin", "main");
@@ -309,5 +311,52 @@ test("獨立部署辨識匯入與同步版本，自行新增 commit 後顯示未
       getBuildInfo(customizedCheckout, upstream.bare).commit,
       "未知",
     );
+  });
+});
+
+test("僅產生文件衝突時用雙方 migrations 與本地產生器重建", () => {
+  withTemporaryRepository((root) => {
+    const upstream = createUpstream(root, { includeSecondCommit: false });
+    const doc = "docs/database-schema.md";
+    const generator = "scripts/generate-database-schema.mjs";
+    write(upstream.worktree, doc, "original");
+    write(upstream.worktree, "wrangler.app.toml", "");
+    write(upstream.worktree, "apps/worker/schema-metadata.json", "{}");
+    write(
+      upstream.worktree,
+      generator,
+      `import {writeFileSync, readdirSync} from "node:fs";
+ writeFileSync("docs/database-schema.md",readdirSync("apps/worker/migrations").sort().join(","));`,
+    );
+    commitAll(upstream.worktree, "base");
+    git(upstream.worktree, "push", "origin", "main");
+    const bare = path.join(root, "deploy.git");
+    initializeBareRepository(bare);
+    git(upstream.worktree, "push", bare, "main");
+    const runner = path.join(root, "runner");
+    cloneRepository(bare, runner);
+    write(runner, doc, "local");
+    write(runner, "apps/worker/migrations/local.sql", "SELECT 1;");
+    write(runner, "node_modules/wrangler/bin/wrangler.js", "");
+    const before = commitAll(runner, "custom schema");
+    git(runner, "push", "origin", "main");
+    write(upstream.worktree, doc, "official");
+    write(
+      upstream.worktree,
+      "apps/worker/migrations/official.sql",
+      "SELECT 2;",
+    );
+    write(
+      upstream.worktree,
+      generator,
+      "throw new Error('do not execute incoming code');",
+    );
+    commitAll(upstream.worktree, "official schema");
+    git(upstream.worktree, "push", "origin", "main");
+    const result = runUpdater(runner, upstream.bare);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(git(runner, "show", "HEAD:" + doc), "local.sql,official.sql");
+    assert.notEqual(remoteBranch(runner, "main"), before);
+    assert.equal(git(runner, "status", "--porcelain"), "");
   });
 });

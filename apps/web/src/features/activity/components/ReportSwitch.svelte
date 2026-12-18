@@ -46,7 +46,7 @@
     font-size: 0.875rem;
     font-weight: 500;
   }
-  @media (width < 768px) {
+  @media (width < 744px) {
     .segments button {
       min-height: 2.375rem;
       position: relative;

@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -242,7 +248,14 @@ function temporaryCommitForTree(tree) {
 
 function mergeTree(baseline, ours, theirs) {
   const result = runGit(
-    ["merge-tree", "--write-tree", `--merge-base=${baseline}`, ours, theirs],
+    [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      `--merge-base=${baseline}`,
+      ours,
+      theirs,
+    ],
     { allowedExitCodes: [0, 1] },
   );
   const tree = result.stdout.split("\n", 1)[0].trim();
@@ -252,6 +265,62 @@ function mergeTree(baseline, ours, theirs) {
     );
   }
   return { conflict: result.status === 1, output: result.stdout.trim(), tree };
+}
+
+const schemaDoc = "docs/database-schema.md";
+
+// 只執行目前部署版已追蹤的產生器。合併中的上游只提供 SQL 與欄位說明。
+function rebuildSchemaTree(tree) {
+  const dir = mkdtempSync(path.join(tmpdir(), "all-set-sync-schema-"));
+  try {
+    const entry = [
+      "node_modules/wrangler/bin/wrangler.js",
+      "apps/worker/node_modules/wrangler/bin/wrangler.js",
+    ];
+    if (
+      !entry.some((file) => existsSync(file)) &&
+      process.env.GITHUB_ACTIONS === "true"
+    ) {
+      execFileSync(
+        "npm",
+        ["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+        { stdio: "inherit" },
+      );
+    }
+    const wrangler = entry.find((file) => existsSync(file));
+    if (!wrangler)
+      throw new SyncError("重建資料庫文件需要 Wrangler，請先執行 npm ci。");
+    const copy = (ref, file) => {
+      const dest = path.join(dir, file);
+      mkdirSync(path.dirname(dest), { recursive: true });
+      writeFileSync(
+        dest,
+        runGit(["show", ref + ":" + file], { output: "buffer" }).stdout,
+      );
+    };
+    const generator = "scripts/generate-database-schema.mjs";
+    copy("HEAD", generator);
+    copy("HEAD", "wrangler.app.toml");
+    copy(tree, "apps/worker/schema-metadata.json");
+    for (const file of parseTreeEntries(tree, "apps/worker/migrations")) {
+      if (file.path.endsWith(".sql")) copy(tree, file.path);
+    }
+    mkdirSync(path.join(dir, "docs"));
+    execFileSync(process.execPath, [generator], {
+      cwd: dir,
+      stdio: "inherit",
+      env: { ...process.env, WRANGLER_ENTRY: path.resolve(wrangler) },
+    });
+    const blob = gitText(["hash-object", "-w", path.join(dir, schemaDoc)]);
+    const environment = { GIT_INDEX_FILE: path.join(dir, "index") };
+    runGit(["read-tree", tree], { environment });
+    runGit(["update-index", "--cacheinfo", "100644", blob, schemaDoc], {
+      environment,
+    });
+    return gitText(["write-tree"], { environment });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function buildMergedTree(baseline, upstreamRef) {
@@ -271,6 +340,22 @@ function buildMergedTree(baseline, upstreamRef) {
   );
   const codeMerge = mergeTree(maskedBaseline, "HEAD", maskedUpstream);
   if (codeMerge.conflict) {
+    // --name-only 的第一段是 tree ID 及所有衝突路徑，後面才是 Git 診斷。
+    const conflicts = codeMerge.output.split("\n\n", 1)[0].split("\n").slice(1);
+    if (
+      conflicts.length === 1 &&
+      conflicts[0] === schemaDoc &&
+      [baseline, "HEAD", upstreamRef].every((ref) =>
+        parseTreeEntries(ref, schemaDoc).some(
+          (file) => file.path === schemaDoc && file.mode === "100644",
+        ),
+      )
+    ) {
+      console.log(
+        "僅資料庫產生文件衝突，依合併後的 migrations 與 metadata 重建。",
+      );
+      return rebuildSchemaTree(codeMerge.tree);
+    }
     throw new SyncError(
       `上游程式碼與部署 repository 發生衝突，已停止同步且不會推送：\n${codeMerge.output}`,
     );

@@ -74,7 +74,7 @@
           : null,
     };
   });
-  const desktop = new MediaQuery("(min-width: 768px)");
+  const desktop = new MediaQuery("(min-width: 744px)");
   const allocationOnly = $derived(
     !desktop.current && mobileView === "allocation",
   );

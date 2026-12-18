@@ -146,7 +146,7 @@
     shiftMonth,
   } from "@/shared/date-range";
   let { api, subpageOpen }: { api: ApiClient; subpageOpen: boolean } = $props();
-  const isDesktop = new MediaQuery("(min-width: 768px)");
+  const isDesktop = new MediaQuery("(min-width: 744px)");
   const initialSelectedMonth = currentActivityMonthKey();
   // Keep API ranges and month options anchored to the same Taipei month key.
   const activityMonthAnchor = new Date(
@@ -2731,7 +2731,7 @@
 </div>
 
 <style>
-  @media (width < 768px) and (prefers-reduced-motion: no-preference) {
+  @media (width < 744px) and (prefers-reduced-motion: no-preference) {
     .ledger-panel:not([hidden]),
     .category-panel {
       animation: panel-enter 160ms ease-out;

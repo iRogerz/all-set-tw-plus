@@ -1,3 +1,4 @@
+import { createClassificationRule } from "../../../src/features/classification/service";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -5,6 +6,7 @@ import { createTestD1 } from "../../helpers/d1";
 import { isDefaultCalculationExcluded } from "../../../src/features/bank/calculation-service";
 import { findAutomaticCardPaymentTransactionIds } from "../../../src/features/bank/card-payment-matching";
 import {
+  refreshBankResults,
   getBankPage,
   getBankRange,
   getBankTransactionsByIds,
@@ -597,11 +599,59 @@ describe("信用卡繳款結構化配對（隔離 D1）", () => {
     await harness?.mf.dispose();
   });
 
+  it("已發布的交易結果保留複合分類別名", async () => {
+    await createClassificationRule(db, {
+      categoryId: "food",
+      field: "any_text",
+      operator: "compound",
+      priority: 10000,
+      pattern: JSON.stringify({
+        mode: "equals",
+        text: "測試午餐",
+        alias: "訂餐",
+      }),
+    });
+    await db
+      .prepare(
+        "INSERT INTO bank_transactions (id,connector_id,account_id,source_id,posted_date,amount,currency,description,created_at,updated_at) VALUES ('alias-test','ctbc','ctbc-sav','alias-test','2026-08-15',-65,'TWD','測試午餐','2026-08-15','2026-08-15')",
+      )
+      .run();
+    const read = async () =>
+      (
+        await getBankRange(db, { from: "2026-08-01", to: "2026-09-01" })
+      ).transactions.find((t) => t.id === "alias-test")?.classification;
+    expect(await read()).toMatchObject({
+      categoryId: "food",
+      displayName: "訂餐",
+    });
+    await refreshBankResults(db);
+    expect(await read()).toMatchObject({
+      categoryId: "food",
+      displayName: "訂餐",
+    });
+  });
+
   it("只有卡端入帳或扣款帳戶的帳單能唯一對應時才自動排除", async () => {
     const { transactions } = await getBankRange(db, {
       from: "2026-09-01",
       to: "2026-11-01",
     });
+    await refreshBankResults(db);
+    expect(
+      (await getBankRange(db, { from: "2026-09-01", to: "2026-11-01" }))
+        .transactions,
+    ).toEqual(transactions);
+    const links = await db
+      .prepare(
+        "SELECT transaction_id, peer_transaction_id, bill_id FROM bank_transaction_matches WHERE match_type='card_payment'",
+      )
+      .all();
+    expect(links.results).toContainEqual({
+      transaction_id: "partial-out",
+      peer_transaction_id: expect.any(String),
+      bill_id: null,
+    });
+    expect(links.results.some((row) => row.bill_id != null)).toBe(true);
     const byId = new Map(transactions.map((tx) => [tx.id, tx]));
 
     // 跨行部分繳款配對卡端入帳

@@ -194,7 +194,7 @@ workflow 會：
 
 首次同步若沒有共同 Git history，更新器只會在部署內容可對應到上游版本、且 workflows 以外沒有自行修改時接軌。同步前會建立 `backup-before-first-upstream-sync` branch；同名 branch 已存在時不會覆寫。
 
-後續同步會在 commit message 記錄上游基準，不使用 force push。若本地修改與上游衝突，更新器會在推送前停止，保留目前內容供手動處理。
+後續同步會在 commit message 記錄上游基準，不使用 force push。若本地修改與上游衝突，更新器會在推送前停止，保留目前內容供手動處理。個人版保留已安裝的 workflow 後，若唯一衝突是雙方修改自動產生的 `docs/database-schema.md`，同步器會在隔離的本機 D1 依合併後的 migrations 和 metadata 重建文件。Actions 缺少 Wrangler 時先用 `npm ci --ignore-scripts` 安裝鎖定版本。重建失敗、刪除文件或其他衝突仍會停止推送。
 
 #### 同步故障排查
 
