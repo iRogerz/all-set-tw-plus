@@ -3861,6 +3861,7 @@ describe("同步資料完整性（隔離 D1）", () => {
       excluded_from_calculation: 1,
       created_at: "created",
       updated_at: "updated",
+      split_json: null,
       note: null,
     });
   });

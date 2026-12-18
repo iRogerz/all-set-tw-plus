@@ -144,7 +144,7 @@
     busy = true;
     error = "";
     try {
-      for (const row of rows)
+      for (const row of new Map(rows.map((r) => [r.transactionId, r])).values())
         await save(row, changeTag(row.note ?? "", selected, next));
       for (const entry of independent) {
         if (next)
@@ -413,14 +413,13 @@
               >
             </div>
           {/each}
-          {#each group.rows.filter((t) => !filter || (!t.excludedFromCalculation && (assigned[t.transactionId!] ?? t.category) === filter)) as row (row.transactionId)}
+          {#each group.rows.filter((t) => !filter || (!t.excludedFromCalculation && (assigned[t.transactionId!] ?? t.category) === filter)) as row (row.id)}
             <button
               class="flex w-full items-center justify-between gap-2 border-t border-ink/10 py-3 text-left text-sm"
-              aria-expanded={edit === row.transactionId}
+              aria-expanded={edit === row.id}
               disabled={busy}
               onclick={() => {
-                edit =
-                  edit === row.transactionId ? "" : (row.transactionId ?? "");
+                edit = edit === row.id ? "" : row.id;
                 manage = false;
               }}
             >
@@ -440,7 +439,7 @@
                 ><ActivityAmount item={row} {rates} /></span
               >
             </button>
-            {#if edit === row.transactionId}<TagEditor
+            {#if edit === row.id}<TagEditor
                 note={row.note}
                 suggestions={names}
                 {busy}

@@ -81,7 +81,7 @@ export async function findActivitySearchDays(
       JOIN bank_accounts account ON account.id = txn.account_id
       LEFT JOIN bank_transaction_preferences preference ON preference.transaction_id = txn.id
       WHERE ${dayFilter}
-        ${amountOnly ? sql`AND (txn.currency <> 'TWD' OR (${amountRange(sql`txn.amount`)}))` : sql.empty()}
+        ${amountOnly ? sql`AND (preference.split_json IS NOT NULL OR txn.currency <> 'TWD' OR (${amountRange(sql`txn.amount`)}))` : sql.empty()}
         AND account.canonical_account_id IS NULL AND (txn.status <> 'pending' OR txn.matched_transaction_id IS NULL) AND (
         EXISTS (SELECT 1 FROM classification_categories WHERE instr(lower(label), ${q}) > 0)
         OR EXISTS (SELECT 1 FROM classification_rules WHERE enabled=1 AND operator='compound'
@@ -89,6 +89,7 @@ export async function findActivitySearchDays(
         OR instr(lower(COALESCE(txn.description, '') || ' ' || COALESCE(txn.counterparty, '') || ' ' ||
           COALESCE(account.institution_name, '') || ' ' || COALESCE(account.account_name, '') || ' ' ||
           COALESCE(account.account_last4, '') || ' ' || COALESCE(preference.note, '') || ' 銀行 信用卡'), ${q}) > 0
+        OR preference.split_json IS NOT NULL
         OR account.id IN (SELECT value FROM json_each(${matchingIds}))
       )
       ORDER BY day DESC LIMIT ${DAY_BATCH_SIZE + 1}

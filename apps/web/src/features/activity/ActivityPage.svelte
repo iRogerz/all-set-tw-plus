@@ -49,6 +49,8 @@
   import ActivityAmountFilter from "./components/ActivityAmountFilter.svelte";
   import ActivitySearchFilters from "./components/ActivitySearchFilters.svelte";
   import SearchHighlight from "./components/SearchHighlight.svelte";
+  import { canSplit } from "@taiwan-fin-hub/shared";
+  import ExpenseSplit from "./components/ExpenseSplit.svelte";
   import TransactionSummary from "./components/TransactionSummary.svelte";
   import CategoryBadge from "./components/CategoryBadge.svelte";
   import ActivityAmount from "./components/ActivityAmount.svelte";
@@ -1245,7 +1247,7 @@
       return;
     }
     if (!item.transactionId) return;
-    if (!item.excludedFromCalculation && !item.stalePending) {
+    if (!item.split && !item.excludedFromCalculation && !item.stalePending) {
       pendingCalculation = {
         item,
         categoryId: item.categoryId ?? "other",
@@ -1361,7 +1363,9 @@
   }
   function itemMappingDifference(item: ActivityItem) {
     if (item.invoiceAmount == null || item.amount == null) return 0;
-    return Math.abs(item.invoiceAmount - Math.abs(item.amount));
+    return Math.abs(
+      item.invoiceAmount - Math.abs(item.split?.originalAmount ?? item.amount),
+    );
   }
   function countMatches(update: {
     pattern: string;
@@ -2081,7 +2085,7 @@
             class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-7 md:py-6"
           >
             <TransactionSummary
-              onCategory={transaction
+              onCategory={transaction && !detailItem.split
                 ? () => detailItem && openCategory(detailItem)
                 : undefined}
               item={detailItem}
@@ -2101,6 +2105,30 @@
             </TransactionSummary>
             {#if detailItem.transactionId}
               {@const transactionId = detailItem.transactionId}
+              {#if canSplit(detailItem)}
+                {#key detailItem.id}
+                  <ExpenseSplit
+                    item={detailItem}
+                    categories={categoryOptions}
+                    save={async (amount, parts) => {
+                      await api.put(
+                        `/api/bank/transactions/${encodeURIComponent(transactionId)}/split`,
+                        {
+                          amount,
+                          previous:
+                            transaction?.splitJson ??
+                            (detailItem?.split
+                              ? JSON.stringify(detailItem.split.parts)
+                              : null),
+                          parts,
+                        },
+                      );
+                      closeDetail();
+                      await qc.invalidateQueries({ queryKey: queryKeys.bank });
+                    }}
+                  />
+                {/key}
+              {/if}
               {#key JSON.stringify([activityKey(detailItem), detailItem.note])}
                 {#if detailItem.investmentFlow && investmentDate(detailItem) >= INVESTMENT_START}
                   {#if detailItem.investmentFlow === "hold" || detailItem.investmentFlow === "release"}
@@ -2285,7 +2313,7 @@
                           : "此來源目前不支援調整"}
                       </p>{/if}
                   </div>
-                  {#if transaction}<button
+                  {#if transaction && !detailItem.split}<button
                       type="button"
                       aria-label={`更新 ${detailItem.title} 分類`}
                       class="flex min-h-11 max-w-[60%] items-center gap-2 rounded-xl bg-steel/5 px-3 font-medium text-steel"
@@ -2305,7 +2333,11 @@
                     class="flex cursor-pointer items-center justify-between gap-4 py-4"
                   >
                     <span>
-                      <span class="block font-semibold">排除日常收支</span>
+                      <span class="block font-semibold"
+                        >{detailItem.split
+                          ? "整筆排除日常收支"
+                          : "排除日常收支"}</span
+                      >
                       <span class="mt-1 block text-caption text-subtle"
                         >{detailItem.source === "invoice"
                           ? "現金消費已在提款時計入，可排除以免重複"
@@ -2329,7 +2361,7 @@
                     />
                   </label>{/if}
 
-                {#if detailItem.transactionId && detailItem.excludedFromCalculation && !detailItem.stalePending && detailItem.classificationSource !== "user_rule" && detailItem.classificationSource !== "system_rule" && detailItem.classificationSource !== "auto_transfer" && detailItem.classificationSource !== "auto_offset"}<div
+                {#if !detailItem.split && detailItem.transactionId && detailItem.excludedFromCalculation && !detailItem.stalePending && detailItem.classificationSource !== "user_rule" && detailItem.classificationSource !== "system_rule" && detailItem.classificationSource !== "auto_transfer" && detailItem.classificationSource !== "auto_offset"}<div
                     class="flex items-center justify-between gap-4 py-4"
                   >
                     <div class="min-w-0">
@@ -2366,7 +2398,7 @@
                     >
                   </div>{/if}
 
-                {#if transaction && canUseRecurringSource(transaction) && activityDateKey(detailItem)}
+                {#if !detailItem.split && transaction && canUseRecurringSource(transaction) && activityDateKey(detailItem)}
                   {#key transaction.id}
                     {#await import("./components/RecurringExpenses.svelte") then module}
                       <module.default
@@ -2381,7 +2413,7 @@
                   {/key}
                 {/if}
 
-                {#if detailItem.manual && detailItem.transactionId}{@const manualId =
+                {#if !detailItem.split && detailItem.manual && detailItem.transactionId}{@const manualId =
                     detailItem.transactionId}{@const confirming =
                     manualDeleteConfirmKey === activityKey(detailItem)}
                   <div class="flex items-center justify-between gap-4 py-4">

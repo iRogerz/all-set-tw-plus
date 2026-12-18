@@ -215,6 +215,8 @@ Schema 與預設資料只透過 `apps/worker/migrations/` 管理，由 Wrangler 
 
 ### 交易引用與使用者決定
 
+帳務分割以 bank_transaction_preferences.split_json 儲存，寫入時核對原金額與前次內容。卡片轉正及合併會一併移轉。原始餘額、現金錢包與發票配對使用整筆，組裝活動時才展開分項，金額不符時沿用原交易。
+
 僅計入標籤的支出獨立存放於 tag_expenses，活動起訖日與分類抵扣對照存於 tag_plans，不寫入銀行交易、現金餘額或每月收支。
 
 投資期初設定由 investment_opening 單列保存。永豐帳單補登沿用連接器的台幣信用卡識別碼與同額序號，預設預覽，確認後以 D1 batch 寫入缺少的已入帳交易及偏好，不改帳戶餘額。

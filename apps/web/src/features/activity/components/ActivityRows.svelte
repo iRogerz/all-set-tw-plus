@@ -85,7 +85,9 @@
               <span aria-hidden="true">·</span>
             {/if}
             <span class="truncate"
-              >{item.cashWithdrawal
+              >{#if item.split}分割 {item.split.index + 1}/{item.split.parts
+                  .length} ·
+              {/if}{item.cashWithdrawal
                 ? "已轉入現金錢包 · "
                 : ""}{item.institutionName ??
                 sourceLabel(item)}{item.accountName

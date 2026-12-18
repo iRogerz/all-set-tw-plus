@@ -73,8 +73,8 @@ export function cardTransactionPreferenceStatements(
       );
   return [
     bind(
-      `INSERT INTO bank_transaction_preferences (transaction_id, excluded_from_calculation, note, created_at, updated_at)
-      SELECT json_extract(link.value, '$.posted'), preference.excluded_from_calculation, preference.note, preference.created_at, preference.updated_at
+      `INSERT INTO bank_transaction_preferences (transaction_id, excluded_from_calculation, note, split_json, created_at, updated_at)
+      SELECT json_extract(link.value, '$.posted'), preference.excluded_from_calculation, preference.note, preference.split_json, preference.created_at, preference.updated_at
       FROM json_each(?) link JOIN bank_transaction_preferences preference ON preference.transaction_id = json_extract(link.value, '$.id')
       WHERE true /* settings guard */ ${PREFERENCE_COPY_ON_CONFLICT}`,
       json,
@@ -83,8 +83,8 @@ export function cardTransactionPreferenceStatements(
     // later syncs, and a copy would re-append text the user removed from the
     // target. The calculation choice stays on the hidden source as before.
     bind(
-      `UPDATE bank_transaction_preferences SET note = NULL
-      WHERE note IS NOT NULL
+      `UPDATE bank_transaction_preferences SET note = NULL, split_json = NULL
+      WHERE (note IS NOT NULL OR split_json IS NOT NULL)
         AND transaction_id IN (SELECT json_extract(value, '$.id') FROM json_each(?))
         AND transaction_id NOT IN (SELECT json_extract(value, '$.posted') FROM json_each(?)) /* settings guard */`,
       json,
@@ -92,7 +92,7 @@ export function cardTransactionPreferenceStatements(
     ),
     bind(
       `DELETE FROM bank_transaction_preferences
-      WHERE excluded_from_calculation IS NULL AND note IS NULL
+      WHERE excluded_from_calculation IS NULL AND note IS NULL AND split_json IS NULL
         AND transaction_id IN (SELECT json_extract(value, '$.id') FROM json_each(?)) /* settings guard */`,
       json,
     ),

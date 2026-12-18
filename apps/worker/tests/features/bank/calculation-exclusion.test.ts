@@ -1,3 +1,7 @@
+import {
+  setParts,
+  setTransactionNote,
+} from "../../../src/features/bank/note-service";
 import { createClassificationRule } from "../../../src/features/classification/service";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -1272,6 +1276,45 @@ it("補登預覽不寫入，保留同額兩筆和退款，重送不改偏好與�
         })
       ).error,
     ).toBeTruthy();
+    const id = (await db
+      .prepare("SELECT id FROM bank_transactions WHERE amount=-25 LIMIT 1")
+      .first<string>("id"))!;
+    const part = {
+      amount: 10,
+      title: "車票",
+      categoryId: "transport",
+      category: "交通",
+      memo: "",
+    };
+    const split = {
+      amount: -25,
+      previous: null,
+      parts: [part, { ...part, amount: 15 }],
+    };
+    expect(await setParts(db, id, { ...split, parts: [part, part] })).toBe(
+      false,
+    );
+    expect(await setParts(db, id, split)).toBe(true);
+    expect(await setParts(db, id, split)).toBe(false);
+    await setTransactionNote(db, id, "");
+    const [result] = await getBankTransactionsByIds(db, [id]);
+    expect(result.amount).toBe(-25);
+    expect(
+      JSON.parse(result.splitJson!).map((v: { amount: number }) => v.amount),
+    ).toEqual([10, 15]);
+    await setTransactionNote(db, id, "#旅行");
+    expect(
+      await setParts(db, id, {
+        amount: -25,
+        parts: null,
+        previous: result.splitJson!,
+      }),
+    ).toBe(true);
+    expect((await getBankTransactionsByIds(db, [id]))[0]).toMatchObject({
+      amount: -25,
+      splitJson: null,
+      note: "#旅行",
+    });
     expect(await readOpening(db)).toEqual({ stock: 0, crypto: 0, other: 0 });
     const amounts = { stock: 20000, crypto: -300, other: 0 };
     await saveOpening(db, amounts);

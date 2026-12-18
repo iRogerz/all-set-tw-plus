@@ -136,6 +136,8 @@ const ENDPOINT_NOTES: Record<string, string> = {
   "GET /bank/bills": `信用卡帳單。${MONTH_RANGE}`,
   "PATCH /bank/transactions/:transactionId/calculation":
     "設定交易是否排除統計。transactionId 可從 search_activity 取得。body：excludedFromCalculation（boolean）。",
+  "PUT /bank/transactions/:transactionId/split":
+    "分割台幣整數支出。傳入原始負數 amount、從交易讀取的 previous（splitJson 原字串，未分割為 null）、parts（2 至 20 項，各含 title、正整數 amount、categoryId、category、memo，合計為原金額絕對值）。還原時 parts 傳 null。",
   "PUT /bank/transactions/:transactionId/note":
     "設定交易備註，會覆寫原有內容。body：note（字串，最多 500 字；空字串清除備註）。",
   "GET /investments": `最新投資持倉。${PAGINATION}`,

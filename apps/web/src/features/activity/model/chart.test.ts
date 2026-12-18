@@ -402,3 +402,31 @@ it("旅程日期只篩選整團，分攤不會重扣或改到交易", () => {
   expect(activityFlowTotalTwd(rows, "income", {})).toBe(1800);
   expect(rows[1].category).toBe("轉帳");
 });
+
+import { expandExpense } from "@taiwan-fin-hub/shared";
+it("分割保留總額與標籤，分項各自歸類，原金額異動時回退至原交易", () => {
+  const base = item({ transactionId: "1", amount: -500, note: "#出遊" });
+  const json = JSON.stringify([
+    {
+      title: "早餐",
+      amount: 100,
+      categoryId: "food",
+      category: "餐飲",
+      memo: "",
+    },
+    {
+      title: "車票",
+      amount: 400,
+      categoryId: "transport",
+      category: "交通",
+      memo: "",
+    },
+  ]);
+  const rows = expandExpense(base, json);
+  expect(rows.map((r) => r.category)).toEqual(["餐飲", "交通"]);
+  expect(tagTotals([...rows, ...rows], {})[0].expense).toBe(500);
+  expect(activityFlowTotalTwd(rows, "expense", {})).toBe(500);
+  expect(expandExpense({ ...base, amount: -450 }, json)).toEqual([
+    { ...base, amount: -450 },
+  ]);
+});

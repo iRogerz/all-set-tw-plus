@@ -92,6 +92,8 @@ export interface BankTransactionResponse {
   stalePending?: boolean;
   calculationPreference?: number | null;
   excludedFromCalculation: boolean;
+  /** 分項不更改銀行原始金額。 */
+  splitJson?: string | null;
   /** 使用者為這筆交易寫的備註；沒有備註時為 null。 */
   note?: string | null;
   classification?: {

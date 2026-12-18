@@ -2203,3 +2203,56 @@ test("未連結來源可預覽保留資料並須另行確認才刪除", async ({
   await confirm.click();
   await expect.poll(() => deleted).toBe("?deleteData=true&onlyIfUnlinked=true");
 });
+
+test("分割支出防止超額，重開分項後可還原整筆", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let splitJson: string | null = null;
+  const transaction = {
+    id: "shop",
+    sourceId: "shop",
+    accountId: "example",
+    connectorId: "firstbank",
+    institutionName: "範例銀行",
+    amount: -580,
+    currency: "TWD",
+    description: "午後市集",
+    postedDate: new Date().toISOString().slice(0, 7) + "-01",
+    status: "posted",
+    classification: {
+      categoryId: "other",
+      label: "未分類",
+      source: "fallback",
+    },
+  };
+  await page.route(
+    (url) => url.pathname === "/api/bank",
+    (r) =>
+      r.fulfill({
+        json: { accounts: [], transactions: [{ ...transaction, splitJson }] },
+      }),
+  );
+  await page.route(isApiPath("/api/bank/transactions/shop/split"), (r) => {
+    const data = r.request().postDataJSON();
+    expect(data.previous).toBe(splitJson);
+    splitJson = data.parts ? JSON.stringify(data.parts) : null;
+    return r.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/#/activity");
+  const open = (title: string) =>
+    page.getByRole("button", { name: "查看 " + title + " 活動詳情" });
+  await open("午後市集").click();
+  await page.getByRole("button", { name: /帳務分割/ }).click();
+  await page.getByLabel("分割金額 1").fill("580");
+  await expect(page.getByRole("button", { name: "儲存分割" })).toBeDisabled();
+  await page.getByLabel("分割金額 1").fill("180");
+  await page.getByLabel("名稱 1", { exact: true }).fill("午餐");
+  await page.getByLabel("分類 1", { exact: true }).selectOption("food");
+  await expect(page.getByText("$400", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "儲存分割" }).click();
+  await open("午餐").click();
+  await page.getByRole("button", { name: /帳務分割/ }).click();
+  await page.getByRole("button", { name: "還原整筆" }).click();
+  await page.getByRole("button", { name: "確認還原" }).click();
+  await expect(open("午餐")).toHaveCount(0);
+  await expect(open("午後市集")).toBeVisible();
+});

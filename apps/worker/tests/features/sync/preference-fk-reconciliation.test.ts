@@ -115,6 +115,21 @@ describe("legacy transaction merges on D1", () => {
     "moves %s references and preferences before deleting the old transaction",
     async (connector, oldSource, newSource, reconcile) => {
       await fixture(connector, oldSource, newSource);
+      const parts = JSON.stringify(
+        [20, 80].map((amount) => ({
+          amount,
+          title: "合併測試",
+          categoryId: "food",
+          category: "餐飲",
+          memo: "",
+        })),
+      );
+      await db
+        .prepare(
+          "UPDATE bank_transaction_preferences SET split_json=? WHERE transaction_id='old'",
+        )
+        .bind(parts)
+        .run();
       await invoice("separate", null, "separate");
       await invoice("separate-with-reference", "old", "separate");
       await transaction("peer", "unrelated", connector);
@@ -170,6 +185,7 @@ describe("legacy transaction merges on D1", () => {
         excluded_from_calculation: 1,
         created_at: "created",
         updated_at: "updated",
+        split_json: parts,
         note: "已還1000\n已還100",
       });
       expect(

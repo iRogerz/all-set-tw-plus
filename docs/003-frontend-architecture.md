@@ -54,6 +54,8 @@ apps/web/src/
 
 跨目錄 import 使用 `@/` 指向 `apps/web/src`；同一小型目錄內可使用相對路徑。避免建立會隱藏 feature 邊界的大型 barrel file。
 
+明細的 ExpenseSplit 編輯整筆台幣支出的分類分項，最後一項為自動餘額。分項使用獨立活動 ID，交易備註與標籤仍依原交易 ID 更新。
+
 ## 測試與驗證
 
 - Vitest 金融計算測試與被測檔案 colocate，命名為 `*.test.ts`，使用 Node environment。

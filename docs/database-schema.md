@@ -11,7 +11,7 @@
 - Tables：48
 - Explicit indexes：57
 - Other objects：44
-- Migrations：94
+- Migrations：95
 
 ## Tables
 
@@ -24,7 +24,7 @@
 | [`bank_balance_snapshots`](#bank_balance_snapshots) | 帳戶在特定時間點的餘額快照，供資產總值與歷史圖表計算。 | 19 | 1 | 2 |
 | [`bank_result_state`](#bank_result_state) | 銀行交易分類與配對共用的發布狀態。 | 4 | 0 | 0 |
 | [`bank_transaction_matches`](#bank_transaction_matches) | 自動配對的交易或帳單依據，每組關聯只記一個方向。 | 4 | 3 | 2 |
-| [`bank_transaction_preferences`](#bank_transaction_preferences) | 使用者對銀行交易的個別偏好：是否排除計算，以及交易備註。 | 5 | 1 | 1 |
+| [`bank_transaction_preferences`](#bank_transaction_preferences) | 使用者對銀行交易的個別偏好：排除計算、交易備註及支出分割。 | 6 | 1 | 1 |
 | [`bank_transaction_results`](#bank_transaction_results) | 可由交易、配對與設定重建的最終分類與計算結果。 | 9 | 3 | 0 |
 | [`bank_transactions`](#bank_transactions) | 銀行帳戶、信用卡與其他存款型連接器同步回來的交易明細。 | 19 | 3 | 9 |
 | [`bank_unlinked_periods`](#bank_unlinked_periods) | 銀行解除連結期間，讓每日存款走勢按當日連結狀態計算。 | 3 | 0 | 0 |
@@ -428,8 +428,8 @@ CREATE TABLE bank_transaction_matches (
 
 ### `bank_transaction_preferences`
 
-> 用途：使用者對銀行交易的個別偏好：是否排除計算，以及交易備註。
-> 注意：沒有任何偏好的交易不會建立記錄；計算選擇與備註都清空時刪除整筆。 excluded_from_calculation 為 NULL 表示使用者沒有選擇計入或排除，只寫備註不改變預設計算。 transaction_id 以 FK 參照 bank_transactions；NO ACTION 禁止刪除仍有偏好引用的交易，合併時須先移轉偏好。
+> 用途：使用者對銀行交易的個別偏好：排除計算、交易備註及支出分割。
+> 注意：沒有任何偏好的交易不會建立記錄；計算選擇、備註和分割都清空時刪除整筆。 excluded_from_calculation 為 NULL 表示使用者沒有選擇計入或排除，只寫備註不改變預設計算。 transaction_id 以 FK 參照 bank_transactions；NO ACTION 禁止刪除仍有偏好引用的交易，合併時須先移轉偏好。
 
 #### Columns
 
@@ -440,6 +440,7 @@ CREATE TABLE bank_transaction_matches (
 | 3 | `created_at` | 偏好首次建立的時間。 | TEXT | NO | — | — | — |
 | 4 | `updated_at` | 偏好最後更新的時間。 | TEXT | NO | — | — | — |
 | 5 | `note` | 使用者寫的交易備註，已去除前後空白；沒有備註時為 NULL。 | TEXT | YES | — | — | — |
+| 6 | `split_json` | 台幣支出分項陣列，記錄名稱、正整數金額、分類與分項備註。合計須等於原支出的絕對值。 | TEXT | YES | — | — | — |
 
 #### Foreign keys
 
@@ -462,7 +463,7 @@ CREATE TABLE "bank_transaction_preferences" (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   note TEXT CHECK (note IS NULL OR length(trim(note)) > 0)
-)
+, split_json TEXT CHECK (split_json IS NULL OR json_valid(split_json)))
 ```
 
 ### `bank_transaction_results`
@@ -2498,6 +2499,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0093_bank_unlinked_periods.sql`](../apps/worker/migrations/0093_bank_unlinked_periods.sql)
 - [`0094_bank_result_display_name.sql`](../apps/worker/migrations/0094_bank_result_display_name.sql)
 - [`0095_cash_wallet.sql`](../apps/worker/migrations/0095_cash_wallet.sql)
+- [`0096_plus_expense_splits.sql`](../apps/worker/migrations/0096_plus_expense_splits.sql)
 
 ## 程式碼導覽
 

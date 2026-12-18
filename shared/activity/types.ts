@@ -1,4 +1,10 @@
 export interface ActivityItem {
+  split?: {
+    parts: import("./splits").ExpensePart[];
+    index: number;
+    originalAmount: number;
+    originalTitle: string;
+  };
   cashWithdrawal?: boolean;
   id: string;
   source: "bank" | "card" | "investment" | "invoice";

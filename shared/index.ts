@@ -18,6 +18,7 @@ export * from "./activity/recurring";
 export * from "./activity/flow";
 export * from "./activity/investment-flow";
 export * from "./activity/filter";
+export * from "./activity/splits";
 export * from "./activity/items";
 export * from "./payment-reminders";
 export {

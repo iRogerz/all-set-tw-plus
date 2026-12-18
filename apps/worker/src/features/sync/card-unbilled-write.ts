@@ -105,8 +105,8 @@ function mergeUnbilledCardStatements(
   return [
     bind(`${cte}
       INSERT INTO bank_transaction_preferences
-        (transaction_id, excluded_from_calculation, note, created_at, updated_at)
-      SELECT m.new_id, p.excluded_from_calculation, p.note, p.created_at, p.updated_at
+        (transaction_id, excluded_from_calculation, note, split_json, created_at, updated_at)
+      SELECT m.new_id, p.excluded_from_calculation, p.note, p.split_json, p.created_at, p.updated_at
       FROM merges m JOIN bank_transaction_preferences p ON p.transaction_id = m.old_id
       WHERE true ${PREFERENCE_COPY_ON_CONFLICT}`),
     bind(`${cte}

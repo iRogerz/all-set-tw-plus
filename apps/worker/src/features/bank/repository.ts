@@ -69,6 +69,7 @@ const bankTransactionColumns = {
   calculationPreference: sql<
     number | null
   >`${preference.excludedFromCalculation}`.as("calculationPreference"),
+  splitJson: sql<string | null>`${preference.splitJson}`.as("splitJson"),
   note: sql<string | null>`${preference.note}`.as("note"),
 };
 
@@ -120,6 +121,7 @@ export type BankTransactionPageRow = {
   updatedAt: string;
   cashWithdrawal?: boolean;
   calculationPreference: number | null;
+  splitJson?: string | null;
   note?: string | null;
   transferPeerId?: string | null;
 };

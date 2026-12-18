@@ -4,12 +4,14 @@
  */
 export const PREFERENCE_COPY_ON_CONFLICT = `ON CONFLICT(transaction_id) DO UPDATE SET
   excluded_from_calculation = COALESCE(bank_transaction_preferences.excluded_from_calculation, excluded.excluded_from_calculation),
+  split_json = COALESCE(bank_transaction_preferences.split_json, excluded.split_json),
   note = CASE
     WHEN bank_transaction_preferences.note IS NULL THEN excluded.note
     WHEN excluded.note IS NULL OR excluded.note = bank_transaction_preferences.note THEN bank_transaction_preferences.note
     ELSE bank_transaction_preferences.note || char(10) || excluded.note END,
   updated_at = max(bank_transaction_preferences.updated_at, excluded.updated_at)
   WHERE (bank_transaction_preferences.excluded_from_calculation IS NULL AND excluded.excluded_from_calculation IS NOT NULL)
+    OR (bank_transaction_preferences.split_json IS NULL AND excluded.split_json IS NOT NULL)
     OR (excluded.note IS NOT NULL AND excluded.note IS NOT bank_transaction_preferences.note)`;
 
 export const MOVE_RECURRING_SOURCE = `UPDATE manual_recurring_expenses
@@ -55,8 +57,8 @@ export function mergeLegacyTransactionStatements(
     )`;
   return [
     `INSERT INTO bank_transaction_preferences
-      (transaction_id, excluded_from_calculation, note, created_at, updated_at)
-      SELECT m.new_id, p.excluded_from_calculation, p.note, p.created_at, p.updated_at
+      (transaction_id, excluded_from_calculation, note, split_json, created_at, updated_at)
+      SELECT m.new_id, p.excluded_from_calculation, p.note, p.split_json, p.created_at, p.updated_at
       FROM merges m JOIN bank_transaction_preferences p ON p.transaction_id = m.old_id
       WHERE true ${PREFERENCE_COPY_ON_CONFLICT}`,
     `INSERT INTO classification_overrides

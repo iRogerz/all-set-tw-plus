@@ -223,6 +223,7 @@ export const bankTransactionPreferences = sqliteTable(
     excludedFromCalculation: integer("excluded_from_calculation"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
+    splitJson: text("split_json"),
     note: text("note"),
   },
   (table) => [

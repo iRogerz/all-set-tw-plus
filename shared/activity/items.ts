@@ -1,3 +1,4 @@
+import { expandExpense } from "./splits";
 import {
   investmentFlow,
   investmentAsset,
@@ -29,6 +30,7 @@ export interface ActivityTransaction extends MatchingTransaction {
   status: string;
   stalePending?: boolean;
   excludedFromCalculation?: boolean;
+  splitJson?: string | null;
   note?: string | null;
   classification?: {
     displayName?: string;
@@ -92,7 +94,7 @@ export function buildActivityItems(
   );
   const settledTradeIds = new Set(settlementToTrade.values());
   return [
-    ...activityBankTransactions.map((t) => {
+    ...activityBankTransactions.flatMap((t) => {
       const account = accounts.get(t.accountId);
       const matchedInvoice = invoiceMatches.transactionToInvoice.get(t.id);
       const settledTrade = tradeById.get(settlementToTrade.get(t.id) ?? "");
@@ -140,77 +142,81 @@ export function buildActivityItems(
         t.accountName ??
         account?.accountName ??
         (accountLast4 ? `末四碼 ${accountLast4}` : "");
-      return {
-        id: t.id,
-        source: isCard ? ("card" as const) : ("bank" as const),
-        date: invoiceTime ?? t.authorizedAt ?? t.postedDate ?? "",
-        dateHasTime: hasAuthorizationTime || invoiceTime != null,
-        title:
-          t.classification?.displayName ??
-          t.description ??
-          t.counterparty ??
-          "銀行交易",
-        searchText: [
-          t.classification?.displayName ? t.description : undefined,
-          t.counterparty,
-          matchedInvoice?.sellerName,
-          matchedInvoice ? "電子發票" : undefined,
-          trade?.symbol,
-          trade ? "投資" : undefined,
-          accountLast4,
-          isCard ? "信用卡" : "銀行",
-          t.stalePending ? "逾期未入帳" : undefined,
-          t.connectorId === MANUAL_CONNECTOR_ID ? "手動" : undefined,
-        ]
-          .filter(Boolean)
-          .join(" "),
-        ...(t.cashWithdrawal ? { cashWithdrawal: true } : {}),
-        subtitle: [
-          t.cashWithdrawal ? "已轉入現金錢包" : undefined,
+      return expandExpense(
+        {
+          id: t.id,
+          source: isCard ? ("card" as const) : ("bank" as const),
+          date: invoiceTime ?? t.authorizedAt ?? t.postedDate ?? "",
+          dateHasTime: hasAuthorizationTime || invoiceTime != null,
+          title:
+            t.classification?.displayName ??
+            t.description ??
+            t.counterparty ??
+            "銀行交易",
+          searchText: [
+            t.classification?.displayName ? t.description : undefined,
+            t.counterparty,
+            matchedInvoice?.sellerName,
+            matchedInvoice ? "電子發票" : undefined,
+            trade?.symbol,
+            trade ? "投資" : undefined,
+            accountLast4,
+            isCard ? "信用卡" : "銀行",
+            t.stalePending ? "逾期未入帳" : undefined,
+            t.connectorId === MANUAL_CONNECTOR_ID ? "手動" : undefined,
+          ]
+            .filter(Boolean)
+            .join(" "),
+          ...(t.cashWithdrawal ? { cashWithdrawal: true } : {}),
+          subtitle: [
+            t.cashWithdrawal ? "已轉入現金錢包" : undefined,
+            institutionName,
+            accountName,
+            matchedInvoice?.invoiceNumber,
+            tradeLabel,
+          ]
+            .filter(Boolean)
+            .join(" · "),
           institutionName,
           accountName,
-          matchedInvoice?.invoiceNumber,
-          tradeLabel,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        institutionName,
-        accountName,
-        amount: t.amount,
-        currency: t.currency,
-        category: t.classification?.label ?? "未分類",
-        categoryId: t.classification?.categoryId ?? "other",
-        classificationPattern: t.counterparty ?? t.description ?? undefined,
-        classificationSource: t.classification?.source ?? "fallback",
-        classificationRuleId: t.classification?.ruleId,
-        refund: t.classification?.refund,
-        transactionId: t.id,
-        ...(t.classification?.categoryId === "investment" &&
-        (t.postedDate ?? t.authorizedAt ?? "").slice(0, 10) >= INVESTMENT_START
-          ? {
-              investmentAsset: investmentAsset(
-                [t.description, t.counterparty].filter(Boolean).join(" · "),
-                t.note,
-              ),
-            }
-          : {}),
-        investmentDate:
-          t.classification?.categoryId === "investment"
-            ? t.postedDate?.slice(0, 10)
-            : undefined,
-        investmentFlow:
-          isCard || t.connectorId === MANUAL_CONNECTOR_ID
-            ? undefined
-            : investmentFlow(t, t.classification),
-        manual: t.connectorId === MANUAL_CONNECTOR_ID ? true : undefined,
-        note: t.note ?? undefined,
-        invoiceId: matchedInvoice?.id,
-        invoiceAmount: matchedInvoice?.amount,
-        trade: trade || undefined,
-        excludedFromCalculation: t.excludedFromCalculation,
-        ...(t.stalePending ? { stalePending: true } : {}),
-        status: t.status,
-      };
+          amount: t.amount,
+          currency: t.currency,
+          category: t.classification?.label ?? "未分類",
+          categoryId: t.classification?.categoryId ?? "other",
+          classificationPattern: t.counterparty ?? t.description ?? undefined,
+          classificationSource: t.classification?.source ?? "fallback",
+          classificationRuleId: t.classification?.ruleId,
+          refund: t.classification?.refund,
+          transactionId: t.id,
+          ...(t.classification?.categoryId === "investment" &&
+          (t.postedDate ?? t.authorizedAt ?? "").slice(0, 10) >=
+            INVESTMENT_START
+            ? {
+                investmentAsset: investmentAsset(
+                  [t.description, t.counterparty].filter(Boolean).join(" · "),
+                  t.note,
+                ),
+              }
+            : {}),
+          investmentDate:
+            t.classification?.categoryId === "investment"
+              ? t.postedDate?.slice(0, 10)
+              : undefined,
+          investmentFlow:
+            isCard || t.connectorId === MANUAL_CONNECTOR_ID
+              ? undefined
+              : investmentFlow(t, t.classification),
+          manual: t.connectorId === MANUAL_CONNECTOR_ID ? true : undefined,
+          note: t.note ?? undefined,
+          invoiceId: matchedInvoice?.id,
+          invoiceAmount: matchedInvoice?.amount,
+          trade: trade || undefined,
+          excludedFromCalculation: t.excludedFromCalculation,
+          ...(t.stalePending ? { stalePending: true } : {}),
+          status: t.status,
+        },
+        t.splitJson,
+      );
     }),
     ...invoices
       .filter((i) => !invoiceMatches.invoiceToTransactionId.has(i.id))

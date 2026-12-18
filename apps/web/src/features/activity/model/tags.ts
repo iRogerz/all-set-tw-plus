@@ -41,8 +41,12 @@ export function tagTotals(
   const groups = new Map<string, ActivityItem[]>();
   const seen = new Set<string>();
   for (const item of items) {
-    if (!item.transactionId || seen.has(item.transactionId)) continue;
-    seen.add(item.transactionId);
+    if (
+      !item.transactionId ||
+      seen.has(item.split ? item.id : item.transactionId)
+    )
+      continue;
+    seen.add(item.split ? item.id : item.transactionId);
     for (const tag of tagsOf(item.note)) {
       if (isInvestmentTag(tag)) continue;
       const group = groups.get(tag) ?? [];

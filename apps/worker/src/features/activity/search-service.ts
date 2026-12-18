@@ -135,8 +135,11 @@ export async function searchActivity(
       preferences,
       rules,
     );
+    // 定期扣款以原交易建立，不能把分項當成獨立扣款。
     const items = buildActivityItems(
-      transactions,
+      input.recurringOnly
+        ? transactions.map((t) => ({ ...t, splitJson: null }))
+        : transactions,
       batchInvoices,
       tradeBatch,
       accountMap,
