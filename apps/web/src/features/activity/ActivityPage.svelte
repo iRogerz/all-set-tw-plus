@@ -1755,7 +1755,7 @@
                 />{/each}{/if}
           </div>
         {:else}
-          <div class="overflow-x-auto">
+          <div class="@container overflow-x-auto">
             {#if filteredGroups.length === 0}<p
                 class="p-8 text-center text-sm text-subtle"
               >
@@ -1766,13 +1766,11 @@
                     : activityDataStatus.hasFailure
                       ? "部分資料目前無法顯示，請重試後再查看。"
                       : "沒有符合條件的活動。"}
-              </p>{:else}<table
-                class="w-full min-w-[760px] table-fixed text-left text-sm"
-              >
+              </p>{:else}<table class="w-full table-fixed text-left text-sm">
                 <colgroup
-                  ><col /><col class="w-56" /><col class="w-36" /><col
-                    class="w-44"
-                  /></colgroup
+                  ><col /><col class="w-[min(27cqw,14rem)]" /><col
+                    class="w-[min(18cqw,9rem)]"
+                  /><col class="w-44" /></colgroup
                 >
                 <thead
                   class="border-b border-ink/8 text-caption font-semibold text-subtle"
@@ -1786,7 +1784,7 @@
                 >
               </table>
               {#each filteredGroups as group (group.dateKey)}<div
-                  class="flex min-w-[760px] items-center justify-between border-t border-ink/8 py-2.5 text-caption"
+                  class="flex items-center justify-between border-t border-ink/8 py-2.5 text-caption"
                 >
                   <span class="font-medium text-subtle"
                     >{searching
@@ -1794,13 +1792,11 @@
                       : ""}{formatActivityDateGroup(group.dateKey)}</span
                   ><span class="text-subtle">{group.items.length} 筆</span>
                 </div>
-                <table
-                  class="w-full min-w-[760px] table-fixed text-left text-sm"
-                >
+                <table class="w-full table-fixed text-left text-sm">
                   <colgroup
-                    ><col /><col class="w-56" /><col class="w-36" /><col
-                      class="w-44"
-                    /></colgroup
+                    ><col /><col class="w-[min(27cqw,14rem)]" /><col
+                      class="w-[min(18cqw,9rem)]"
+                    /><col class="w-44" /></colgroup
                   >
                   <tbody class="divide-y divide-ink/8"
                     >{#each group.items as item (item.source + "-" + item.id)}{@const amount =
