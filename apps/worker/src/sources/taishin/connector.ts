@@ -650,7 +650,20 @@ export async function fetchTaishinBankData(
     }
     throw error;
   });
-  const payloads = await fetchCreditCardPayloads(page, setStage);
+  let payloads: TaishinCreditCardPayloads;
+  try {
+    payloads = await fetchCreditCardPayloads(page, setStage);
+  } catch (error) {
+    // An unavailable card endpoint does not establish that the user has no card.
+    if (
+      !isTemporaryCardFailure(error) ||
+      !deposits.bankBalanceSnapshots.length ||
+      !(await hasValidSession(page))
+    )
+      throw error;
+    console.warn("[taishin] card query unavailable; saving deposits only");
+    return { ...deposits, creditCardBills: [] };
+  }
   setStage("parse_payload");
   const credit = parseTaishinCreditCardData(payloads, now);
   return {
@@ -764,16 +777,21 @@ async function fetchCardholderPayloads(
   return { summary, overview, bills, realtime, unbilled };
 }
 
+function isTemporaryCardFailure(error: unknown) {
+  return (
+    error instanceof TaishinTransientConnectionError ||
+    (error instanceof TaishinConnectionError &&
+      /系統忙碌|無法取得資料/.test(error.message) &&
+      !/登入|驗證|授權|認證|session/i.test(error.message))
+  );
+}
+
 async function fetchRealtimeTransactions(page: BrowserPage) {
   for (let attempt = 1; attempt <= REALTIME_RETRY_ATTEMPTS; attempt += 1) {
     try {
       return await postJson(page, REALTIME_PATH, "", REQUIRED_API_TIMEOUT_MS);
     } catch (error) {
-      const isBusy =
-        error instanceof TaishinConnectionError &&
-        /系統忙碌|無法取得資料/.test(error.message);
-      const isTransient = error instanceof TaishinTransientConnectionError;
-      if (!isBusy && !isTransient) throw error;
+      if (!isTemporaryCardFailure(error)) throw error;
       if (attempt < REALTIME_RETRY_ATTEMPTS) {
         console.warn(
           `[taishin] realtime retry ${attempt}/${REALTIME_RETRY_ATTEMPTS}: ${

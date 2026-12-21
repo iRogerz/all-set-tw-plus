@@ -242,7 +242,9 @@ export async function syncSinopac(
   const newRecords = await persistStagedSyncWrite(env.DB, {
     records,
     afterPromoteStatements: [
-      ...reconcileSinopacLegacyTransactionStatements(env.DB),
+      ...(result.cardQuerySkipped
+        ? []
+        : reconcileSinopacLegacyTransactionStatements(env.DB)),
       ...(authorizationWrite?.afterPromoteStatements ?? []),
       // 以下合併會刪除舊列，必須在授權寫入之後：授權寫入沿用同步前讀到的交易 ID，
       // 合併再把這些配對改指向留下的列，否則會引用已刪除的列而讓整次同步回滾。
@@ -252,7 +254,9 @@ export async function syncSinopac(
       )
         ? reconcileSinopacCardPaymentStatements(env.DB)
         : []),
-      ...reconcileSinopacCardStaleStatements(env.DB, now),
+      ...(result.cardQuerySkipped
+        ? []
+        : reconcileSinopacCardStaleStatements(env.DB, now)),
       ...(bankAccounts.length > 0
         ? [linkCanonicalBankAccountsStatement(env.DB)]
         : []),

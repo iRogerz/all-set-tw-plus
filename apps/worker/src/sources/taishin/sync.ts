@@ -202,11 +202,15 @@ export async function syncTaishin(
     connectorId: "taishin" as const,
     encryptedConfig: settings.encrypted_config,
   };
-  const authorizationWrite = await prepareTaishinAuthorizationWrite(
-    env.DB,
-    records,
-    settings.encrypted_config,
-  );
+  const authorizationWrite = bankAccounts.some(
+    (account) => account.accountType === "credit",
+  )
+    ? await prepareTaishinAuthorizationWrite(
+        env.DB,
+        records,
+        settings.encrypted_config,
+      )
+    : { records, afterPromoteStatements: [] };
   const newRecords = await persistStagedSyncWrite(env.DB, {
     records: authorizationWrite.records,
     settingsGuard,
