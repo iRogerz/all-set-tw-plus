@@ -1,3 +1,10 @@
+import {
+  queryItem,
+  confirmedNoCard,
+  failedItem,
+  shouldWriteItem,
+  enabledItem,
+} from "../bank-items";
 import type { SourceSyncError, SourceSyncErrorSource } from "../sync-error";
 import type { SyncResult } from "../types";
 import {
@@ -214,44 +221,82 @@ export function createSinopacConnector(
       const now = new Date();
 
       reportSyncProgress("fetching");
-      const deposits = await client.fetchDeposits(now);
+      const deposits =
+        enabledItem("deposit") || enabledItem("foreign")
+          ? await queryItem(
+              enabledItem("deposit") ? "deposit" : "foreign",
+              () => client.fetchDeposits(now),
+              {
+                bankAccounts: [],
+                bankBalanceSnapshots: [],
+                bankTransactions: [],
+              },
+            )
+          : {
+              bankAccounts: [],
+              bankBalanceSnapshots: [],
+              bankTransactions: [],
+            };
 
-      let cards: Scraped;
-      let cardQuerySkipped = false;
-      try {
-        cards = parseSinopacCardData(await client.fetchCreditCards());
-      } catch (error) {
-        if (
-          !(error instanceof SinopacCardBusyError) ||
-          !deposits.bankBalanceSnapshots.length
-        )
-          throw error;
-        console.warn("[sinopac] card query busy; skipping card updates");
-        cardQuerySkipped = true;
-        cards = {
+      let busy = false;
+      const cards = await queryItem<Scraped>(
+        "credit",
+        async () => {
+          const data = await client
+            .fetchCreditCards()
+            .catch((error: unknown) => {
+              if (
+                !(error instanceof SinopacCardBusyError) ||
+                !deposits.bankBalanceSnapshots.length
+              )
+                throw error;
+              busy = true;
+              failedItem("credit", "銀行暫時無法提供信用卡資料");
+              return null;
+            });
+          if (!data)
+            return {
+              bankAccounts: [],
+              bankBalanceSnapshots: [],
+              bankTransactions: [],
+              creditCardBills: [],
+            };
+          if (
+            data.hasValidCard === false &&
+            Array.isArray(data.bills) &&
+            !data.bills.length
+          )
+            confirmedNoCard();
+          return parseSinopacCardData(data);
+        },
+        {
           bankAccounts: [],
           bankBalanceSnapshots: [],
           bankTransactions: [],
           creditCardBills: [],
-        };
-      }
-
-      let loans: SinopacLoanSyncResult;
-
-      try {
-        loans = await client.fetchLoans(now);
-      } catch (error) {
-        if (error instanceof SinopacVerificationRequiredError) throw error;
-        loans = {
+        },
+      );
+      const cardQuerySkipped = busy || !shouldWriteItem("credit");
+      const loans = await queryItem<SinopacLoanSyncResult>(
+        "loan",
+        () => client.fetchLoans(now),
+        {
           bankAccounts: [],
           bankBalanceSnapshots: [],
           loanOverviewComplete: false,
-          accountListFailures: 1,
+          accountListFailures: 0,
           accountDetailFailures: 0,
           paymentDetailFailures: 0,
           skippedAccounts: 0,
-        };
-      }
+        },
+      );
+      if (
+        !loans.loanOverviewComplete ||
+        loans.accountListFailures ||
+        loans.accountDetailFailures ||
+        loans.paymentDetailFailures
+      )
+        failedItem("loan");
       return {
         records: [],
         ...cards,

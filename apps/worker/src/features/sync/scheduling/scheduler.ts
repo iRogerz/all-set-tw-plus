@@ -1,3 +1,4 @@
+import { runWithBankItems } from "../bank-items";
 import { beginActivityRun } from "../reports/activity-detail-repository";
 import type { ConnectorId } from "@taiwan-fin-hub/shared";
 import {
@@ -228,8 +229,12 @@ async function runScheduledJob(
       await beginActivityRun(syncEnv.DB, runId, batchId, due.connector_id);
       let notification: SyncNotificationEvent;
       try {
-        const outcome = await runDueSyncJob(syncEnv, due);
-        onSuccess?.(outcome);
+        const outcome = await runWithBankItems(
+          syncEnv.DB,
+          due.connector_id,
+          () => runDueSyncJob(syncEnv, due),
+          onSuccess,
+        );
         if (!(await completeSyncJob(syncEnv.DB, due, runId)))
           throw new SyncLockLostError();
         console.log(
@@ -270,6 +275,9 @@ async function runScheduledJob(
         );
         notification = {
           connectorId: due.connector_id,
+          ...(failure.errorCode === "SYNC_PARTIAL"
+            ? { partialDetail: message }
+            : {}),
           status,
         };
       }

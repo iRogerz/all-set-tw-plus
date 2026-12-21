@@ -1,3 +1,4 @@
+import { selectBankItems, shouldWriteItem } from "../bank-items";
 import type { SyncEnv } from "../../features/sync/execution";
 import type { Env } from "../../platform/env";
 import type { SyncTrigger } from "../../db";
@@ -171,6 +172,7 @@ export async function syncSinopac(
     }
     throw error;
   }
+  selectBankItems(result);
   const bankAccounts = result.bankAccounts ?? [];
   const bankBalanceSnapshots = result.bankBalanceSnapshots ?? [];
   const bankTransactions = result.bankTransactions ?? [];
@@ -229,20 +231,21 @@ export async function syncSinopac(
       ),
     );
   }
-  const authorizationWrite = result.pendingSnapshotComplete
-    ? await prepareSinopacAuthorizationWrite(
-        env.DB,
-        records,
-        (result.cardAuthorizations ?? []).map((transaction) =>
-          bankTransactionRecord(connectorId, transaction, now),
-        ),
-      )
-    : undefined;
+  const authorizationWrite =
+    shouldWriteItem("credit") && result.pendingSnapshotComplete
+      ? await prepareSinopacAuthorizationWrite(
+          env.DB,
+          records,
+          (result.cardAuthorizations ?? []).map((transaction) =>
+            bankTransactionRecord(connectorId, transaction, now),
+          ),
+        )
+      : undefined;
   if (authorizationWrite) records = authorizationWrite.records;
   const newRecords = await persistStagedSyncWrite(env.DB, {
     records,
     afterPromoteStatements: [
-      ...(result.cardQuerySkipped
+      ...(!shouldWriteItem("credit") || result.cardQuerySkipped
         ? []
         : reconcileSinopacLegacyTransactionStatements(env.DB)),
       ...(authorizationWrite?.afterPromoteStatements ?? []),
@@ -254,7 +257,7 @@ export async function syncSinopac(
       )
         ? reconcileSinopacCardPaymentStatements(env.DB)
         : []),
-      ...(result.cardQuerySkipped
+      ...(!shouldWriteItem("credit") || result.cardQuerySkipped
         ? []
         : reconcileSinopacCardStaleStatements(env.DB, now)),
       ...(bankAccounts.length > 0

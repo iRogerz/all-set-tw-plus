@@ -1,3 +1,4 @@
+import { selectBankItems, shouldWriteItem } from "../bank-items";
 import type { Env } from "../../platform/env";
 import type { SyncTrigger } from "../../db";
 import type { SyncOutcome } from "../../features/sync/types";
@@ -62,6 +63,7 @@ export async function syncEsun(
     settings.sync_cursor ?? undefined,
   );
 
+  selectBankItems(result);
   const bankAccounts = result.bankAccounts ?? [];
   const bankBalanceSnapshots = result.bankBalanceSnapshots ?? [];
   const bankTransactions = result.bankTransactions ?? [];
@@ -106,15 +108,21 @@ export async function syncEsun(
     );
   }
 
-  const prepared = await prepareEsunAuthorizationWrite(env.DB, records);
+  const prepared = shouldWriteItem("credit")
+    ? await prepareEsunAuthorizationWrite(env.DB, records)
+    : { records, afterPromoteStatements: [] };
   const newRecords = await persistStagedSyncWrite(env.DB, {
     records: prepared.records,
     afterPromoteStatements: [
       ...(bankAccounts.length > 0
         ? [linkCanonicalBankAccountsStatement(env.DB)]
         : []),
-      ...reconcileEsunLifecycleShadowStatements(env.DB),
-      ...reconcileEsunCreditAccountStatements(env.DB),
+      ...(shouldWriteItem("credit")
+        ? reconcileEsunLifecycleShadowStatements(env.DB)
+        : []),
+      ...(shouldWriteItem("credit")
+        ? reconcileEsunCreditAccountStatements(env.DB)
+        : []),
       ...prepared.afterPromoteStatements,
     ],
     finalizeStatements,

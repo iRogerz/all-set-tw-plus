@@ -227,6 +227,7 @@
       <Card
         ><div class="divide-y divide-ink/8">
           {#each actionableSources as source (source.id)}
+            {@const issue = unhealthy.find((j) => j.connectorId === source.id)}
             <button
               type="button"
               class="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-steel"
@@ -234,9 +235,12 @@
               onclick={() => openConnector(source.id)}
             >
               <BrandIcon source={source.id} /><span
-                class="min-w-0 flex-1 truncate font-semibold"
-                >{source.title}</span
-              ><span class="text-coral">需要處理 ›</span>
+                class="shrink-0 font-semibold">{source.title}</span
+              ><span class="min-w-0 text-right text-xs text-coral"
+                >{issue?.lastErrorCode === "SYNC_PARTIAL"
+                  ? issue.lastError
+                  : "需要處理"} ›</span
+              >
             </button>{/each}
         </div></Card
       >

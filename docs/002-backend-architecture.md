@@ -588,6 +588,10 @@ sequenceDiagram
 
 非 Demo 站台的 Worker 每 10 分鐘檢查匯率，首次執行與台灣時間每日 05:30 到期時更新，新增缺匯率的非零外幣資產也會在下次檢查補抓。`exchange_rate_refresh` 以條件寫入避免重複執行，記錄下次更新時間及供應商未支援的幣別。失敗保留原匯率，下一輪重試，未支援幣別等每日更新再查。供應商收到的是公開的 TWD 基準匯率請求，不包含個人資產。手動更新仍可獨立執行。
 
+### 銀行分項同步
+
+手動與排程取得鎖後，由 `runWithBankItems` 讀取該銀行的 `sync_jobs.disabled_bank_items`，透過 AsyncLocalStorage 隔離每次執行。分項過濾在建立寫入紀錄前進行。成功項目完成寫入後才回報 `SYNC_PARTIAL`。無可寫入的成功項目時回報失敗。沿用 `failed` 狀態，避免更新完整成功時間或把不完整批次列入完整歷史快照。排程批次另存 `partial_detail` 與新增筆數，手動補齊後清除說明。驗證、鎖或寫入失敗沿用原處理。
+
 ### 同步鎖
 
 同一個 connector 的所有同步共用一把 canonical connector lock，因此手動與排程、全部與部分 scope、CAPTCHA preparation 與正式同步都不會重疊。取得失敗時回報「已有同步執行中」。

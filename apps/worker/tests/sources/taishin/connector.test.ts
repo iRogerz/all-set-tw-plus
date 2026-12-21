@@ -1,3 +1,7 @@
+import {
+  withBankItems,
+  selectBankItems,
+} from "../../../src/sources/bank-items";
 import { describe, expect, it, vi } from "vitest";
 import puppeteer, {
   type Browser,
@@ -955,6 +959,38 @@ describe("台新必要金融查詢", () => {
     },
   );
 
+  it("台新同步區分查詢失敗、明確無卡及關閉信用卡，保留成功的帳戶明細", async () => {
+    const run = (
+      mock: ReturnType<typeof responsePage>,
+      disabled: ("credit" | "deposit" | "foreign")[] = [],
+    ) =>
+      withBankItems("taishin", disabled, async () => {
+        const result = await fetchTaishinBankData(mock.page, () => {}, bankNow);
+        selectBankItems(result);
+        return result;
+      });
+    const busy = responsePage(({ path }) =>
+      path.endsWith("/sessioncheck")
+        ? { RESULT: "NORMAL", DBSESSIONID: "synthetic" }
+        : path.endsWith("/qryUnposted")
+          ? { error: "系統忙碌中，無法取得資料" }
+          : undefined,
+    );
+    await expect(run(busy)).rejects.toThrow(/部分成功.*存款.*信用卡/);
+    const noCard = responsePage(({ path }) =>
+      path.endsWith("/doXTPA") ? { error: "您尚未持有本行信用卡" } : undefined,
+    );
+    expect((await run(noCard)).bankTransactions).toHaveLength(5);
+    const calls: string[] = [];
+    const off = responsePage(({ path }) => {
+      calls.push(path);
+      return undefined;
+    });
+    expect((await run(off, ["credit"])).bankBalanceSnapshots).toHaveLength(3);
+    expect(
+      calls.some((path) => path.includes("/web4/") || path.endsWith("/doXTPA")),
+    ).toBe(false);
+  });
   it("沒有存款時仍回報卡片錯誤，驗證失效不得當成卡片忙碌", async () => {
     const empty = responsePage(({ path }) => {
       if (path.endsWith("/rb0100/query"))

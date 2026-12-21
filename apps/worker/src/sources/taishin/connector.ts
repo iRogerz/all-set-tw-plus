@@ -1,3 +1,4 @@
+import { queryItem, confirmedNoCard, failedItem } from "../bank-items";
 import type { SourceSyncError, SourceSyncErrorSource } from "../sync-error";
 import type { SyncResult } from "../types";
 import {
@@ -650,34 +651,45 @@ export async function fetchTaishinBankData(
     }
     throw error;
   });
-  let payloads: TaishinCreditCardPayloads;
-  try {
-    payloads = await fetchCreditCardPayloads(page, setStage);
-  } catch (error) {
-    // An unavailable card endpoint does not establish that the user has no card.
-    if (
-      !isTemporaryCardFailure(error) ||
-      !deposits.bankBalanceSnapshots.length ||
-      !(await hasValidSession(page))
-    )
-      throw error;
-    console.warn("[taishin] card query unavailable; saving deposits only");
-    return { ...deposits, creditCardBills: [] };
-  }
-  setStage("parse_payload");
-  const credit = parseTaishinCreditCardData(payloads, now);
-  return {
-    bankAccounts: [...deposits.bankAccounts, ...credit.bankAccounts],
-    bankBalanceSnapshots: [
-      ...deposits.bankBalanceSnapshots,
-      ...credit.bankBalanceSnapshots,
-    ],
-    bankTransactions: [
-      ...deposits.bankTransactions,
-      ...credit.bankTransactions,
-    ],
-    creditCardBills: credit.creditCardBills,
-  };
+  return queryItem(
+    "credit",
+    async () => {
+      let payloads: TaishinCreditCardPayloads;
+      try {
+        payloads = await fetchCreditCardPayloads(page, setStage);
+      } catch (error) {
+        // An unavailable card endpoint does not establish that the user has no card.
+        if (
+          !isTemporaryCardFailure(error) ||
+          !deposits.bankBalanceSnapshots.length
+        )
+          throw error;
+        if (!(await hasValidSession(page)))
+          throw new TaishinConnectionError(
+            "系統忙碌，無法確認登入狀態，請重新驗證。",
+          );
+        failedItem("credit", "銀行暫時無法提供信用卡資料");
+        console.warn("[taishin] card query unavailable; saving deposits only");
+        return { ...deposits, creditCardBills: [] };
+      }
+      setStage("parse_payload");
+      if (payloads.hasCreditCard === false) confirmedNoCard();
+      const credit = parseTaishinCreditCardData(payloads, now);
+      return {
+        bankAccounts: [...deposits.bankAccounts, ...credit.bankAccounts],
+        bankBalanceSnapshots: [
+          ...deposits.bankBalanceSnapshots,
+          ...credit.bankBalanceSnapshots,
+        ],
+        bankTransactions: [
+          ...deposits.bankTransactions,
+          ...credit.bankTransactions,
+        ],
+        creditCardBills: credit.creditCardBills,
+      };
+    },
+    { ...deposits, creditCardBills: [] },
+  );
 }
 
 async function fetchCreditCardPayloads(
@@ -734,6 +746,7 @@ async function fetchCardholderPayloads(
         error instanceof TaishinVerificationRequiredError
       )
         throw error;
+      failedItem("credit", "本期繳款查詢失敗");
       console.warn(
         `[taishin] current payment overview skipped: ${
           error instanceof Error ? error.message : String(error)
@@ -743,8 +756,10 @@ async function fetchCardholderPayloads(
     });
     if (hasBillPayload(currentBill)) bills.push(currentBill);
   } catch (error) {
+    if (error instanceof TaishinNoCreditCardError) throw error;
     if (error instanceof TaishinVerificationRequiredError) throw error;
     if (!(error instanceof TaishinConnectionError)) throw error;
+    failedItem("credit", "帳單查詢失敗");
     console.warn(`[taishin] optional bill sync skipped: ${error.message}`);
   }
   // The official page initializes summary/current bill before opening these
@@ -771,6 +786,7 @@ async function fetchCardholderPayloads(
         )
           throw error;
         if (!(error instanceof TaishinConnectionError)) throw error;
+        failedItem("credit", "歷史帳單查詢失敗");
       }
     }
   }
