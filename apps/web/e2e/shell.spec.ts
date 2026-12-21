@@ -815,6 +815,67 @@ test("keeps showing the cached overview when reopening while API requests fail",
   await expect(page.getByText("無法載入總覽")).toHaveCount(0);
 });
 
+test("設定入口共用我的清單，首頁缺匯率時直接開匯率頁", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(isApiPath("/api/notifications/config"), (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.route(isApiPath("/api/classification/ai"), (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
+  await page.route(isApiPath("/api/exchange-rates/currencies"), (route) =>
+    route.fulfill({ json: ["USD", "EUR", "JPY"] }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/bank",
+    (route) =>
+      route.fulfill({
+        json: {
+          accounts: [
+            {
+              id: "usd",
+              sourceId: "usd",
+              accountType: "savings",
+              accountName: "USD",
+              institutionName: "sinopac",
+              connectorId: "sinopac",
+              balance: 20,
+              currency: "USD",
+            },
+          ],
+          transactions: [],
+        },
+      }),
+  );
+  await page.route(isApiPath("/api/sync-jobs"), (route) =>
+    route.fulfill({
+      json: [
+        {
+          connectorId: "sinopac",
+          scope: "all",
+          configured: true,
+          enabled: true,
+        },
+      ],
+    }),
+  );
+  await page.goto("/#/settings");
+  const group = page.getByRole("heading", { name: "設定與資料" });
+  await expect(group).toBeVisible();
+  await page.goto("/#/overview");
+  await page.getByRole("button", { name: "前往設定" }).click();
+  await expect(page).toHaveURL(/#\/exchange-rates$/);
+  await expect(page.getByText(/1 USD =/)).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "主要導覽" })
+    .getByRole("button", { name: "我的", exact: true })
+    .click();
+  await expect(group).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/#/settings");
+  await expect(group).toBeVisible();
+});
+
 test("我的集中排程報告與同步所有，略過忙碌來源並保留其他來源的送出結果", async ({
   page,
 }) => {

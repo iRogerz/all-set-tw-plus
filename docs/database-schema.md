@@ -8,10 +8,10 @@
 
 ## 目錄
 
-- Tables：48
+- Tables：49
 - Explicit indexes：57
 - Other objects：44
-- Migrations：95
+- Migrations：96
 
 ## Tables
 
@@ -37,6 +37,7 @@
 | [`credit_card_bills`](#credit_card_bills) | 信用卡依帳單週期整理的帳單主檔。 | 15 | 1 | 2 |
 | [`einvoice_sync_run_items`](#einvoice_sync_run_items) | 電子發票持久化同步中，每張發票的明細擷取工作與待寫入資料。 | 17 | 1 | 1 |
 | [`einvoice_sync_runs`](#einvoice_sync_runs) | 電子發票跨 Queue invocation 執行的持久化同步記錄。 | 21 | 2 | 2 |
+| [`exchange_rate_refresh`](#exchange_rate_refresh) | 匯率自動更新的排程及重試狀態。 | 4 | 0 | 0 |
 | [`exchange_rates`](#exchange_rates) | 將外幣換算為新台幣時使用的最新匯率。 | 3 | 0 | 0 |
 | [`investment_opening`](#investment_opening) | 投資追蹤起始日前的累計淨投入，以新台幣整數記錄。 | 4 | 0 | 0 |
 | [`investment_positions`](#investment_positions) | 投資帳戶在特定日期的持倉、成本、損益與資產市值快照。 | 19 | 0 | 6 |
@@ -1051,6 +1052,39 @@ CREATE TABLE "einvoice_sync_runs" (
   updated_at TEXT NOT NULL,
   promoted_at TEXT,
   completed_at TEXT
+)
+```
+
+### `exchange_rate_refresh`
+
+> 用途：匯率自動更新的排程及重試狀態。
+> 注意：僅一筆。未供應的幣別留待下次每日更新再查。
+
+#### Columns
+
+| 順序 | 欄位 | 意義 | SQLite type | 可為 NULL | 預設值 | PK 順序 | Generated |
+| ---: | --- | --- | --- | :---: | --- | ---: | --- |
+| 1 | `id` | 固定為 1。 | INTEGER | YES | — | 1 | — |
+| 2 | `attempted_at` | 最後一次自動嘗試時間，防止重複請求。 | TEXT | NO | — | — | — |
+| 3 | `next_daily_at` | 下一次例行更新時間，未成功前為空。 | TEXT | YES | — | — | — |
+| 4 | `unavailable` | 上次供應商缺少的幣別，以逗號分隔。 | TEXT | NO | '' | — | — |
+
+#### Foreign keys
+
+—
+
+#### Indexes
+
+—
+
+#### DDL
+
+```sql
+CREATE TABLE exchange_rate_refresh (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  attempted_at TEXT NOT NULL,
+  next_daily_at TEXT,
+  unavailable TEXT NOT NULL DEFAULT ''
 )
 ```
 
@@ -2500,6 +2534,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0094_bank_result_display_name.sql`](../apps/worker/migrations/0094_bank_result_display_name.sql)
 - [`0095_cash_wallet.sql`](../apps/worker/migrations/0095_cash_wallet.sql)
 - [`0096_plus_expense_splits.sql`](../apps/worker/migrations/0096_plus_expense_splits.sql)
+- [`0097_plus_exchange_rate_refresh.sql`](../apps/worker/migrations/0097_plus_exchange_rate_refresh.sql)
 
 ## 程式碼導覽
 

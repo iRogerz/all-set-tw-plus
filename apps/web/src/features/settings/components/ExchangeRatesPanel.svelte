@@ -71,7 +71,7 @@
       <div class="min-w-0">
         <h2 class="text-base font-bold">匯率</h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          更新美元、日圓、歐元及持有非零金額的其他幣別，供資產與活動換算使用。
+          {demoMode ? "示範匯率" : "每日自動更新，新增外幣時會在下次排程補抓。"}
         </p>
       </div>
       <div class="flex flex-wrap items-start justify-end gap-x-4 gap-y-2">
@@ -144,7 +144,9 @@
         <div>
           <h2 class="text-lg font-semibold">匯率</h2>
           <p class="mt-1 text-sm text-muted-foreground">
-            依資產幣別列出參考匯率；零金額的其他幣別不列出。
+            {demoMode
+              ? "示範匯率"
+              : "每日自動更新，新增外幣時會在下次排程補抓。"}
           </p>
         </div>
         <Button

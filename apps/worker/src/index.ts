@@ -5,6 +5,7 @@ import { bankNoteRoutes } from "./features/bank/note-route";
 import { bankRoutes } from "./features/bank/route";
 import { classificationRoutes } from "./features/classification/route";
 import { connectorRoutes } from "./features/connectors/route";
+import { refreshDueExchangeRates } from "./features/exchange-rates/service";
 import { exchangeRateRoutes } from "./features/exchange-rates/route";
 import { investmentRoutes } from "./features/investments/route";
 import { invoiceRoutes } from "./features/invoices/route";
@@ -87,7 +88,9 @@ app.get("*", async (c) => c.env.ASSETS.fetch(c.req.raw));
 
 export default {
   fetch: app.fetch,
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    if (!isDemoMode(env))
+      ctx.waitUntil(refreshDueExchangeRates(env.DB, controller.scheduledTime));
     ctx.waitUntil(enqueueScheduledSync(env));
     if (!isDemoMode(env)) ctx.waitUntil(safelyRefreshBankResults(env.DB));
     // Demo deployments never start background work.

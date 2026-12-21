@@ -650,7 +650,7 @@
               class="truncate text-xl font-semibold tracking-tight xl:text-3xl"
             >
               <span class="md:hidden"
-                >{headerView === "more"
+                >{headerView === "more" || headerView === "settings"
                   ? "我的"
                   : headerPrimary === "overview"
                     ? "資產總覽"
@@ -755,11 +755,7 @@
       history={versions}
       demoMode={runtime.demoMode}
       {connectorTarget}
-      mobileView={view === "more"
-        ? "more"
-        : isMobileSetting(view)
-          ? view
-          : undefined}
+      mobileView={isMobileSetting(view) ? view : "more"}
       {navigate}
       bind:addSourceOpen
     />

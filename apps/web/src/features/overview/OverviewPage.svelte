@@ -116,7 +116,10 @@
     ),
   );
   const manualAssets = createQuery(() => manualAssetsQuery(() => api));
-  const rates = createQuery(() => exchangeRatesQuery(() => api));
+  const rates = createQuery(() => ({
+    ...exchangeRatesQuery(() => api),
+    refetchInterval: 10 * 60_000,
+  }));
   const history = createQuery(() => netWorthHistoryQuery(() => api));
   const trend = $derived(
     filterNetWorthTimeframe(
@@ -251,7 +254,7 @@
         >
         <button
           class="shrink-0 font-semibold underline underline-offset-2"
-          onclick={() => navigate("settings")}>前往設定</button
+          onclick={() => navigate("exchange-rates")}>前往設定</button
         >
       </div>
     {/if}

@@ -3,12 +3,13 @@ import {
   bankBalanceSnapshots,
   createDrizzle,
   exchangeRates,
+  exchangeRateRefresh,
   investmentPositions,
   isLatestInvestmentPosition,
   manualAssets,
   netWorthHistory,
 } from "../../db";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, lt, isNull, sql } from "drizzle-orm";
 
 export async function listExchangeRates(db: D1Database) {
   return createDrizzle(db)
@@ -112,7 +113,46 @@ export async function upsertExchangeRates(
       .onConflictDoUpdate({
         target: exchangeRates.currency,
         set: { rateToTwd: rate, updatedAt: now },
+        setWhere: sql`${exchangeRates.updatedAt} <= ${now}`,
       }),
   );
   if (first) await database.batch([first, ...rest]);
+}
+
+export function getRateRefreshState(db: D1Database) {
+  return createDrizzle(db).select().from(exchangeRateRefresh).get();
+}
+
+export async function claimRateRefresh(
+  db: D1Database,
+  attemptedAt: string,
+  previous?: string,
+) {
+  const insert = createDrizzle(db)
+    .insert(exchangeRateRefresh)
+    .values({ id: 1, attemptedAt });
+  const claim = previous
+    ? insert.onConflictDoUpdate({
+        target: exchangeRateRefresh.id,
+        set: { attemptedAt },
+        setWhere: and(
+          eq(exchangeRateRefresh.attemptedAt, previous),
+          lt(exchangeRateRefresh.attemptedAt, attemptedAt),
+        ),
+      })
+    : insert.onConflictDoNothing();
+  return Boolean(await claim.returning({ id: exchangeRateRefresh.id }).get());
+}
+
+export async function completeRateRefresh(
+  db: D1Database,
+  attemptedAt: string,
+  nextDailyAt: string,
+  unavailable: string[],
+) {
+  await createDrizzle(db)
+    .update(exchangeRateRefresh)
+    .set({ nextDailyAt, unavailable: unavailable.join(",") })
+    .where(eq(exchangeRateRefresh.attemptedAt, attemptedAt))
+    .run();
 }

@@ -14,6 +14,7 @@ import {
   getExchangeRateCurrencies,
   getExchangeRates,
   refreshExchangeRates,
+  refreshDueExchangeRates,
 } from "../../../src/features/exchange-rates/service";
 
 const now = "2026-10-08T00:00:00.000Z";
@@ -50,6 +51,7 @@ describe("資產幣別匯率與更新完整性（隔離 D1）", () => {
         "net_worth_history",
         "manual_assets",
         "exchange_rates",
+        "exchange_rate_refresh",
       ].map((table) => db.prepare(`DELETE FROM ${table}`)),
     ]);
   });
@@ -206,6 +208,44 @@ describe("資產幣別匯率與更新完整性（隔離 D1）", () => {
       true,
     );
     expect(await getExchangeRates(db)).toEqual(rates);
+  });
+
+  it("自動更新在台灣 05:30 換日，避免重複請求，補抓缺幣且失敗保留舊資料", async () => {
+    const db = harness.binding;
+    const start = Date.parse("2026-10-08T05:20:00+08:00");
+    let attempts = 0;
+    const run = (minutes: number) =>
+      refreshDueExchangeRates(
+        db,
+        start + minutes * 60_000,
+        async (input, init) => {
+          attempts++;
+          if (attempts === 2) return new Response(null, { status: 503 });
+          return providerFetcher({ HKD: 0.25 })(input, init);
+        },
+      );
+    await Promise.all([run(0), run(0)]);
+    expect(attempts).toBe(1);
+    const original = await getExchangeRates(db);
+    expect(original).toHaveLength(3);
+    await run(10);
+    expect(attempts).toBe(2);
+    expect(await getExchangeRates(db)).toEqual(original);
+    await run(20);
+    await run(30);
+    expect(attempts).toBe(3);
+    await seedBankBalance("HKD", 50);
+    await seedBankBalance("GBP", 20);
+    await run(40);
+    expect(
+      (await getExchangeRates(db)).find((row) => row.currency === "HKD")
+        ?.rateTwd,
+    ).toBe(4);
+    await run(50);
+    await run(1440);
+    expect(attempts).toBe(4);
+    await run(1450);
+    expect(attempts).toBe(5);
   });
 
   it("來源未提供額外幣別時保留原匯率並繼續更新其他幣別", async () => {

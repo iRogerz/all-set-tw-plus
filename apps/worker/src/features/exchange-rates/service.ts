@@ -4,6 +4,9 @@ import {
   DEFAULT_EXCHANGE_CURRENCIES,
 } from "@taiwan-fin-hub/shared";
 import {
+  claimRateRefresh,
+  completeRateRefresh,
+  getRateRefreshState,
   listAssetCurrencyAmounts,
   listExchangeRates,
   upsertExchangeRates,
@@ -112,5 +115,50 @@ async function fetchProviderRates(fetcher: typeof fetch) {
     };
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+// Taipei 05:30, ahead of the default morning sync. Persist the next deadline
+// separately from the provider timestamp, which can be unchanged for a day.
+function nextDailyRefresh(now: number) {
+  const day = 86_400_000;
+  const offset = (5.5 - 8) * 3_600_000;
+  return new Date(
+    (Math.floor((now - offset) / day) + 1) * day + offset,
+  ).toISOString();
+}
+
+export async function refreshDueExchangeRates(
+  db: D1Database,
+  scheduledTime: number,
+  fetcher: typeof fetch = fetch,
+) {
+  try {
+    const now = new Date(scheduledTime).toISOString();
+    const state = await getRateRefreshState(db);
+    if (state && scheduledTime - Date.parse(state.attemptedAt) < 600_000)
+      return;
+    const currencies = await getExchangeRateCurrencies(db);
+    if (state?.nextDailyAt && state.nextDailyAt > now) {
+      const known = new Set([
+        ...(await listExchangeRates(db)).map((row) => row.currency),
+        ...state.unavailable.split(","),
+      ]);
+      if (currencies.every((currency) => known.has(currency))) return;
+    }
+    if (!(await claimRateRefresh(db, now, state?.attemptedAt))) return;
+    const rows = await refreshExchangeRates(db, fetcher);
+    const available = new Set(rows.map((row) => row.currency));
+    await completeRateRefresh(
+      db,
+      now,
+      nextDailyRefresh(scheduledTime),
+      currencies.filter((currency) => !available.has(currency)),
+    );
+  } catch (error) {
+    console.warn(
+      "[exchange-rates] automatic refresh failed",
+      error instanceof ExchangeRateProviderError ? "provider" : "storage",
+    );
   }
 }

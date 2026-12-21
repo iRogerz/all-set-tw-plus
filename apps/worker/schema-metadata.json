@@ -313,6 +313,16 @@
         "completed_at": "此次同步成功、失敗或需要使用者處理而結案的時間。"
       }
     },
+    "exchange_rate_refresh": {
+      "description": "匯率自動更新的排程及重試狀態。",
+      "notes": "僅一筆。未供應的幣別留待下次每日更新再查。",
+      "columns": {
+        "id": "固定為 1。",
+        "attempted_at": "最後一次自動嘗試時間，防止重複請求。",
+        "next_daily_at": "下一次例行更新時間，未成功前為空。",
+        "unavailable": "上次供應商缺少的幣別，以逗號分隔。"
+      }
+    },
     "exchange_rates": {
       "description": "將外幣換算為新台幣時使用的最新匯率。",
       "notes": "net_worth 計算會使用 rate_to_twd；找不到非 TWD 匯率時不會硬算。",
