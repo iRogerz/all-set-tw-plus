@@ -1,4 +1,4 @@
-import { enabledItem, confirmedNoCard } from "../bank-items";
+import { enabledItem, failedItem } from "../bank-items";
 import type { SourceSyncError, SourceSyncErrorSource } from "../sync-error";
 import type { SyncResult } from "../types";
 import { reportSyncProgress } from "../sync-progress";
@@ -1284,9 +1284,8 @@ export async function fetchChbCard(
     });
   }
   if (!found) {
-    // 三個 View 都回查無資料才是沒有信用卡；有查詢失敗時只是這次沒有取得。
-    if (empty === 3) confirmedNoCard();
-    if (empty === 3) logChbEvent("chb_no_credit_card", {});
+    if (empty === 3)
+      failedItem("credit", "繳款、額度和帳單均無資料，無法確認是否持卡");
     return undefined;
   }
   return card;

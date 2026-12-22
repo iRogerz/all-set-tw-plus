@@ -299,7 +299,9 @@ export function createCtbcConnector(
                   {},
                 )
               : undefined;
-            if (
+            if (session.haveCC === "1" && !creditCards)
+              failedItem("credit", "登入顯示持卡，但未取得卡片資料");
+            else if (
               session.haveCC === "0" ||
               (creditCardBills && hasNoCtbcCreditCard(creditCardBills))
             )

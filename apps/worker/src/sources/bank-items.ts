@@ -69,12 +69,16 @@ export function selectBankItems(result: Partial<SyncResult<unknown>>) {
   if (!state) return;
   const excluded = new Set<string>();
   const accounts = result.bankAccounts ?? [];
+  const hasCardData =
+    accounts.some((a) => a.accountType === "credit") ||
+    Boolean(result.creditCardBills?.length);
+  if (state.noCard && hasCardData)
+    failedItem("credit", "無卡回覆與帳務資料不一致");
   if (
     state.supported.includes("credit") &&
     enabledItem("credit") &&
     !state.noCard &&
-    !accounts.some((a) => a.accountType === "credit") &&
-    !result.creditCardBills?.length
+    !hasCardData
   )
     failedItem("credit", "未取得資料，無法確認是否持卡");
   result.bankAccounts = accounts.filter((a) => {

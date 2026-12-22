@@ -461,7 +461,7 @@ async function fetchMegabankData(
             "兆豐信用卡總覽格式已變更，未更新資料。",
           );
         }
-        // 總覽沒有任何卡片即視為無信用卡：無卡帳號的帳單與卡片清單可能不含這些欄位，只同步存款。
+        // 帳單總覽沒有資料時仍要向卡片清單確認，不能用合成的空陣列判定無卡。
         const hasCards =
           arrayAt(dataAt(cardOverview), "creditCardBillInfoList").length > 0;
         const cardBills = hasCards
@@ -484,21 +484,23 @@ async function fetchMegabankData(
             "兆豐信用卡帳單格式已變更，未更新資料。",
           );
         }
-        const cardHome = hasCards
-          ? await session.resource(
-              "megapmb",
-              "/fao/fao01010/home",
-              {},
-              "fao01010",
-              "home",
-            )
-          : { rsData: { cardNumbers: [] } };
+        const cardHome = await session.resource(
+          "megapmb",
+          "/fao/fao01010/home",
+          {},
+          "fao01010",
+          "home",
+        );
         if (!Array.isArray(dataAt(cardHome).cardNumbers)) {
           throw new MegabankProtocolError(
             "兆豐信用卡清單格式已變更，未更新資料。",
           );
         }
         const cardNumbers = arrayAt(dataAt(cardHome), "cardNumbers");
+        if (!hasCards && cardNumbers.length)
+          throw new MegabankProtocolError(
+            "兆豐卡片清單有資料，但缺少信用卡總覽。",
+          );
         const cardTransactionResponse =
           cardNumbers.length > 0
             ? await session.resource(

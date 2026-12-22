@@ -981,6 +981,46 @@ describe("台新必要金融查詢", () => {
       path.endsWith("/doXTPA") ? { error: "您尚未持有本行信用卡" } : undefined,
     );
     expect((await run(noCard)).bankTransactions).toHaveLength(5);
+    const fallback = responsePage(({ path }) => {
+      if (path.endsWith("/doXTPA")) return { error: "系統忙碌" };
+      if (path.endsWith("/getCardOverviewData"))
+        return { RESULT: "ERROR", ERRORMSG: "(ABC123)您尚未持有本行信用卡" };
+    });
+    expect((await run(fallback)).bankTransactions).toHaveLength(5);
+    const unknown = responsePage(({ path }) =>
+      path.endsWith("/init") ? { error: "系統忙碌" } : undefined,
+    );
+    await expect(run(unknown)).rejects.toThrow(
+      /部分成功.*信用卡.*帳單查詢失敗/,
+    );
+    const empty = responsePage(({ path }) =>
+      path.includes("/web4/") &&
+      !path.endsWith("/qryUnposted") &&
+      !path.endsWith("/queryRealTime")
+        ? { value: {} }
+        : path.endsWith("/queryRealTime")
+          ? { value: { fmtRealTxListMap: [] } }
+          : undefined,
+    );
+    await expect(run(empty)).rejects.toThrow(
+      /部分成功.*信用卡.*無法確認是否持卡/,
+    );
+    const conflict = responsePage(({ path }) =>
+      path.endsWith("/doXTPA")
+        ? { value: { "001": { "OUT-CRLIMIT-PERM": "10000" } } }
+        : path.endsWith("/getCardOverviewData")
+          ? { error: "您尚未持有本行信用卡" }
+          : undefined,
+    );
+    await expect(run(conflict)).rejects.toThrow(/部分成功.*信用卡/);
+    const lateNoCard = responsePage(({ path }) =>
+      path.endsWith("/doXTPA")
+        ? { error: "系統忙碌" }
+        : path.endsWith("/queryRealTime")
+          ? { error: { message: "您尚未持有本行信用卡" } }
+          : undefined,
+    );
+    expect((await run(lateNoCard)).bankTransactions).toHaveLength(5);
     const calls: string[] = [];
     const off = responsePage(({ path }) => {
       calls.push(path);
