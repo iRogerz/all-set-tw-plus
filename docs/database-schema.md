@@ -11,7 +11,7 @@
 - Tables：49
 - Explicit indexes：57
 - Other objects：44
-- Migrations：97
+- Migrations：98
 
 ## Tables
 
@@ -2538,6 +2538,7 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0096_plus_expense_splits.sql`](../apps/worker/migrations/0096_plus_expense_splits.sql)
 - [`0097_plus_exchange_rate_refresh.sql`](../apps/worker/migrations/0097_plus_exchange_rate_refresh.sql)
 - [`0098_plus_bank_sync_items.sql`](../apps/worker/migrations/0098_plus_bank_sync_items.sql)
+- [`0099_merge_legacy_card_transactions.sql`](../apps/worker/migrations/0099_merge_legacy_card_transactions.sql)
 
 ## 程式碼導覽
 

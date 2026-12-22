@@ -24,10 +24,7 @@ import {
   connectorStateStatement,
   linkCanonicalBankAccountsStatement,
 } from "../../features/sync/connector-repository";
-import {
-  reconcileHncbLegacyTransactionStatements,
-  reconcileHncbSingleCardSummaryAccountStatements,
-} from "./repository";
+import { reconcileHncbSingleCardSummaryAccountStatements } from "./repository";
 import {
   parsePublicConnectorConfig,
   splitConnectorCursorState,
@@ -209,11 +206,6 @@ export async function syncHncb(
     records: prepared.records,
     afterPromoteStatements: [
       ...prepared.afterPromoteStatements,
-      ...(bankTransactions.some((transaction) =>
-        transaction.sourceId.startsWith("hncb:card:tx:v2:"),
-      )
-        ? reconcileHncbLegacyTransactionStatements(env.DB)
-        : []),
       ...(shouldWriteItem("credit")
         ? reconcileHncbSingleCardSummaryAccountStatements(env.DB)
         : []),

@@ -23,11 +23,7 @@ import {
   connectorStateStatement,
   linkCanonicalBankAccountsStatement,
 } from "../../features/sync/connector-repository";
-import {
-  reconcileSinopacCardPaymentStatements,
-  reconcileSinopacCardStaleStatements,
-  reconcileSinopacLegacyTransactionStatements,
-} from "./repository";
+import { reconcileSinopacCardStaleStatements } from "./repository";
 import {
   parsePublicConnectorConfig,
   splitConnectorCursorState,
@@ -245,18 +241,9 @@ export async function syncSinopac(
   const newRecords = await persistStagedSyncWrite(env.DB, {
     records,
     afterPromoteStatements: [
-      ...(!shouldWriteItem("credit") || result.cardQuerySkipped
-        ? []
-        : reconcileSinopacLegacyTransactionStatements(env.DB)),
       ...(authorizationWrite?.afterPromoteStatements ?? []),
       // 以下合併會刪除舊列，必須在授權寫入之後：授權寫入沿用同步前讀到的交易 ID，
       // 合併再把這些配對改指向留下的列，否則會引用已刪除的列而讓整次同步回滾。
-      // 只有這次帶回繳款列時才需要把舊版的繳款列併進來。
-      ...(bankTransactions.some((transaction) =>
-        transaction.sourceId.includes(":payment-"),
-      )
-        ? reconcileSinopacCardPaymentStatements(env.DB)
-        : []),
       ...(!shouldWriteItem("credit") || result.cardQuerySkipped
         ? []
         : reconcileSinopacCardStaleStatements(env.DB, now)),
