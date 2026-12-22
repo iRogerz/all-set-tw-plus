@@ -449,7 +449,7 @@
                   : "border-b border-ink/8 last:border-b-0"}
               >
                 <button
-                  class="grid min-h-[60px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
+                  class="finance-row grid min-h-[60px] w-full grid-cols-[auto_minmax(0,1fr)_auto_16px] items-center gap-2 py-2 text-left"
                   type="button"
                   aria-expanded={mobileExpandedKey === group.key}
                   onclick={() => toggleMobile(group.key)}

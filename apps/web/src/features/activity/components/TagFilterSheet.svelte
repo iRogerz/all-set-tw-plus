@@ -22,10 +22,17 @@
     selected: string[];
     apply: (mode: "include" | "exclude", tags: string[]) => void;
   } = $props();
+  let query = $state("");
+  const matches = $derived(
+    names.filter((name) =>
+      name.toLowerCase().includes(query.trim().replace(/^#/, "").toLowerCase()),
+    ),
+  );
   let exclude = $state(false);
   let draft = $state<string[]>([]);
   $effect(() => {
     if (open) {
+      query = "";
       exclude = mode === "exclude";
       draft = [...selected];
     }
@@ -34,9 +41,9 @@
 
 <Dialog.Root bind:open>
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 z-[70] bg-inverse/45" />
+    <Dialog.Overlay class="sheet-shade fixed inset-0 z-[70] bg-inverse/45" />
     <Dialog.Content
-      class="tag-filter fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[85dvh] max-w-lg flex-col gap-3 rounded-t-2xl bg-card px-5 pt-2 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-ink shadow-2xl outline-none"
+      class="finance-sheet fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[85dvh] max-w-lg flex-col gap-3 rounded-t-2xl bg-card px-5 pt-2 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-ink shadow-2xl outline-none"
     >
       <div class="mx-auto h-1 w-10 shrink-0 rounded-full bg-ink/15"></div>
       <div class="flex items-center justify-between">
@@ -57,6 +64,15 @@
       <Dialog.Description class="text-caption text-subtle"
         >符合任一所選標籤即套用。依交易日期統計，不含標籤獨立支出。</Dialog.Description
       >
+      {#if names.length > 8}
+        <input
+          type="search"
+          aria-label="搜尋標籤"
+          placeholder="搜尋標籤"
+          class="min-h-11 w-full rounded-xl bg-paper px-3"
+          bind:value={query}
+        />
+      {/if}
       <div class="min-h-0 overflow-y-auto overscroll-contain">
         {#if failed}
           <button class="min-h-11 text-coral" onclick={retry}
@@ -65,7 +81,7 @@
         {:else if loading}
           <p role="status" class="py-3 text-sm text-subtle">讀取中…</p>
         {:else}
-          {#each names as name (name)}
+          {#each matches as name (name)}
             {@const active = draft.includes(name)}
             <button
               class="flex min-h-12 w-full items-center justify-between gap-2 border-b border-ink/5 py-2 text-left text-sm aria-pressed:font-semibold aria-pressed:text-steel"
@@ -84,7 +100,9 @@
               >
             </button>
           {:else}<p class="py-3 text-sm text-subtle">
-              尚無標籤，可從交易明細新增。
+              {names.length
+                ? "找不到符合的標籤"
+                : "尚無標籤，可從交易明細新增。"}
             </p>{/each}
         {/if}
       </div>
@@ -104,22 +122,3 @@
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>
-
-<style>
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.tag-filter[data-state="open"]) {
-      animation: tag-in 220ms cubic-bezier(0.22, 0.8, 0.26, 1);
-    }
-    :global(.tag-filter[data-state="closed"]) {
-      animation: tag-in 160ms ease-in reverse;
-    }
-  }
-  @keyframes tag-in {
-    from {
-      transform: translateY(100%);
-    }
-    to {
-      transform: translateY(0);
-    }
-  }
-</style>

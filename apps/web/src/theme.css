@@ -119,3 +119,62 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@media (width < 744px) {
+  .finance-sheet {
+    overscroll-behavior: contain;
+  }
+  .ledger-rows > button {
+    scroll-margin-block: 12rem 8rem;
+  }
+  .finance-row {
+    transition: background-color 150ms ease-out;
+  }
+  .finance-row:active,
+  .ledger-rows > button:active {
+    transition-duration: 0s;
+    opacity: 1;
+    background-color: color-mix(in srgb, var(--color-steel) 9%, transparent);
+  }
+}
+@media (width < 744px) and (prefers-reduced-motion: no-preference) {
+  .finance-sheet[data-state="open"] {
+    animation: sheet-rise 230ms cubic-bezier(0.2, 0.78, 0.22, 1);
+  }
+  .finance-sheet[data-state="closed"] {
+    animation: sheet-rise 160ms ease-in reverse;
+  }
+  .sheet-shade[data-state="open"] {
+    animation: sheet-fade 180ms ease-out;
+  }
+  .sheet-shade[data-state="closed"] {
+    animation: sheet-fade 160ms ease-in reverse;
+  }
+  .mobile-destination[aria-current="page"] > span:first-child {
+    animation: destination-select 220ms ease-out;
+  }
+  @keyframes destination-select {
+    from {
+      transform: scale(0.91);
+    }
+    60% {
+      transform: scale(1.045);
+    }
+  }
+  @keyframes sheet-rise {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  @keyframes sheet-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

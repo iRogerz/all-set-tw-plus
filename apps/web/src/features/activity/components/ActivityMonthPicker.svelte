@@ -206,9 +206,11 @@
         >{@render trigger()}</Dialog.Trigger
       >
       <Dialog.Portal>
-        <Dialog.Overlay class="fixed inset-0 z-[70] bg-inverse/45" />
+        <Dialog.Overlay
+          class="sheet-shade fixed inset-0 z-[70] bg-inverse/45"
+        />
         <Dialog.Content
-          class="fixed inset-x-0 bottom-0 overflow-y-auto z-[70] grid max-h-[90dvh] gap-2 rounded-t-2xl bg-card px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-card-foreground shadow-2xl outline-none"
+          class="finance-sheet fixed inset-x-0 bottom-0 overflow-y-auto z-[70] grid max-h-[90dvh] gap-2 rounded-t-2xl bg-card px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-card-foreground shadow-2xl outline-none"
         >
           <div class="flex items-center justify-between">
             <Dialog.Title level={2} class="font-semibold"

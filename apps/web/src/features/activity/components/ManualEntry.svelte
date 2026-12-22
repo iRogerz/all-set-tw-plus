@@ -90,9 +90,9 @@
     ><Pencil size={21} /></Dialog.Trigger
   >
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 z-[70] bg-inverse/45" />
+    <Dialog.Overlay class="sheet-shade fixed inset-0 z-[70] bg-inverse/45" />
     <Dialog.Content
-      class="fixed inset-x-0 bottom-0 z-[71] mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl bg-card p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-ink shadow-2xl outline-none md:bottom-12 md:rounded-2xl"
+      class="finance-sheet fixed inset-x-0 bottom-0 z-[71] mx-auto max-h-[90dvh] max-w-md overflow-y-auto rounded-t-2xl bg-card p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-ink shadow-2xl outline-none md:bottom-12 md:rounded-2xl"
     >
       <div class="flex items-center justify-between">
         <Dialog.Title class="text-lg font-semibold">手動記帳</Dialog.Title

@@ -43,7 +43,7 @@
       {#if item.matchedInvoiceLines?.length}
         {@render invoiceLineMatches(item)}
       {/if}
-      <div class="flex min-w-0 items-center gap-3">
+      <div class="flex min-w-0 items-center gap-2.5">
         <CategoryIcon categoryId={item.categoryId} />
         <div class="min-w-0">
           <p
@@ -99,7 +99,7 @@
           </div>
         </div>
       </div>
-      <div class="max-w-[40vw] text-right">
+      <div class="min-w-0 max-w-[40vw] text-right [overflow-wrap:anywhere]">
         <p
           class={item.matchedInvoiceLines?.length
             ? "flex flex-wrap justify-end gap-x-1 text-[0.8125rem] text-subtle tabular-nums"

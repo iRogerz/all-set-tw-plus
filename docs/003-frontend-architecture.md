@@ -24,6 +24,8 @@ apps/web/src/
 
 交易明細的 `CategoryUpdateDialog` 提供分類搜尋、近期手動分類及多條件規則預覽。與設定頁共用 `RuleConditions`，使用 `shared/activity/compound-rule.ts` 比對已載入交易，筆數不代表實際變更數。自訂顯示名稱不覆寫銀行摘要。
 
+手機明細依日期分組，日期列依分類與來源切換列的實際高度定位。搜尋開啟前保留瀏覽器或獨立模式的捲動位置。月份、標籤與手動記帳面板共用 `theme.css` 的開合動畫，並遵循減少動態效果偏好。
+
 ## 相依方向
 
 `apps/web/src/shared/` 提供前端共用 UI 與工具；根目錄的 `shared/` 提供前後端共用契約與純邏輯，透過 `@taiwan-fin-hub/shared` 引用。

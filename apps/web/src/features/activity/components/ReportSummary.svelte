@@ -38,7 +38,7 @@
     {#each flows as kind (kind)}
       {@const amount = kind === "income" ? incomeTotal : expenseTotal}
       <button
-        class="flex min-h-12 w-full items-center justify-between gap-2 text-sm hover:bg-ink/5"
+        class="finance-row flex min-h-12 w-full items-center justify-between gap-2 text-sm hover:bg-ink/5"
         onclick={() => onSelect(kind)}
       >
         {kind === "income" ? "收入" : "支出"}

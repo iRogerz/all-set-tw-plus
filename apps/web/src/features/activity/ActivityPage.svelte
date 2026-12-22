@@ -238,18 +238,40 @@
   let byCategory = $state(entry === "list");
   let searchOpen = $state(false);
   let searchPanel = $state<HTMLDivElement>();
+  let controlsHeight = $state(0);
+  function scrollPosition() {
+    return {
+      scroll: window.scrollY,
+      rootScroll: document.getElementById("root")?.scrollTop ?? 0,
+    };
+  }
+  let beforeSearch: ReturnType<typeof scrollPosition> | undefined;
+  function returnToPosition(saved: ReturnType<typeof scrollPosition>) {
+    void tick().then(() => {
+      window.scrollTo({ top: saved.scroll, behavior: "instant" });
+      document
+        .getElementById("root")
+        ?.scrollTo({ top: saved.rootScroll, behavior: "instant" });
+    });
+  }
+  export function searchVisible() {
+    return searchOpen || searching;
+  }
   export function toggleSearch() {
-    if (searching) {
-      clearSearch();
+    if (searchVisible()) {
       searchOpen = false;
+      if (searching) clearSearch();
+      else if (beforeSearch) returnToPosition(beforeSearch);
+      beforeSearch = undefined;
       return;
     }
-    searchOpen = !searchOpen;
-    if (searchOpen)
-      void tick().then(() => {
-        searchPanel?.querySelector("input")?.focus({ preventScroll: true });
-        searchPanel?.scrollIntoView({ block: "nearest" });
-      });
+    beforeSearch = scrollPosition();
+    searchOpen = true;
+    void tick().then(() => {
+      if (!searchOpen) return;
+      searchPanel?.querySelector("input")?.focus({ preventScroll: true });
+      searchPanel?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
   }
 
   let monthlySummary = $state<HTMLElement>();
@@ -372,9 +394,9 @@
       flow,
       source,
       category: selectedCategory,
-      scroll: window.scrollY,
-      rootScroll: document.getElementById("root")?.scrollTop ?? 0,
+      ...(beforeSearch ?? scrollPosition()),
     };
+    beforeSearch = undefined;
     flow = "all";
     source = "all";
     selectedCategory = null;
@@ -398,12 +420,12 @@
       flow = saved.flow;
       source = saved.source;
       selectedCategory = saved.category;
-      void tick().then(() => {
-        window.scrollTo({ top: saved.scroll, behavior: "instant" });
-        document
-          .getElementById("root")
-          ?.scrollTo({ top: saved.rootScroll, behavior: "instant" });
-      });
+      if (searchOpen && searchPanel?.contains(document.activeElement)) {
+        beforeSearch = saved;
+      } else {
+        searchOpen = false;
+        returnToPosition(saved);
+      }
     }
   }
   function submitSearch(min?: number, max?: number) {
@@ -1128,6 +1150,8 @@
     return searching ? ("list" as const) : activityView;
   }
   export function selectPanel(panel: "list" | "analysis") {
+    searchOpen = false;
+    beforeSearch = undefined;
     if (searching) clearSearch();
     if (panel === "list" && activityView === "analysis") changeGrouping(true);
     switchActivityView(panel);
@@ -1452,6 +1476,7 @@
       onsubmit={(event) => {
         event.preventDefault();
         submitSearch(minAmount, maxAmount);
+        if (!isDesktop.current) searchPanel?.querySelector("input")?.blur();
       }}
     >
       <div class="relative min-w-0 flex-1">
@@ -1460,6 +1485,17 @@
         />
         <Input
           type="search"
+          enterkeyhint="search"
+          onkeydown={(event: KeyboardEvent) => {
+            if (
+              event.key === "Escape" &&
+              !event.isComposing &&
+              !isDesktop.current
+            ) {
+              event.preventDefault();
+              toggleSearch();
+            }
+          }}
           aria-label="搜尋所有活動"
           placeholder="搜尋交易、商家或發票品項"
           class="h-12 pl-10 pr-12 [&::-webkit-search-cancel-button]:appearance-none"
@@ -1472,7 +1508,11 @@
             type="button"
             aria-label="清空搜尋，返回月報"
             class="absolute right-0 top-0 flex size-12 items-center justify-center text-subtle"
-            onclick={clearSearch}><X class="size-5" /></button
+            onclick={() => {
+              if (!isDesktop.current) toggleSearch();
+              else clearSearch();
+              search = "";
+            }}><X class="size-5" /></button
           >{/if}
       </div>
     </form>
@@ -1645,9 +1685,10 @@
     </section>
 
     <div
+      bind:clientHeight={controlsHeight}
       class="sticky top-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] z-15 gap-3 bg-paper {activityView ===
       'list'
-        ? 'grid max-md:py-1'
+        ? 'grid max-md:gap-1 max-md:py-1'
         : 'hidden'} md:top-[calc(5.75rem+1px+env(safe-area-inset-top))] md:flex md:items-center md:justify-between md:border-b md:border-ink/10 md:py-2 xl:top-0"
     >
       <TabsList
@@ -1682,7 +1723,9 @@
     <FinanceSkeleton layout="activity" label="載入活動中" />
   {:else}
     <section
-      class="ledger-panel finance-panel max-w-full scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] md:scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-hidden xl:scroll-mt-16"
+      class:with-entry={!searching && filteredGroups.length > 0}
+      style:--controls-height={(searching ? 0 : controlsHeight) + "px"}
+      class="ledger-panel finance-panel max-w-full scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] md:scroll-mt-[calc(8rem+env(safe-area-inset-top))] overflow-clip md:overflow-hidden xl:scroll-mt-16"
       hidden={!searching && (byCategory || activityView === "analysis")}
       aria-label="活動列表"
       bind:this={activityListEl}
@@ -1734,25 +1777,27 @@
                       ? "部分資料目前無法顯示，請重試後再查看。"
                       : "沒有符合條件的活動。"}
               </p>{:else}
-              {#each filteredGroups as group (group.dateKey)}<div
-                  class="flex items-center justify-between border-t border-ink/8 py-2.5 text-caption max-md:-mx-3.5 max-md:border-0 max-md:bg-ink/[0.04] max-md:px-3.5 max-md:py-1.5"
-                >
-                  <span class="font-semibold text-subtle"
-                    >{searching
-                      ? `${group.dateKey.slice(0, 4)} 年 `
-                      : ""}{formatActivityDateGroup(group.dateKey)}</span
-                  ><span class="text-subtle">{group.items.length} 筆</span>
-                </div>
-                <ActivityRows
-                  items={group.items}
-                  {submittedSearch}
-                  {searching}
-                  {sourceLabel}
-                  {openDetail}
-                  {invoiceLineMatches}
-                  {rateValues}
-                  exchangeRates={rates.data}
-                />{/each}{/if}
+              {#each filteredGroups as group (group.dateKey)}<div>
+                  <div
+                    class="day-heading flex items-center justify-between border-t border-ink/8 py-2.5 text-caption max-md:-mx-3.5 max-md:border-0 max-md:px-3.5 max-md:py-1.5"
+                  >
+                    <span class="font-semibold text-subtle"
+                      >{searching
+                        ? `${group.dateKey.slice(0, 4)} 年 `
+                        : ""}{formatActivityDateGroup(group.dateKey)}</span
+                    ><span class="text-subtle">{group.items.length} 筆</span>
+                  </div>
+                  <ActivityRows
+                    items={group.items}
+                    {submittedSearch}
+                    {searching}
+                    {sourceLabel}
+                    {openDetail}
+                    {invoiceLineMatches}
+                    {rateValues}
+                    exchangeRates={rates.data}
+                  />
+                </div>{/each}{/if}
           </div>
         {:else}
           <div class="@container overflow-x-auto">
@@ -2765,6 +2810,23 @@
 </div>
 
 <style>
+  @media (width < 744px) {
+    .day-heading {
+      position: sticky;
+      top: calc(
+        env(safe-area-inset-top) + var(--mobile-header-height) + 1px +
+          var(--controls-height)
+      );
+      z-index: 2;
+      background: color-mix(in srgb, var(--color-ink) 5%, var(--color-card));
+      font-variant-numeric: tabular-nums;
+    }
+    /* 最後一列要能捲過手動記帳按鈕。 */
+    .ledger-panel.with-entry:not([hidden]) {
+      margin-bottom: 3rem;
+    }
+  }
+
   @media (width < 744px) and (prefers-reduced-motion: no-preference) {
     .ledger-panel:not([hidden]),
     .category-panel {

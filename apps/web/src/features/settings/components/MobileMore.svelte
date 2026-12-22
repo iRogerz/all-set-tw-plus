@@ -108,7 +108,7 @@
     <Card
       ><div class="divide-y divide-ink/8">
         <button
-          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+          class="finance-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("data-sources")}
           ><span
             class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
@@ -123,7 +123,7 @@
           ></button
         >
         <button
-          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+          class="finance-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("sync-notifications")}
           ><span
             class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
@@ -136,7 +136,7 @@
           ><span class="text-sm font-semibold text-steel">›</span></button
         >
         <button
-          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+          class="finance-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("exchange-rates")}
           ><span
             class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
@@ -148,7 +148,7 @@
           ><span class="text-sm font-semibold text-steel">›</span></button
         >
         <button
-          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+          class="finance-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("classification-rules")}
           ><span
             class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
@@ -164,7 +164,7 @@
         >
         <button
           type="button"
-          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+          class="finance-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("ai-assistant")}
           ><span
             class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
@@ -179,7 +179,7 @@
         {#if canOfferInstallGuide()}
           <button
             type="button"
-            class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+            class="finance-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
             onclick={() => void triggerInstallAction()}
             ><span
               class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"
@@ -196,7 +196,7 @@
         {/if}
         <button
           type="button"
-          class="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
+          class="finance-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left"
           onclick={() => navigate("about")}
           ><span
             class="flex size-9 items-center justify-center rounded-full bg-steel/10 text-steel"

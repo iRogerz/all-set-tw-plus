@@ -30,7 +30,7 @@
     <div>
       <button
         type="button"
-        class="grid min-h-[60px] w-full {groups.length > 1
+        class="finance-row grid min-h-[60px] w-full {groups.length > 1
           ? 'grid-cols-[auto_minmax(0,1fr)_auto_16px]'
           : 'grid-cols-[auto_minmax(0,1fr)_16px]'} items-center gap-2 py-2 text-left"
         aria-expanded={expanded}

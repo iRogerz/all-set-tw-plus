@@ -1889,7 +1889,11 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.clock.setFixedTime(new Date("2026-10-15T12:00:00+08:00"));
-  const rows = ["#旅程 #專案", "#專案", ""].map((note, i) => ({
+  const rows = [
+    "#旅程 #專案 #交通 #住宿 #票券 #餐費 #購物 #保險 #通訊",
+    "#專案",
+    "",
+  ].map((note, i) => ({
     id: "row" + i,
     accountId: "example",
     connectorId: "manual",
@@ -1932,8 +1936,13 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
   const total = page.getByRole("button", { name: "查看支出明細" });
   await expect(total).toContainText("$350");
   await open.click();
-  for (const name of ["#旅程", "#專案"])
+  const findTag = sheet.getByRole("searchbox", { name: "搜尋標籤" });
+  for (const name of ["#旅程", "#專案"]) {
+    await findTag.fill(name);
+    await expect(sheet.getByRole("button", { name: "#交通" })).toHaveCount(0);
     await sheet.getByRole("button", { name, exact: true }).click();
+  }
+  await expect(sheet.getByRole("button", { name: /套用（2）/ })).toBeVisible();
   await sheet.getByRole("button", { name: /套用/ }).click();
   await expect(total).toContainText("$300");
   await open.click();
@@ -2012,6 +2021,17 @@ test("分類內容短時不捲動，長明細可捲離日期並保留切換列",
     .scrollIntoViewIfNeeded();
   await expect(date).not.toBeInViewport();
   await expect(tabs).toBeInViewport();
+  const day = page
+    .getByRole("region", { name: "活動列表" })
+    .getByText("24 筆", { exact: true });
+  await expect(day).toBeInViewport();
+  const top = await page.evaluate(() => window.scrollY);
+  const toggle = page.getByRole("button", { name: "切換搜尋列" });
+  await toggle.click();
+  await expect(page.getByLabel("搜尋所有活動")).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(top);
   await tabs.getByText("分類", { exact: true }).click();
   await expect(date).toBeInViewport();
 });

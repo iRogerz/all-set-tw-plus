@@ -185,6 +185,7 @@
     toggleSearch: () => void;
     tagFilterCount: () => number | null;
     openTagFilter: () => void;
+    searchVisible: () => boolean;
     currentPanel: () => "list" | "analysis";
     selectPanel: (panel: "list" | "analysis") => void;
   }>();
@@ -215,8 +216,10 @@
       );
     }
     if (view === "activity" && activityPage) {
+      const samePanel = activityPage.currentPanel() === panel;
       activityPage.selectPanel(panel);
-      scrollToTop();
+      if (samePanel) scrollToTop();
+      else void tick().then(() => setScrollTop(0));
       return;
     }
     navigate("activity", undefined, { resetScroll: true });
@@ -281,7 +284,12 @@
     else window.scrollTo(options);
   }
   function scrollToTop() {
-    setScrollTop(0, "smooth");
+    setScrollTop(
+      0,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    );
   }
 
   const scrollPositions = new Map<string, number>();
@@ -682,9 +690,13 @@
               >
               <button
                 aria-label="切換搜尋列"
+                aria-expanded={activityPage?.searchVisible() ?? false}
+                aria-controls="activity-search"
                 class="grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10 md:hidden"
                 onclick={() => activityPage?.toggleSearch()}
-                ><Search class="size-5" /></button
+                >{#if activityPage?.searchVisible()}<X
+                    class="size-5"
+                  />{:else}<Search class="size-5" />{/if}</button
               >
               {#if activityPage?.tagFilterCount() != null}
                 <button

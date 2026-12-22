@@ -84,7 +84,7 @@
 >
   <button
     type="button"
-    class="flex w-full items-center gap-2 px-3.5 py-3 text-left"
+    class="finance-row flex w-full items-center gap-2 px-3.5 py-3 text-left"
     aria-expanded={open}
     onclick={() => {
       open = !open;
