@@ -520,6 +520,33 @@
       },
     };
   }
+  // 原生右滑沿用 history，只在按下返回按鈕時補上退場。
+  async function backFromDetail(
+    event: MouseEvent & { currentTarget: HTMLButtonElement },
+  ) {
+    const panel = event.currentTarget.closest<HTMLElement>(
+      "[data-detail-panel]",
+    );
+    if (
+      !panel ||
+      isDesktop.current ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      closeDetail();
+      return;
+    }
+    const key = detailKey;
+    panel.inert = true;
+    const exit = panel.animate(
+      [
+        { transform: getComputedStyle(panel).transform },
+        { transform: "translateX(100%)" },
+      ],
+      { duration: 180, easing: "cubic-bezier(.32,0,.68,1)", fill: "forwards" },
+    );
+    await exit.finished.catch(() => {});
+    if (panel.isConnected && key === detailKey) closeDetail();
+  }
   function closeDetail() {
     if (window.history.state?.activityDetail) window.history.back();
     else detailKey = null;
@@ -606,7 +633,9 @@
     transactionId?: string;
     summaryPrefix?: string;
   } | null>(null);
-  let mappingNotice = $state("");
+  let activityNotice = $state("");
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  onMount(() => () => clearTimeout(noticeTimer));
   let detailKey = $state<string | null>(null);
   const fallbackCategories = [
     { id: "salary", label: "薪資" },
@@ -940,9 +969,12 @@
     onError: () => {
       qc.invalidateQueries({ queryKey: queryKeys.bank });
     },
-    onSuccess: () => {
+    onSuccess: (_, payload) => {
       qc.invalidateQueries({ queryKey: queryKeys.bank });
       qc.invalidateQueries({ queryKey: queryKeys.classificationRules });
+      showActivityNotice(
+        payload.addRule ? "已儲存自動分類規則" : "已更新交易分類",
+      );
       pending = null;
     },
   }));
@@ -1020,7 +1052,10 @@
         { note: payload.note },
       ),
     // 月份與搜尋快取都以 bank 開頭；等重新載入後才結束儲存，避免顯示舊備註。
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.bank }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: queryKeys.bank });
+      showActivityNotice("已儲存變更");
+    },
   }));
 
   let manualDeleteConfirmKey = $state<string | null>(null);
@@ -1101,7 +1136,7 @@
         qc.invalidateQueries({ queryKey: queryKeys.invoiceMatchingRules });
       mappingDialog = null;
       closeDetail();
-      showMappingNotice(
+      showActivityNotice(
         payload.summaryPrefix
           ? "已完成配對並儲存配對規則"
           : "已完成配對，活動只顯示一筆",
@@ -1117,7 +1152,7 @@
       updateMappingPreference(preference);
       mappingDialog = null;
       closeDetail();
-      showMappingNotice("已解除配對，兩筆活動將保持分開");
+      showActivityNotice("已解除配對，兩筆活動將保持分開");
     },
   }));
   function openCategory(item: ActivityItem) {
@@ -1339,11 +1374,12 @@
     qc.invalidateQueries({ queryKey: queryKeys.invoiceTransactionMappings });
     qc.invalidateQueries({ queryKey: queryKeys.bank });
   }
-  function showMappingNotice(message: string) {
-    mappingNotice = message;
-    window.setTimeout(() => {
-      if (mappingNotice === message) mappingNotice = "";
-    }, 3500);
+  function showActivityNotice(message: string) {
+    activityNotice = message;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      activityNotice = "";
+    }, 2200);
   }
   function invoiceForItem(item: ActivityItem) {
     return (invoiceData ?? []).find((invoice) => invoice.id === item.invoiceId);
@@ -2104,13 +2140,13 @@
           role="dialog"
         >
           <header
-            class="flex shrink-0 items-center justify-between border-b border-ink/10 px-3 py-1 md:px-6 md:py-3"
+            class="flex shrink-0 items-center justify-between border-b border-ink/10 px-3 pb-1 pt-[calc(env(safe-area-inset-top)+0.25rem)] md:px-6 md:py-3"
           >
             <div class="flex min-w-0 items-center gap-2">
               <button
                 aria-label="返回活動列表"
                 class="flex size-11 shrink-0 items-center justify-center rounded-full text-subtle hover:bg-paper"
-                onclick={closeDetail}
+                onclick={backFromDetail}
                 ><ArrowLeft class="size-5 md:hidden" /><X
                   class="hidden size-5 md:block"
                 /></button
@@ -2129,7 +2165,7 @@
           </header>
 
           <div
-            class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-7 md:py-6"
+            class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] md:px-7 md:py-6"
           >
             <TransactionSummary
               onCategory={transaction && !detailItem.split
@@ -2800,11 +2836,11 @@
             </p>{/if}
         </div>
       </div>{/if}
-    {#if mappingNotice}<div
+    {#if activityNotice}<div
         aria-live="polite"
-        class="fixed left-1/2 top-20 z-[85] flex w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-xl bg-inverse px-4 py-3 text-sm font-semibold text-white shadow-xl"
+        class="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+4rem)] z-[85] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl bg-inverse px-4 py-3 text-sm font-semibold text-white shadow-xl"
       >
-        <Check class="size-5 shrink-0 text-lime-300" />{mappingNotice}
+        <Check class="size-5 shrink-0 text-lime-300" />{activityNotice}
       </div>{/if}
   {/if}
 </div>

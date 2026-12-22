@@ -129,6 +129,7 @@
 
 {#if !allocationOnly || allocation.length}<section
     class="finance-panel"
+    class:worth-summary={mobileView === "summary"}
     aria-label={title}
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -151,7 +152,7 @@
         >{formatCurrency(summary.grossAssets)}</strong
       >
     {:else}
-      <div class="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+      <div class="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <p
           class="max-w-full break-all text-[clamp(2rem,7vw,3.25rem)] leading-tight font-bold tracking-tight tabular-nums"
         >
@@ -194,7 +195,7 @@
         </div>
       </div>
       <div
-        class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-caption text-subtle tabular-nums"
+        class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-caption text-subtle tabular-nums"
       >
         <p>
           {#if summary.hasUnknownCardBalance}信用卡負債資料不完整{:else}

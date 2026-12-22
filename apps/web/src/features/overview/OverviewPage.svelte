@@ -42,20 +42,27 @@
   import { recentMonthRange, monthRangeEndingAt } from "@/shared/date-range";
   import { formatCurrency, rateMap } from "@/shared/format/financial";
   import UpcomingPayments from "./components/UpcomingPayments.svelte";
-  type NetWorthChartModule =
-    typeof import("./components/NetWorthHistoryChart.svelte");
-  let chartPromiseCache: Promise<NetWorthChartModule> | undefined;
-  function loadNetWorthChart() {
-    if (!chartPromiseCache) {
-      chartPromiseCache =
-        import("./components/NetWorthHistoryChart.svelte").catch((error) => {
-          chartPromiseCache = undefined;
-          throw error;
-        });
+  let nearChart = $state(false);
+  function watchChart(node: HTMLElement) {
+    if (nearChart || typeof IntersectionObserver === "undefined") {
+      nearChart = true;
+      return;
     }
-    return chartPromiseCache;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          nearChart = true;
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "240px 0px" },
+    );
+    observer.observe(node);
+    return { destroy: () => observer.disconnect() };
   }
-  const chartPromise = $derived.by(() => loadNetWorthChart());
+  const chartPromise = $derived(
+    nearChart ? import("./components/NetWorthHistoryChart.svelte") : null,
+  );
   function retryChart() {
     window.location.reload();
   }
@@ -282,33 +289,61 @@
       <div
         class="finance-panel order-last scroll-mt-24 lg:order-first"
         id="asset-history"
+        use:watchChart
       >
-        {#await chartPromise}
-          <FinanceSkeleton layout="chart" label="載入資產走勢圖中" />
-        {:then chartModule}
-          {@const NetWorthHistoryChart = chartModule.default}
-          <NetWorthHistoryChart
-            data={history.data ?? []}
-            loading={history.isPending}
-          />
-        {:catch}
-          <div
-            class="flex h-[300px] flex-col items-center justify-center gap-3 rounded-xl border border-ink/8 bg-paper text-center"
-            role="alert"
-          >
-            <p class="text-sm text-subtle">無法載入資產走勢圖。</p>
-            <Button size="sm" variant="outline" onclick={retryChart}
-              >重新載入</Button
+        {#if isFailedWithoutData(history)}
+          <section aria-label="資產走勢">
+            <h2 class="font-semibold">資產走勢</h2>
+            <div
+              role="alert"
+              class="flex min-h-24 items-center justify-center gap-3 text-sm text-subtle"
             >
-          </div>
-        {/await}
+              無法取得資產歷史資料。
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={history.isFetching}
+                onclick={() => void history.refetch()}>重試</Button
+              >
+            </div>
+          </section>
+        {:else if history.data?.length === 0}
+          <section aria-label="資產走勢">
+            <h2 class="font-semibold">資產走勢</h2>
+            <p class="py-6 text-center text-sm text-subtle">
+              尚無淨資產歷史資料。
+            </p>
+          </section>
+        {:else if !history.data || !chartPromise}
+          <FinanceSkeleton layout="chart" label="資產走勢圖" />
+        {:else}
+          {#await chartPromise}
+            <FinanceSkeleton layout="chart" label="載入資產走勢圖中" />
+          {:then chartModule}
+            {@const NetWorthHistoryChart = chartModule.default}
+            <NetWorthHistoryChart
+              data={history.data ?? []}
+              loading={history.isPending}
+            />
+          {:catch}
+            <div
+              class="flex h-[300px] flex-col items-center justify-center gap-3 rounded-xl border border-ink/8 bg-paper text-center"
+              role="alert"
+            >
+              <p class="text-sm text-subtle">無法載入資產走勢圖。</p>
+              <Button size="sm" variant="outline" onclick={retryChart}
+                >重新載入</Button
+              >
+            </div>
+          {/await}
+        {/if}
       </div>
 
       <section class="finance-panel" aria-label="本月收支">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <h2 class="text-base font-semibold leading-9">本月收支</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-semibold">本月收支</h2>
           <Button variant="ghost" size="sm" onclick={() => navigate("activity")}
-            >查看活動 →</Button
+            >查看活動<ChevronRight class="size-4" aria-hidden="true" /></Button
           >
         </div>
         {#if !moneyState.hidden && comparisonNote}
@@ -329,7 +364,7 @@
         )}
           <button
             type="button"
-            class="group min-w-0 rounded-lg bg-paper/70 p-2 text-left transition-colors hover:bg-ink/5 active:bg-ink/10"
+            class="group min-w-0 self-stretch rounded-xl bg-paper/80 p-3 text-left transition-colors hover:bg-ink/5 active:bg-ink/10"
             onclick={() => openActivity(entry, today.slice(0, 7))}
           >
             <span class="flex items-center gap-1 text-sm font-medium text-ink">
@@ -358,7 +393,7 @@
           </button>
         {/snippet}
         <div
-          class="-mx-2 mt-3 grid grid-cols-2 items-start gap-1 md:grid-cols-4 md:gap-2 lg:grid-cols-2"
+          class="mt-2 grid grid-cols-2 items-start gap-2 md:grid-cols-4 md:gap-2 lg:grid-cols-2"
         >
           {@render metric(
             "income",
@@ -374,17 +409,19 @@
           )}
           <button
             type="button"
-            class="flex items-center justify-between self-stretch gap-1 rounded-lg bg-paper/70 p-2 text-left text-sm font-medium text-steel hover:bg-ink/5 active:bg-ink/10"
+            class="flex min-h-12 items-center justify-between self-stretch gap-1 rounded-xl bg-steel/7 px-3 py-2 text-left text-sm font-medium text-steel hover:bg-ink/5 active:bg-ink/10"
             onclick={() => openActivity("analysis", today.slice(0, 7))}
             >現金流趨勢<ChevronRight
               class="size-4 shrink-0"
               aria-hidden="true"
             /></button
           >
-          <div class="min-w-0 p-2">
-            <p class="text-sm font-medium">儲蓄率</p>
+          <div
+            class="flex min-h-12 min-w-0 flex-wrap items-center justify-between gap-x-1 rounded-xl bg-paper/80 px-3 py-2"
+          >
+            <p class="text-caption text-subtle">儲蓄率</p>
             <p
-              class="mt-2 text-lg font-semibold tracking-tight tabular-nums md:text-2xl lg:text-xl {moneyState.hidden ||
+              class="text-base font-semibold tracking-tight tabular-nums {moneyState.hidden ||
               monthlyTotals.savingsRate === null
                 ? 'text-subtle'
                 : monthlyNet < 0

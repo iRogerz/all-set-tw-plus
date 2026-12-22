@@ -35,9 +35,37 @@
           `${point.month.replace("-", "/")}（${point.missingRates.join("、")}）`,
       ),
   );
+  let plot = $state<HTMLDivElement>();
+  let previewMonth = $state<string>();
   const selected = $derived(
-    series.find((point) => point.month === selectedMonth)!,
+    series.find((point) => point.month === (previewMonth ?? selectedMonth)) ??
+      series.at(-1)!,
   );
+  let drag: { id: number; x: number; left: number; width: number } | undefined;
+  let moved = false;
+  function begin(event: PointerEvent & { currentTarget: HTMLButtonElement }) {
+    if (!plot || !event.isPrimary || event.button !== 0) return;
+    const { left, width } = plot.getBoundingClientRect();
+    drag = { id: event.pointerId, x: event.clientX, left, width };
+    moved = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function inspect(event: PointerEvent) {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (!moved && Math.abs(event.clientX - drag.x) < 6) return;
+    moved = true;
+    const index = Math.floor(
+      ((event.clientX - drag.left) / drag.width) * series.length,
+    );
+    const point = series[Math.max(0, Math.min(index, series.length - 1))];
+    if (point && Number(point.month.slice(0, 4)) >= firstYear)
+      previewMonth = point.month;
+  }
+  function finish(event: PointerEvent) {
+    if (drag?.id !== event.pointerId) return;
+    drag = undefined;
+    previewMonth = undefined;
+  }
   const compact = new Intl.NumberFormat("zh-TW", {
     notation: "compact",
     maximumFractionDigits: 2,
@@ -84,6 +112,7 @@
       活動資料尚未完整載入，現金流趨勢暫不計算。
     </p>
   {:else}
+    <p class="mt-1 text-caption text-subtle">左右滑動預覽，點選月份切換收支</p>
     {#if incompleteMonths.length}
       <p class="mt-2 text-caption text-coral" role="status">
         {incompleteMonths.join("、")} 缺少匯率，收支與淨流入僅計入可換算的金額。
@@ -106,19 +135,29 @@
           >
         </div>
       {/each}
-      <div class="absolute inset-0 grid grid-cols-6">
+      <div
+        bind:this={plot}
+        class="absolute inset-0 grid grid-cols-6 touch-pan-y touch-pinch-zoom select-none"
+      >
         {#each series as point (point.month)}
-          {@const active = point.month === selectedMonth}
+          {@const active = point.month === selected.month}
           <button
             type="button"
             class="group relative min-w-0 disabled:opacity-40"
             aria-label={`查看 ${point.month.slice(0, 4)} 年 ${Number(point.month.slice(5))} 月收支${point.missingRates.length ? "（缺少匯率）" : ""}`}
-            aria-pressed={active}
+            aria-pressed={point.month === selectedMonth}
             disabled={Number(point.month.slice(0, 4)) < firstYear}
-            onclick={() => onSelect(point.month)}
+            onpointerdown={begin}
+            onpointermove={inspect}
+            onpointerup={finish}
+            onpointercancel={finish}
+            onlostpointercapture={finish}
+            onclick={(event) => {
+              if (!event.detail || !moved) onSelect(point.month);
+            }}
           >
             <span
-              class="absolute inset-x-0 -bottom-10 -top-3 rounded-t-md {active
+              class="absolute inset-x-0 -bottom-10 -top-3 rounded-t-md transition-colors duration-100 {active
                 ? 'bg-steel/8 shadow-[inset_0_-2px_0_var(--color-steel)]'
                 : 'group-hover:bg-ink/4'}"
             ></span>
@@ -164,8 +203,8 @@
           <circle
             cx={x(i) + "%"}
             cy={y(point.net) + "%"}
-            r={point.month === selectedMonth ? 5.5 : 4}
-            class="fill-current stroke-paper"
+            r={point.month === selected.month ? 5.5 : 4}
+            class="fill-current stroke-card"
             stroke-width="1.5"
           />
         {/each}
@@ -174,7 +213,9 @@
     <div
       class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-2 text-sm"
     >
-      <span class="font-semibold">{selectedMonth.replace("-", "/")}</span>
+      <span class="font-semibold tabular-nums"
+        >{selected.month.replace("-", "/")}</span
+      >
       <button
         type="button"
         class="min-h-9 font-semibold text-steel disabled:invisible"
@@ -182,7 +223,10 @@
         onclick={() => onSelect(currentMonth)}>回到本月</button
       >
     </div>
-    <dl class="grid grid-cols-3 gap-2 text-sm tabular-nums" aria-live="polite">
+    <dl
+      class="grid grid-cols-3 gap-2 rounded-xl bg-paper/65 p-2.5 text-sm tabular-nums"
+      aria-live="polite"
+    >
       {#each ["收入", "支出", "淨流入"] as label, i}
         <div>
           <dt class="flex items-center gap-1.5 text-caption text-subtle">

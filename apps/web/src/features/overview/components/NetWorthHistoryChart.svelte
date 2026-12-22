@@ -129,9 +129,9 @@
       selectedSeries[0]!.key === "stock" &&
       chartData.some((point) => point.stockCost !== undefined),
   );
-  const latestCost = $derived(showCost ? latest?.stockCost : undefined);
-  const latestPnl = $derived(
-    showCost && latest ? getStockUnrealizedPnl(latest) : null,
+  const selectedCost = $derived(showCost ? selected?.stockCost : undefined);
+  const selectedPnl = $derived(
+    showCost && selected ? getStockUnrealizedPnl(selected) : null,
   );
   /** 成本線含美股買進、但美股市值還沒進入走勢的區間；這段的未實現損益不含美股。 */
   const costIncludesUnvalued = $derived(
@@ -140,7 +140,7 @@
   const chartConfig: ChartConfig = $derived({
     selectedTotal: {
       label: showCost ? "市值" : "淨資產",
-      color: "#f5a623",
+      color: "var(--trend-gold)",
     },
     ...Object.fromEntries(
       NET_WORTH_ASSET_SERIES.map((series) => [series.key, series]),
@@ -352,15 +352,15 @@
             <p class="mb-1 flex items-baseline gap-2 text-caption text-subtle">
               已選資產合計
               <time
-                datetime={latest.date}
+                datetime={selected.date}
                 class="font-semibold tabular-nums text-steel"
-                >{pointLabel(latest.date)}</time
+                >{pointLabel(selected.date)}</time
               >
             </p>
             <p
-              class="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+              class="break-all text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
             >
-              {formatCurrency(latest.selectedTotal)}
+              {formatCurrency(selected.selectedTotal)}
             </p>
           </div>
           {#if chartData.length > 1}
@@ -447,17 +447,17 @@
               <dd
                 class="mt-1 whitespace-nowrap text-base font-semibold tracking-tight"
               >
-                {latestCost === undefined
+                {selectedCost === undefined
                   ? "尚無紀錄"
-                  : formatCurrency(latestCost)}
+                  : formatCurrency(selectedCost)}
               </dd>
             </div>
             <div class="flex-1">
               <dt class="text-caption text-subtle">
-                未實現損益{latestPnl?.excludesUnvalued ? "（不含美股）" : ""}
+                未實現損益{selectedPnl?.excludesUnvalued ? "（不含美股）" : ""}
               </dt>
-              {#if latestPnl}
-                {@const { pnl, percent } = latestPnl}
+              {#if selectedPnl}
+                {@const { pnl, percent } = selectedPnl}
                 <dd
                   class="mt-1 min-h-11 font-semibold {pnl > 0
                     ? 'text-moss'

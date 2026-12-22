@@ -81,8 +81,11 @@
   });
 
   let highlighted = $state.raw<ActivityCategorySlice>();
-  const preview = $derived(slices.find((slice) => slice === highlighted));
-  let origin: { x: number; y: number } | undefined;
+  let pinned = $state.raw<ActivityCategorySlice>();
+  const preview = $derived(
+    slices.find((slice) => slice === (highlighted ?? pinned)),
+  );
+  let origin: { x: number; y: number; rect: DOMRect } | undefined;
   let dragged = false;
   function inspect(
     event: PointerEvent & { currentTarget: SVGCircleElement },
@@ -96,7 +99,7 @@
       dragged = true;
     if (!dragged) return;
     // 以十二點為起點，沿順時針對應圓環的累計百分比。
-    const rect = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
+    const rect = origin.rect;
     const x = event.clientX - rect.left - rect.width / 2;
     const y = event.clientY - rect.top - rect.height / 2;
     if (Math.hypot(x, y) < rect.width * 0.1) return;
@@ -150,7 +153,13 @@
               aria-label={`查看${s.category}，占${s.percentage.toFixed(1)}%`}
               class="cursor-pointer outline-none transition-[opacity,stroke-width] duration-150 motion-reduce:transition-none"
               onpointerdown={(e) => {
-                origin = { x: e.clientX, y: e.clientY };
+                if (!e.isPrimary || e.button !== 0) return;
+                pinned = undefined;
+                origin = {
+                  x: e.clientX,
+                  y: e.clientY,
+                  rect: e.currentTarget.ownerSVGElement!.getBoundingClientRect(),
+                };
                 dragged = false;
                 highlighted = slices[index];
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -159,7 +168,10 @@
               onpointerleave={() => {
                 if (!origin) highlighted = undefined;
               }}
-              onpointerup={clearPreview}
+              onpointerup={() => {
+                if (dragged) pinned = highlighted;
+                clearPreview();
+              }}
               onpointercancel={clearPreview}
               onfocus={() => (highlighted = slices[index])}
               onblur={clearPreview}
@@ -167,6 +179,10 @@
                 if (!e.detail || !dragged) onSelect(s.category);
               }}
               onkeydown={(e) => {
+                if (e.key === "Escape") {
+                  pinned = undefined;
+                  clearPreview();
+                }
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   onSelect(s.category);
@@ -225,8 +241,16 @@
       {/key}
       <button
         class="absolute top-1/2 left-1/2 flex aspect-square w-[35%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full hover:bg-ink/5"
-        aria-label={`查看${label}明細`}
-        onclick={onSelectFlow}
+        aria-label={pinned && preview
+          ? `查看${preview.category}明細`
+          : `查看${label}明細`}
+        onclick={() => {
+          if (pinned && preview) {
+            const category = preview.category;
+            pinned = undefined;
+            onSelect(category);
+          } else onSelectFlow();
+        }}
       >
         <span class="max-w-[82%] truncate text-xs text-subtle"
           >{preview?.category ?? "總計"}</span
@@ -243,6 +267,15 @@
             >{preview.percentage.toFixed(1)}%</span
           >{/if}
       </button>
+      {#if pinned && preview}
+        <button
+          class="absolute bottom-0 right-0 min-h-10 rounded-full bg-card px-2 text-caption font-semibold text-steel"
+          onclick={() => {
+            pinned = undefined;
+            clearPreview();
+          }}>回到總計</button
+        >
+      {/if}
     </div>
   {/if}
   {#if showList}

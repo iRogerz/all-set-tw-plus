@@ -3,25 +3,28 @@ import { moneyState } from "../state/money-visibility.svelte";
 type CurrencyAmount = { currency: string; amount: number };
 type ExchangeRate = { currency: string; rateTwd: number; updatedAt?: string };
 
+// 只共用格式器，不快取金額或隱私狀態。
+const whole = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
+const fractional = new Intl.NumberFormat("zh-TW", {
+  maximumFractionDigits: 20,
+});
+const symbols: Record<string, string> = {
+  TWD: "NT$",
+  USD: "US$",
+  JPY: "JP¥",
+  EUR: "€",
+};
 export function formatCurrency(value: number, currency = "TWD") {
   if (moneyState.hidden) return "••••••";
   const sign = value < 0 ? "−" : "";
-  const number = new Intl.NumberFormat("zh-TW", {
-    maximumFractionDigits: currency === "TWD" ? 0 : 20,
-  }).format(Math.abs(value));
-  const symbols: Record<string, string> = {
-    TWD: "NT$",
-    USD: "US$",
-    JPY: "JP¥",
-    EUR: "€",
-  };
+  const number = (currency === "TWD" ? whole : fractional).format(
+    Math.abs(value),
+  );
   return `${sign}${symbols[currency] ?? `${currency} `}${number}`;
 }
 
 export function formatNumber(value: number) {
-  return new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 }).format(
-    value,
-  );
+  return whole.format(value);
 }
 
 /**

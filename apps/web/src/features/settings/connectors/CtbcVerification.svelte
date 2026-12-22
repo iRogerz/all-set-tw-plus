@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { createMutation, useQueryClient } from "@tanstack/svelte-query";
   import { Mail, ShieldCheck, Smartphone } from "@lucide/svelte";
   import Button from "@/shared/ui/Button.svelte";
@@ -39,8 +38,15 @@
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
   );
 
-  onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 1000);
+  $effect(() => {
+    const until = Date.parse(expiresAt ?? "");
+    if (!Number.isFinite(until)) return;
+    now = Date.now();
+    if (Date.now() >= until) return;
+    const timer = setInterval(() => {
+      now = Date.now();
+      if (now >= until) clearInterval(timer);
+    }, 1000);
     return () => clearInterval(timer);
   });
 

@@ -57,6 +57,45 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("深色首頁切換歷史資產日期同步更新合計，隱藏時遮住金額", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.clock.setFixedTime(new Date("2026-02-10T04:00:00Z"));
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.route(isApiPath("/api/history/net-worth/chart"), (route) =>
+    route.fulfill({
+      json: [
+        {
+          date: "2026-02-08",
+          assetType: "deposit",
+          source: "bank",
+          netWorth: 12345,
+        },
+        {
+          date: "2026-02-10",
+          assetType: "deposit",
+          source: "bank",
+          netWorth: 54321,
+        },
+      ],
+    }),
+  );
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: /近一個月存款與投資走勢/ }).click();
+  const chart = page.getByRole("region", { name: "資產走勢" });
+  const total = chart.getByText("已選資產合計", { exact: false }).locator("..");
+  await expect(total).toContainText("NT$54,321");
+  await chart.getByLabel("上一筆資產紀錄").click();
+  await expect(total).toContainText("2026/02/08");
+  await expect(total).toContainText("NT$12,345");
+  await chart.getByLabel("回到最新資產紀錄").click();
+  await expect(total).toContainText("NT$54,321");
+  await page.getByRole("button", { name: "隱藏金額" }).click();
+  await expect(chart).not.toContainText("NT$");
+});
+
 test("總覽本月收支可直達收支明細與現金流，跨夜更新同期且捷徑歷程保留原月份", async ({
   page,
 }) => {
@@ -314,8 +353,29 @@ test("歷史月份按需載入，明細與分析共用月份，跨年後可回�
   await expect(range).toBeVisible();
   await expect(trend.getByText(/2024\/11（USD） 缺少匯率/)).toBeVisible();
   await expect(trend.getByText("−NT$1,234")).toBeVisible();
+  const october = trend.getByRole("button", { name: "查看 2024 年 10 月收支" });
+  await october.scrollIntoViewIfNeeded();
+  const rect = (await october.boundingBox())!;
+  await page.mouse.move(rect.x + rect.width * 2.5, rect.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + 20, { steps: 6 });
+  await expect(trend.getByText("2024/10", { exact: true })).toBeVisible();
+  await page.mouse.up();
+  await expect(picker).toContainText("2024 年 12 月");
+  await expect(trend.getByText("−NT$1,234")).toBeVisible();
+  const slice = page.getByRole("button", { name: /查看.+，占100\.0%/ });
+  await expect(slice).toBeVisible();
+  await slice.scrollIntoViewIfNeeded();
+  const ring = (await slice.boundingBox())!;
+  await page.mouse.move(ring.x + ring.width / 2, ring.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(ring.x + ring.width - 2, ring.y + ring.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "回到總計" }).click();
   await expect(
-    page.getByRole("button", { name: /查看.+，占100\.0%/ }),
+    page.getByRole("button", { name: "查看支出明細" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "下個月" }).click();
   await expect(picker).toContainText("2025 年 1 月");
@@ -1020,6 +1080,7 @@ test("同名轉帳按原幣金額預覽並儲存分類及別名", async ({ page 
   );
   await page.getByRole("button", { name: /儲存規則/ }).click();
   const body = (await saved).postDataJSON();
+  await expect(page.getByText("已儲存自動分類規則")).toBeVisible();
   expect(body).toMatchObject({ categoryId: "food", operator: "compound" });
   expect(JSON.parse(body.pattern)).toMatchObject({
     alias: "訂餐",

@@ -34,7 +34,7 @@
       alt=""
       width="36"
       height="36"
-      class="size-full object-contain"
+      class="size-full object-contain dark:bg-white"
       onerror={() => (failed = url)}
     />
   {:else if id === "einvoice"}

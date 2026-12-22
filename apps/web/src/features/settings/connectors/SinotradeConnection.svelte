@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import {
     BadgeCheck,
     CalendarDays,
@@ -640,8 +640,15 @@
     });
   });
 
-  onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 1000);
+  $effect(() => {
+    const until = Date.parse(pending?.expiresAt ?? "");
+    if (!Number.isFinite(until)) return;
+    now = Date.now();
+    if (Date.now() >= until) return;
+    const timer = setInterval(() => {
+      now = Date.now();
+      if (now >= until) clearInterval(timer);
+    }, 1000);
     return () => clearInterval(timer);
   });
 

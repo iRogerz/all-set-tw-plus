@@ -370,14 +370,24 @@
       }
     });
   });
-  onMount(() => {
+  $effect(() => {
+    const until = Math.max(
+      Date.parse(cathayVerificationExpiresAt ?? "") || 0,
+      bankCaptchaImage ? bankCaptchaExpiresAt || 0 : 0,
+      megabankOtpExpiresAt || 0,
+    );
+    if (!until) return;
     const timer = setInterval(() => {
       updateCathayVerificationCountdown();
       bankCaptchaSeconds = bankCaptchaExpiresAt
         ? Math.max(0, Math.ceil((bankCaptchaExpiresAt - Date.now()) / 1000))
         : 0;
       updateMegabankOtpCountdown();
+      if (Date.now() >= until) clearInterval(timer);
     }, 1_000);
+    return () => clearInterval(timer);
+  });
+  onMount(() => {
     const onVisible = () => {
       if (
         document.visibilityState === "visible" &&
@@ -389,7 +399,6 @@
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
   });

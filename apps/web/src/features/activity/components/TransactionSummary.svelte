@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronDown } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import type { ExchangeRateRow } from "@/data/assets/types";
   import type { ActivityItem } from "../model/types";
@@ -38,16 +39,20 @@
   {#if onCategory}
     <button
       type="button"
-      class="mx-auto flex min-h-11 items-center justify-center gap-2 rounded-full px-2 hover:bg-ink/5"
+      class="finance-row mx-auto flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full bg-card py-1 pl-1 pr-3 shadow-xs ring-1 ring-ink/5 hover:bg-ink/5"
       aria-label="選擇交易分類"
-      onclick={onCategory}>{@render badge()}</button
+      onclick={onCategory}
+      >{@render badge()}<ChevronDown
+        class="size-4 shrink-0 text-steel"
+        aria-hidden="true"
+      /></button
     >
   {:else}
     <div class="flex items-center justify-center gap-2">{@render badge()}</div>
   {/if}
   <h3 class="mt-3 text-base font-semibold leading-snug">{item.title}</h3>
   <p
-    class="mt-1 text-3xl font-semibold tracking-tight tabular-nums {item.excludedFromCalculation
+    class="mt-1.5 text-[clamp(1.45rem,7vw,1.875rem)] leading-tight font-semibold tracking-tight tabular-nums {item.excludedFromCalculation
       ? 'text-subtle line-through'
       : amount == null
         ? 'text-ink'
