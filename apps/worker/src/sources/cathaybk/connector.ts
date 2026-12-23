@@ -451,7 +451,11 @@ async function scrapeWithBrowser(
     const deposits = await queryItem(
       "deposit",
       () =>
-        retryStep("deposits", () => scrapeDeposits(activePage, syncWindowDays)),
+        withCathayDepositDiagnosis((mark) =>
+          retryStep("deposits", () =>
+            scrapeDeposits(activePage, syncWindowDays, mark),
+          ),
+        ),
       {
         bankAccounts: [],
         bankBalanceSnapshots: [],
@@ -1826,11 +1830,22 @@ async function scrapeDomAccounts(
         if (!el) break;
         const rowText = (el as HTMLElement).innerText?.trim() ?? "";
         if (rowText.includes("$") && rowText.length < 200) {
-          const amounts = rowText.match(/\$([\d,]+)/g) ?? [];
-          // 有 $ 但沒有數字（例如 $—）時不能當成 0 元，交由 unparsedCount 使同步失敗。
-          if (!amounts[0]) break;
-          const parseAmt = (s: string) =>
-            parseInt(s.replace(/[$,]/g, ""), 10) || 0;
+          // 依欄位位置解析，避免把「$— 可用餘額 $123」的第二欄當成帳面餘額。
+          const amounts = rowText
+            .split("$")
+            .slice(1)
+            .map((field) => {
+              const token = field.trimStart().match(/^[\d,.]+/)?.[0];
+              if (!token || !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(token))
+                return undefined;
+              const amount = Number(token.replaceAll(",", ""));
+              return Number.isSafeInteger(amount) ? amount : undefined;
+            });
+          if (
+            amounts[0] === undefined ||
+            (amounts.length > 1 && amounts[1] === undefined)
+          )
+            break;
           results.push({
             acctNo: text,
             accountTypeName:
@@ -1838,8 +1853,8 @@ async function scrapeDomAccounts(
                 .split(text)[0]
                 ?.replace(/[●\s]+/g, " ")
                 .trim() || "臺幣存款",
-            balance: parseAmt(amounts[0]),
-            availableBalance: amounts[1] ? parseAmt(amounts[1]) : 0,
+            balance: amounts[0],
+            availableBalance: amounts[1] ?? 0,
             currency: "TWD",
           });
           parsed = true;
@@ -1866,36 +1881,42 @@ async function chooseCathayComboboxOption(
   kind: CathayCombobox,
   expected: string,
 ) {
-  const marked = await page.evaluate((target: CathayCombobox) => {
-    for (const input of document.querySelectorAll<HTMLInputElement>(
-      "input[role='combobox']",
-    )) {
-      let control: HTMLElement | null = input.parentElement;
-      for (let depth = 0; depth < 5 && control; depth += 1) {
-        const label = control.innerText.replace(/\s+/g, "");
-        if (!label) {
-          control = control.parentElement;
-          continue;
+  const marked = await page.evaluate(
+    (target: CathayCombobox, desired: string) => {
+      for (const input of document.querySelectorAll<HTMLInputElement>(
+        "input[role='combobox']",
+      )) {
+        let control: HTMLElement | null = input.parentElement;
+        for (let depth = 0; depth < 5 && control; depth += 1) {
+          const label = control.innerText.replace(/\s+/g, "");
+          if (!label) {
+            control = control.parentElement;
+            continue;
+          }
+          if (
+            target === "period"
+              ? /^近\d+(天|個?月|年)$/.test(label)
+              : /\d{10,}/.test(label)
+          ) {
+            if (label === desired) return "current";
+            input.dataset.cathayCombobox = target;
+            control.dataset.cathayComboboxControl = target;
+            return true;
+          }
+          break;
         }
-        if (
-          target === "period"
-            ? /^近\d+(天|個?月|年)$/.test(label)
-            : /\d{10,}/.test(label)
-        ) {
-          input.dataset.cathayCombobox = target;
-          control.dataset.cathayComboboxControl = target;
-          return true;
-        }
-        break;
       }
-    }
-    return false;
-  }, kind);
+      return false;
+    },
+    kind,
+    expected,
+  );
   if (!marked) {
     throw new Error("國泰世華交易頁面找不到帳號或期間選單，未更新資料。");
   }
 
   await dismissCathayDetailDialog(page);
+  if (marked === "current") return;
   await page.focus(`[data-cathay-combobox="${kind}"]`);
   await page.keyboard.press("ArrowDown");
   await page.waitForFunction(
@@ -2162,15 +2183,60 @@ async function readCathayDepositQuery(
   });
 }
 
+type DepositStage =
+  | "存款總覽"
+  | "帳戶餘額"
+  | "初始交易明細"
+  | "切換帳戶"
+  | "選擇期間"
+  | "交易查詢"
+  | "交易明細驗證";
+type MarkDepositStage = (stage: DepositStage) => void;
+
+export async function withCathayDepositDiagnosis<T>(
+  query: (mark: MarkDepositStage) => Promise<T>,
+) {
+  let stage: DepositStage = "存款總覽";
+  try {
+    return await query((next) => {
+      stage = next;
+    });
+  } catch (error) {
+    const timeout =
+      error instanceof Error &&
+      (error.name === "TimeoutError" ||
+        (error.cause instanceof Error && error.cause.name === "TimeoutError"));
+    failedItem("deposit", stage + (timeout ? "逾時" : "失敗"));
+    throw error;
+  }
+}
+
+export async function waitForCathayDepositBalances(
+  read: () => ReturnType<typeof scrapeDomAccounts>,
+) {
+  let previous: string | undefined;
+  for (let attempt = 0; attempt <= 25; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 200));
+    const { accounts, unparsedCount } = await read();
+    const current =
+      accounts.length && !unparsedCount ? JSON.stringify(accounts) : undefined;
+    if (current && current === previous) return accounts;
+    previous = current;
+  }
+  throw new TimeoutError("國泰世華存款總覽餘額未完整載入，未更新資料。");
+}
+
 async function scrapeDeposits(
   page: Page,
   lookbackDays: number,
+  mark: MarkDepositStage,
 ): Promise<Scraped> {
   const bankAccounts: Scraped["bankAccounts"] = [];
   const bankBalanceSnapshots: Scraped["bankBalanceSnapshots"] = [];
   const bankTransactions: Scraped["bankTransactions"] = [];
   const asOfAt = new Date().toISOString();
 
+  mark("存款總覽");
   await page.goto(DEPOSIT_OVERVIEW_URL, {
     waitUntil: "networkidle2",
     timeout: 60000,
@@ -2206,10 +2272,11 @@ async function scrapeDeposits(
     });
   }
 
-  const { accounts, unparsedCount } = await scrapeDomAccounts(page);
-  if (unparsedCount > 0) {
-    throw new Error("國泰世華存款總覽有帳戶無法讀取餘額，未更新資料。");
-  }
+  mark("帳戶餘額");
+  const accounts = await waitForCathayDepositBalances(() => {
+    assertCathayNotLoggedOut(page);
+    return scrapeDomAccounts(page);
+  });
   console.log(`[cathaybk] found ${accounts.length} deposit accounts`);
 
   for (const acct of accounts) {
@@ -2243,6 +2310,7 @@ async function scrapeDeposits(
     const sourceId = `bank:cathaybk:${acct.acctNo}`;
     if (index === 0) {
       // Consume the page's initial 30-day query before changing selectors.
+      mark("初始交易明細");
       const initial = await readCathayDepositQuery(
         page,
         acct.acctNo,
@@ -2270,8 +2338,10 @@ async function scrapeDeposits(
       assertCathayNotLoggedOut(page);
       if (index > 0) {
         // Stay on the detail page: reopening the overview can end the session.
+        mark("切換帳戶");
         await chooseCathayComboboxOption(page, "account", acct.acctNo);
       }
+      mark("選擇期間");
       await chooseCathayComboboxOption(
         page,
         "period",
@@ -2279,6 +2349,7 @@ async function scrapeDeposits(
       );
     });
     assertCathayNotLoggedOut(page);
+    mark("交易查詢");
     const txData = await readCathayDepositQuery(
       page,
       acct.acctNo,
@@ -2296,6 +2367,7 @@ async function scrapeDeposits(
         }
       },
     );
+    mark("交易明細驗證");
     const details = parseCathayDepositTransactions(txData, acct.acctNo);
     console.log(
       `[cathaybk] account ${maskAccountNumber(acct.acctNo)}: ${details.length} tx (period=${periodLabel(lookbackDays)})`,
@@ -2356,6 +2428,7 @@ async function scrapeForeignDeposits(page: Page) {
       throw new CathayForeignDepositError("json");
     }),
   );
+  // 成功且無幣別列，可能仍有已開立的外幣帳戶，不補零或刪除歷史。
   if (!result.bankAccounts.length) confirmedNoForeign();
   console.log(
     JSON.stringify({

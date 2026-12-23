@@ -192,8 +192,7 @@ export function parseCathayForeignDeposits(
     Omit<BankBalanceSnapshot, "id" | "connectorId">
   > = [];
   for (const account of demandAccounts) {
-    if (!account.details?.length)
-      throw new CathayForeignDepositError("emptyDetails");
+    if (!account.details) throw new CathayForeignDepositError("emptyDetails");
     for (const detail of account.details) {
       if (detail.currencyCode === "TWD")
         throw new CathayForeignDepositError("twd");

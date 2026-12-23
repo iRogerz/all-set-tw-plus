@@ -6,6 +6,8 @@ import {
 } from "../../../src/sources/bank-items";
 import {
   withCathayForeignDiagnosis,
+  withCathayDepositDiagnosis,
+  waitForCathayDepositBalances,
   appendCathayDepositTransactions,
 } from "../../../src/sources/cathaybk/connector";
 import {
@@ -209,6 +211,62 @@ describe("國泰存款同步核心保障", () => {
     );
   });
 
+  it("等待帳戶清單完整且餘額穩定，保留實際零餘額", async () => {
+    const row = {
+      acctNo: accountNumber,
+      accountTypeName: "活存",
+      balance: 0,
+      availableBalance: 0,
+      currency: "TWD",
+    };
+    let reads = 0;
+    const result = await waitForCathayDepositBalances(async () => ({
+      accounts: [row],
+      unparsedCount: ++reads === 1 ? 1 : 0,
+    }));
+    expect(reads).toBe(3);
+    expect(result).toEqual([row]);
+  });
+  it("存款失敗只回報步驟，不帶出原始錯誤", async () => {
+    await expect(
+      withBankItems("cathaybk", ["credit", "foreign"], async () => {
+        await queryItem(
+          "deposit",
+          () =>
+            withCathayDepositDiagnosis(async (mark) => {
+              mark("切換帳戶");
+              throw new Error(accountNumber);
+            }),
+          null,
+        );
+        selectBankItems({ bankAccounts: [] });
+      }),
+    ).rejects.toMatchObject({
+      message: "同步失敗。存款：切換帳戶失敗。失敗項目保留原有資料。",
+    });
+  });
+  it("已開戶但明確沒有幣別列時不補零，也不影響其他帳戶", () => {
+    const empty = { account: accountNumber, details: [] };
+    const parse = (demandAccounts: unknown[]) =>
+      parseCathayForeignDeposits({
+        returnCode: "0000",
+        content: { isGetDemandAccountSuccess: true, demandAccounts },
+      });
+    expect(parse([empty])).toEqual({
+      bankAccounts: [],
+      bankBalanceSnapshots: [],
+    });
+    expect(
+      parse([
+        empty,
+        {
+          account: "123456789013",
+          details: [{ currencyCode: "USD", balance: 12 }],
+        },
+      ]).bankBalanceSnapshots,
+    ).toMatchObject([{ currency: "USD", balance: 12 }]);
+  });
+
   it("外幣查詢成功且沒有帳戶時回傳空資料，不建立假的零餘額", () => {
     expect(
       parseCathayForeignDeposits({
@@ -227,7 +285,7 @@ describe("國泰存款同步核心保障", () => {
     [
       {
         isGetDemandAccountSuccess: true,
-        demandAccounts: [{ account: accountNumber, details: [] }],
+        demandAccounts: [{ account: accountNumber, details: null }],
       },
       "外幣帳戶缺少幣別明細",
     ],
