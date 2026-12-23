@@ -1,4 +1,4 @@
-import { queryItem, confirmedNoCard } from "../bank-items";
+import { confirmedNoForeign, queryItem, confirmedNoCard } from "../bank-items";
 import { bankHttpFailure, bankServiceReason } from "../bank-error";
 import type { SourceSyncError, SourceSyncErrorSource } from "../sync-error";
 import type { SyncResult } from "../types";
@@ -7,6 +7,7 @@ import { reportSyncProgress } from "../sync-progress";
 import forge from "node-forge";
 import {
   getSkbankAccountQueries,
+  isSkbankForeignListEmpty,
   parseSkbankData,
   SkbankProtocolError,
   type SkbankConfig,
@@ -217,7 +218,11 @@ export function createSkbankConnector(
         );
         const foreignCurrencySummary = await queryItem(
           "foreign",
-          () => session.get(FOREIGN_ACCOUNT_SUMMARY_PATH),
+          async () => {
+            const response = await session.get(FOREIGN_ACCOUNT_SUMMARY_PATH);
+            if (isSkbankForeignListEmpty(response)) confirmedNoForeign();
+            return response;
+          },
           { AccountList: [] },
         );
 

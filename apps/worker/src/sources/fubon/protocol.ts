@@ -1,4 +1,4 @@
-import { failedItem } from "../bank-items";
+import { confirmedNoForeign, failedItem } from "../bank-items";
 import type {
   AutopayAccountHint,
   BankAccount,
@@ -165,6 +165,9 @@ export class FubonSyncReport {
   }
 
   rejectRow(category: FubonSyncCategory, error: unknown) {
+    if (category.startsWith("card")) failedItem("credit", "部分資料無法解析");
+    if (/^(fc|foreign|deposits)/.test(category))
+      failedItem("foreign", "部分資料無法解析");
     this.counts[category].rowsRejected += 1;
     this.failureTotal += 1;
     if (this.failures.length < MAX_REPORTED_FAILURES) {
@@ -1366,6 +1369,12 @@ export function parseFubonData(
     try {
       const overview = parseFubonDepositOverview(payloads.depositOverviewHtml);
       accounts = overview.accounts;
+      if (
+        !overview.rejected.length &&
+        accounts.length &&
+        accounts.every((a) => a.currency === "TWD")
+      )
+        confirmedNoForeign();
       for (const row of overview.rejected) {
         report.rejectRow(
           row.foreign ? "foreignDeposits" : "twdDeposits",

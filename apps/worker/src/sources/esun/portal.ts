@@ -1,4 +1,9 @@
-import { queryItem, confirmedNoCard, failedItem } from "../bank-items";
+import {
+  confirmedNoForeign,
+  queryItem,
+  confirmedNoCard,
+  failedItem,
+} from "../bank-items";
 import { type Browser, type Page } from "@cloudflare/puppeteer";
 import { BANK_SYNC_MONTHS } from "../sync-window";
 import {
@@ -259,6 +264,7 @@ export async function collectEsunSnapshot(
       try {
         await api.postPortal(CARD_OVERVIEW_INIT_PATH, {}, true);
         cardOverview = await api.postPortal(CARD_OVERVIEW_PATH, {});
+        assertPortalOk(cardOverview, "card-overview");
       } catch (error) {
         failedItem("credit", "卡片總覽查詢失敗");
         console.log(
@@ -687,6 +693,7 @@ async function loadDeposits(
     account: null,
   });
   if (isNoDepositAccount(firstRaw, options.kind)) {
+    if (options.kind === "fr") confirmedNoForeign();
     logEsunStep(
       options.kind === "fr"
         ? "foreign-deposit-not-held"
@@ -696,12 +703,34 @@ async function loadDeposits(
   }
   assertPortalOk(firstRaw, "deposit-prequery");
   const first = portalData<DepositQueryBody>(firstRaw) ?? {};
+  if (
+    options.kind === "fr" &&
+    !first.demandDeptAcc &&
+    first.frAccountList?.length === 0 &&
+    !first.currInfoList?.length
+  ) {
+    confirmedNoForeign();
+    return [];
+  }
   const snapshots: EsunDepositSnapshot[] = [];
   for (const accountNo of depositAccounts(first, options.kind)) {
     const body =
       !accountNo || accountNo === first.demandDeptAcc
         ? first
         : await reloadDepositAccount(api, options.prequeryPath, accountNo);
+    if (
+      options.kind === "fr" &&
+      (!body.demandDeptAcc?.trim() ||
+        !body.currInfoList?.length ||
+        body.currInfoList.some(
+          (row) =>
+            !row.currency ||
+            !/^[A-Z]{3}$/.test(row.currency.trim()) ||
+            row.currency.trim() === "TWD" ||
+            numberOrUndefined(row.totalAmount) === undefined,
+        ))
+    )
+      throw new Error("玉山外幣存款資料不完整");
     const transactions = await searchDepositTransactions(
       api,
       options.searchPath,
@@ -1052,6 +1081,7 @@ async function loadOtherCardsRealtime(
       failed += 1;
     }
   }
+  if (failed) failedItem("credit", "其他卡片即時明細查詢失敗");
   if (pages.length || failed || skipped)
     console.log(
       JSON.stringify({

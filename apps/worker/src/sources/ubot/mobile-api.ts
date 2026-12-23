@@ -1,5 +1,5 @@
 import type { UbotDepositPayloads } from "./protocol";
-import { queryItem } from "../bank-items";
+import { confirmedNoForeign, failedItem, queryItem } from "../bank-items";
 import { bankHttpFailure, bankServiceReason } from "../bank-error";
 import type { SourceSyncError, SourceSyncErrorSource } from "../sync-error";
 import type { SyncResult } from "../types";
@@ -185,60 +185,58 @@ export function createUbotConnector(
           },
           {},
         ); // 3. 外幣活存總覽、交易明細與外幣定存
-        const fx = await queryItem<Partial<UbotDepositPayloads>>(
+        const fx = await queryItem<
+          Partial<UbotDepositPayloads> & { expectedAccounts?: number }
+        >(
           "foreign",
           async () => {
-            const fxSummary = await session.postOptional(FX_SUMMARY_API, {}, [
-              "NS102",
-            ]);
-            const fxTransactions: UbotFxTransactionPayload[] = [];
-            if (fxSummary) {
-              const fxAccountNo = normalizeHalfWidth(
-                stringValue(fxSummary.Account),
-              ).replace(/\D/g, "");
-              const ftList = Array.isArray(fxSummary.FTList)
-                ? fxSummary.FTList
-                : [];
-              for (const item of ftList) {
-                if (!isRecord(item)) continue;
-                const currencyNum = stringValue(item.CurrencyNum).trim();
-                const currency = stringValue(item.CurrencyEnglish)
-                  .trim()
-                  .toUpperCase();
-                if (
-                  !fxAccountNo ||
-                  !currencyNum ||
-                  !/^[A-Z]{3}$/.test(currency)
-                ) {
-                  continue;
-                }
-                const fxTxPayload = await session.postOptional(
-                  FX_TX_API,
-                  {
-                    acctNo: fxAccountNo,
-                    beginDate: range.beginDate,
-                    endDate: range.endDate,
-                    currency: currencyNum,
-                  },
-                  undefined,
-                  true,
-                );
-                if (fxTxPayload) {
-                  fxTransactions.push({
-                    accountNumber: fxAccountNo,
-                    currency,
-                    payload: fxTxPayload,
-                  });
-                }
-              }
-            }
-            const fxTimeDeposit = await session.postOptional(
+            const fxSummary = await session.postRequired(FX_SUMMARY_API, {});
+            const fxTimeDeposit = await session.postRequired(
               FX_TIME_DEPOSIT_API,
               {},
-              ["NS102"],
             );
-
-            return { fxSummary, fxTransactions, fxTimeDeposit };
+            const ftList = fxSummary.FTList;
+            const fixed = fxTimeDeposit.FCTList;
+            if (!Array.isArray(ftList) || !Array.isArray(fixed))
+              throw new UbotProtocolError();
+            if (!ftList.length && !fixed.length) confirmedNoForeign();
+            const fxTransactions: UbotFxTransactionPayload[] = [];
+            const fxAccountNo = normalizeHalfWidth(
+              stringValue(fxSummary.Account),
+            ).replace(/\D/g, "");
+            for (const item of ftList) {
+              if (!isRecord(item)) throw new UbotProtocolError();
+              const currencyNum = stringValue(item.CurrencyNum).trim();
+              const currency = stringValue(item.CurrencyEnglish)
+                .trim()
+                .toUpperCase();
+              if (
+                !fxAccountNo ||
+                !currencyNum ||
+                !/^[A-Z]{3}$/.test(currency) ||
+                currency === "TWD"
+              )
+                throw new UbotProtocolError();
+              const payload = await session.postRequired(FX_TX_API, {
+                acctNo: fxAccountNo,
+                beginDate: range.beginDate,
+                endDate: range.endDate,
+                currency: currencyNum,
+              });
+              if (!Array.isArray(payload.FTDetailList))
+                throw new UbotProtocolError();
+              fxTransactions.push({
+                accountNumber: fxAccountNo,
+                currency,
+                payload,
+              });
+            }
+            return {
+              fxSummary,
+              fxTransactions,
+              fxTimeDeposit,
+              expectedAccounts: ftList.length + fixed.length,
+            };
           },
           {},
         );
@@ -251,6 +249,12 @@ export function createUbotConnector(
           now,
         );
 
+        if (
+          fx.expectedAccounts !== undefined &&
+          depositData.bankAccounts.filter((a) => a.currency !== "TWD")
+            .length !== fx.expectedAccounts
+        )
+          failedItem("foreign", "部分外幣帳戶無法解析");
         // 4. 信用卡帳務、未出帳消費、近期帳單與即時消費授權
         const creditCardData = await queryItem(
           "credit",
@@ -265,15 +269,17 @@ export function createUbotConnector(
                 realtimeAuth,
                 autopay,
               ] = await Promise.all([
-                session.postOptional(CARD_SUMMARY_API, {}),
+                session.postRequired(CARD_SUMMARY_API, {}),
                 session.postRequired(CARD_UNBILLED_API, {}),
                 session.postRequired(CARD_STATEMENT_HEADERS_API, {}),
-                session.postOptional(CARD_REALTIME_AUTH_API, {}, ["0002"]),
-                session.postOptional(CARD_AUTOPAY_API, {}),
+                session.postRequired(CARD_REALTIME_AUTH_API, {}),
+                session.postRequired(CARD_AUTOPAY_API, {}),
               ]);
 
               // occurrence 依完整的已出帳與未出帳清單計算，缺資料時不能回傳部分結果。
               if (
+                !Array.isArray(cardSummary.BillList) ||
+                !Array.isArray(realtimeAuth.CardBillList) ||
                 !Array.isArray(cardUnbilled.UnbillList) ||
                 !Array.isArray(statementHeaders.HeaderInfo)
               ) {
@@ -499,11 +505,21 @@ class UbotMobileSession {
       );
     }
     const envelope = await this.rawPost(apiName, body);
-    if (apiName === LOAN_SUMMARY_API && envelope.rtnCode === "NSLOND") {
-      const list = envelope.resBody.LoanList;
+    const emptyList =
+      apiName === LOAN_SUMMARY_API && envelope.rtnCode === "NSLOND"
+        ? "LoanList"
+        : apiName === FX_SUMMARY_API && envelope.rtnCode === "NS102"
+          ? "FTList"
+          : apiName === FX_TIME_DEPOSIT_API && envelope.rtnCode === "NS102"
+            ? "FCTList"
+            : apiName === CARD_REALTIME_AUTH_API && envelope.rtnCode === "0002"
+              ? "CardBillList"
+              : undefined;
+    if (emptyList) {
+      const list = envelope.resBody[emptyList];
       if (list != null && (!Array.isArray(list) || list.length))
         throw new UbotConnectionError();
-      return { LoanList: [] };
+      return { [emptyList]: [] };
     }
     if (envelope.rtnCode !== "0000") {
       if (SESSION_EXPIRED_CODES.has(envelope.rtnCode)) {
@@ -528,17 +544,12 @@ class UbotMobileSession {
   async postOptional(
     apiName: string,
     body: Record<string, unknown>,
-    emptyCodes: readonly string[] = [],
-    suppressNonZeroCode = false,
   ): Promise<JsonRecord | undefined> {
     if (!this.ssid) return undefined;
     try {
       const envelope = await this.rawPost(apiName, body);
       if (envelope.rtnCode === "0000") {
         return envelope.resBody;
-      }
-      if (emptyCodes.includes(envelope.rtnCode) || suppressNonZeroCode) {
-        return undefined;
       }
       if (SESSION_EXPIRED_CODES.has(envelope.rtnCode)) {
         throw new UbotVerificationRequiredError(

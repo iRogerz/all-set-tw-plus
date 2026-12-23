@@ -149,7 +149,14 @@ export function parseCathayForeignDeposits(
     throw new Error("國泰世華外幣活存回應格式無法辨識，未更新資料。");
   }
   const { isGetDemandAccountSuccess, demandAccounts } = parsed.data.content;
-  if (!isGetDemandAccountSuccess) {
+  if (
+    !isGetDemandAccountSuccess ||
+    !demandAccounts ||
+    demandAccounts.some(
+      (a) =>
+        !a.details?.length || a.details.some((d) => d.currencyCode === "TWD"),
+    )
+  ) {
     throw new Error("國泰世華外幣活存查詢失敗，未更新資料。");
   }
 

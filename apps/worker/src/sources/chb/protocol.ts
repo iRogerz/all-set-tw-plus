@@ -1,4 +1,4 @@
-import { failedItem } from "../bank-items";
+import { confirmedNoForeign, failedItem } from "../bank-items";
 import type {
   AutopayAccountHint,
   BankAccount,
@@ -286,6 +286,9 @@ export class ChbSyncReport {
   }
 
   rejectRow(category: ChbSyncCategory, error: unknown) {
+    if (category.startsWith("card")) failedItem("credit", "部分資料無法解析");
+    if (/^(fc|foreign|deposits)/.test(category))
+      failedItem("foreign", "部分資料無法解析");
     this.counts[category].rowsRejected += 1;
     this.failureTotal += 1;
     if (this.failures.length < MAX_REPORTED_FAILURES) {
@@ -738,7 +741,7 @@ export function parseChbFcBalance(data: unknown) {
     try {
       const accountNo = validAccountNo(row.accountNo);
       const currency = text(row.currencyId).toUpperCase();
-      if (!/^[A-Z]{3}$/.test(currency)) {
+      if (!/^[A-Z]{3}$/.test(currency) || currency === "TWD") {
         throw new ChbRowRejectedError("外幣餘額的幣別不符。");
       }
       const balance = parseChbAmount(row.blanceAmt);
@@ -1629,6 +1632,9 @@ export function parseChbData(
     if (data === undefined) return;
     try {
       const parsed = parse(data);
+      const rows = asRecord(data)?.recordList;
+      if (category === "fcBalance" && Array.isArray(rows) && rows.length === 0)
+        confirmedNoForeign();
       for (const reason of parsed.rejected) {
         report.rejectRow(category, new ChbRowRejectedError(reason));
       }

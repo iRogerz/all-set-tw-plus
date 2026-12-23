@@ -1,4 +1,5 @@
 import {
+  confirmedNoForeign,
   queryItem,
   confirmedNoCard,
   failedItem,
@@ -326,6 +327,7 @@ export function createCtbcConnector(
               depositOverview,
               now,
             );
+            if (!foreign.bankAccounts.length) confirmedNoForeign();
             // Publish the FX block only after every account/month has succeeded.
             parsed.bankAccounts.push(...foreign.bankAccounts);
             parsed.bankBalanceSnapshots.push(...foreign.bankBalanceSnapshots);

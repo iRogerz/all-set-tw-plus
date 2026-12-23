@@ -163,6 +163,26 @@ function parseSkbankAccountRecords(
   return dedupeBySourceId([...twdAccounts, ...foreignAccounts]);
 }
 
+export function isSkbankForeignListEmpty(payload: unknown) {
+  const list = responseData(payload).AccountList;
+  if (!Array.isArray(list)) throw new SkbankProtocolError();
+  for (const row of list) {
+    if (
+      !isRecord(row) ||
+      !stringValue(row.AccountNumber).trim() ||
+      !Array.isArray(row.Details) ||
+      !row.Details.length ||
+      row.Details.some(
+        (detail) =>
+          !parseAccountDetail(row, stringValue(row.AccountNumber), detail, "FX")
+            .length,
+      )
+    )
+      throw new SkbankProtocolError();
+  }
+  return list.length === 0;
+}
+
 function parseAccountList(
   payload: unknown,
   currencyMode: "TWD" | "FX",

@@ -541,6 +541,7 @@ describe("ubot financial data parsing", () => {
 describe("ubot connector session lifecycle", () => {
   it("completes read-only sync with NS161 ssid header, splits MFOB date ranges, and logs out", async () => {
     const calledEndpoints: string[] = [];
+    let fxResponse: Record<string, unknown> = { RtnCode: "NS102", ResBody: {} };
     let loanResponse: Record<string, unknown> = {
       RtnCode: "NSLOND",
       ResBody: {},
@@ -641,6 +642,7 @@ describe("ubot connector session lifecycle", () => {
         case "NNBN030101":
           return jsonResponse({ RtnCode: "0000", ResBody: { CtList: [] } });
         case "NNBF010201":
+          return jsonResponse(fxResponse);
         case "NNBF020301":
           return jsonResponse({ RtnCode: "NS102", ResBody: {} });
         case "NNBC010105":
@@ -700,11 +702,31 @@ describe("ubot connector session lifecycle", () => {
         message: expect.stringContaining("貸款"),
       });
     }
+    loanResponse = { RtnCode: "NSLOND", ResBody: {} };
+    for (const bad of [
+      { RtnCode: "9999", ResBody: {} },
+      { RtnCode: "0000", ResBody: {} },
+      { RtnCode: "NS102", ResBody: { FTList: [{}] } },
+      { RtnCode: "0000", ResBody: { FTList: [{}] } },
+    ]) {
+      fxResponse = bad;
+      await expect(sync()).rejects.toMatchObject({
+        partial: true,
+        message: expect.stringContaining("外幣存款"),
+      });
+    }
+    fxResponse = { RtnCode: "0000", ResBody: { FTList: [] } };
+    await expect(sync()).resolves.toBeDefined();
     loanResponse = { RtnCode: "NS888", ResBody: {} };
     await expect(sync()).rejects.toBeInstanceOf(UbotVerificationRequiredError);
   });
 
   it.each([
+    ["NNBC010101", "error"],
+    ["NNBC080101", "error"],
+    ["NNBC030101", "error"],
+    ["NNBC010101", "missing-list"],
+    ["NNBC080101", "missing-list"],
     ["NNBC010105", "error"],
     ["NNBC010105", "inner-error"],
     ["NNBC010105", "unknown-no-card"],
@@ -735,7 +757,7 @@ describe("ubot connector session lifecycle", () => {
         NNBN010201: { Details: [] },
         NNBN030101: { CtList: [] },
         NNBF010201: { FTList: [] },
-        NNBF020301: {},
+        NNBF020301: { FCTList: [] },
         NNBL010401: { LoanList: [] },
         NNBC010105: {
           ErCode_1: "0000",

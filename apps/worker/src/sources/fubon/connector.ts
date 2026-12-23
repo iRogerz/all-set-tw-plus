@@ -1,4 +1,8 @@
-import { enabledItem, confirmedNoCard } from "../bank-items";
+import {
+  skipForeignForCardMember,
+  enabledItem,
+  confirmedNoCard,
+} from "../bank-items";
 import type { SourceSyncError, SourceSyncErrorSource } from "../sync-error";
 import type { SyncResult } from "../types";
 import { reportSyncProgress } from "../sync-progress";
@@ -1874,7 +1878,8 @@ export async function fetchFubonPayloads(
         return { html, parsed: parseFubonDepositOverview(html) };
       });
   if (cardOnly) {
-    // 不處理存款。
+    // 信用卡會員登入沒有存款查詢權限。
+    skipForeignForCardMember();
   } else if (!overview) {
     // 總覽失敗時外幣存款同樣無法取得。
     report.fail(

@@ -1,4 +1,4 @@
-import { queryItem, failedItem } from "../bank-items";
+import { confirmedNoForeign, queryItem, failedItem } from "../bank-items";
 import { depositAccountName } from "../deposit-account-name";
 import forge from "node-forge";
 import { z } from "zod";
@@ -802,6 +802,7 @@ export async function fetchTaishinDeposits(
             count: blankCurrencyDetails,
           }),
         );
+      if (!fxGroups.length) confirmedNoForeign();
       if (fxGroups.length > 0) {
         // RB0802's mounted hook initializes through RB0812 even for in-year queries.
         const options = checked(

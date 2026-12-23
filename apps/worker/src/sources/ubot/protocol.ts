@@ -496,6 +496,11 @@ export function hasUbotCreditCard(cardListPayload: unknown): boolean {
   const erCode1 = stringValue(body.ErCode_1).trim().toUpperCase();
   const erCode2 = stringValue(body.ErCode_2).trim().toUpperCase();
   if (erCode1 === "NSCRD" && NO_PRIMARY_CARD_CODES.has(erCode2)) {
+    if (
+      body.CardTypeList != null &&
+      (!Array.isArray(body.CardTypeList) || body.CardTypeList.length)
+    )
+      throw new UbotProtocolError();
     confirmedNoCard();
     return false;
   }

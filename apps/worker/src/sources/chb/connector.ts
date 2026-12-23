@@ -1102,10 +1102,14 @@ async function fetchChbPayloads(
     }
     logChbEvent("chb_fc_balance_mode", { mode: "each", items: items.length });
     const recordList: unknown[] = [];
+    if (items.length > MAX_FC_ACCOUNTS)
+      failedItem("foreign", "未取得所有外幣帳戶");
     for (const item of items.slice(0, MAX_FC_ACCOUNTS)) {
       const data = await balance(item.value);
       const rows = (data as { recordList?: unknown } | undefined)?.recordList;
-      if (Array.isArray(rows)) recordList.push(...rows);
+      if (!Array.isArray(rows))
+        throw new ChbProtocolError("外幣餘額清單格式不符。");
+      recordList.push(...rows);
     }
     payloads.fcBalance = { recordList };
   });

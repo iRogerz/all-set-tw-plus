@@ -1,4 +1,9 @@
-import { queryItem, confirmedNoCard, failedItem } from "../bank-items";
+import {
+  confirmedNoForeign,
+  queryItem,
+  confirmedNoCard,
+  failedItem,
+} from "../bank-items";
 import { loanAccountName } from "../loan-account-name";
 import { depositAccountName } from "../deposit-account-name";
 import type { SourceSyncError, SourceSyncErrorSource } from "../sync-error";
@@ -2327,6 +2332,7 @@ async function scrapeForeignDeposits(page: Page) {
       throw new Error("國泰世華外幣活存回應不是有效 JSON，未更新資料。");
     }),
   );
+  if (!result.bankAccounts.length) confirmedNoForeign();
   console.log(
     JSON.stringify({
       event: "cathaybk_foreign_deposits",

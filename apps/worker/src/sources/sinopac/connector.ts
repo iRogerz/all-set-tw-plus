@@ -1,4 +1,5 @@
 import {
+  confirmedNoForeign,
   queryItem,
   confirmedNoCard,
   failedItem,
@@ -229,7 +230,12 @@ export function createSinopacConnector(
         enabledItem("deposit") || enabledItem("foreign")
           ? await queryItem(
               enabledItem("deposit") ? "deposit" : "foreign",
-              () => client.fetchDeposits(now),
+              async () => {
+                const data = await client.fetchDeposits(now);
+                if (data.bankAccounts.every((a) => a.currency === "TWD"))
+                  confirmedNoForeign();
+                return data;
+              },
               {
                 bankAccounts: [],
                 bankBalanceSnapshots: [],

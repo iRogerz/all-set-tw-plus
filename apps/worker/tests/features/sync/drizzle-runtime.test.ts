@@ -1,6 +1,8 @@
 import { recordDefaultScheduleBatchResult } from "../../../src/features/sync/scheduling/batch-repository";
 import {
   selectBankItems,
+  confirmedNoForeign,
+  confirmedNoCard,
   withBankItems,
   failedItem,
   queryItem,
@@ -114,13 +116,79 @@ describe("同步鎖與原子寫入（隔離 D1）", () => {
       currency: "TWD",
       accountType: "credit" as const,
     };
+    const foreignBanks = ids.filter((id) =>
+      bankSyncItems(id).includes("foreign"),
+    );
+    expect(foreignBanks).toHaveLength(10);
+    const fx = { sourceId: "fx", currency: "USD" };
+    for (const id of foreignBanks) {
+      await expect(
+        withBankItems(id, ["credit"], async () =>
+          selectBankItems({ bankAccounts: [deposit] }),
+        ),
+      ).rejects.toThrow(/部分成功.*無法確認是否有外幣存款/);
+      await withBankItems(id, ["credit"], async () => {
+        confirmedNoForeign();
+        selectBankItems({ bankAccounts: [deposit] });
+      });
+      await expect(
+        withBankItems(id, ["credit"], async () => {
+          confirmedNoForeign();
+          selectBankItems({ bankAccounts: [deposit, fx] });
+        }),
+      ).rejects.toThrow(/部分成功.*不一致/);
+    }
+    for (const id of ids) {
+      for (const item of ["credit", "foreign"] as const) {
+        if (!bankSyncItems(id).includes(item)) continue;
+        await expect(
+          withBankItems(
+            id,
+            [item === "credit" ? "foreign" : "credit"],
+            async () => {
+              const problem = item === "credit" ? card : fx;
+              const result = {
+                bankAccounts: [deposit, problem],
+                bankBalanceSnapshots: [deposit, problem].map((a) => ({
+                  sourceId: a.sourceId,
+                  accountId: a.sourceId,
+                  asOfAt: now,
+                  balance: 100,
+                  currency: a.currency,
+                })),
+                bankTransactions: [deposit, problem].map((a) => ({
+                  sourceId: a.sourceId,
+                  accountId: a.sourceId,
+                  status: "posted" as const,
+                  amount: 100,
+                  currency: a.currency,
+                })),
+              };
+              failedItem(item);
+              selectBankItems(result);
+              expect(result.bankAccounts).toEqual([deposit]);
+              expect(
+                result.bankBalanceSnapshots.map((a) => a.accountId),
+              ).toEqual(["twd"]);
+              expect(result.bankTransactions.map((a) => a.accountId)).toEqual([
+                "twd",
+              ]);
+            },
+          ),
+        ).rejects.toMatchObject({ partial: true });
+      }
+    }
     for (const id of ids.filter((id) => bankSyncItems(id).includes("credit"))) {
       await expect(
         withBankItems(id, [], async () =>
           selectBankItems({ bankAccounts: [deposit] }),
         ),
       ).rejects.toThrow(/部分成功.*無法確認是否持卡/);
-      await withBankItems(id, ["credit"], async () => {
+      await withBankItems(id, ["foreign"], async () => {
+        confirmedNoCard();
+        selectBankItems({ bankAccounts: [deposit] });
+      });
+      await withBankItems(id, ["credit", "foreign"], async () => {
         const result = { bankAccounts: [deposit, card] };
         selectBankItems(result);
         expect(result.bankAccounts).toEqual([deposit]);
@@ -143,6 +211,19 @@ describe("同步鎖與原子寫入（隔離 D1）", () => {
         ),
       ),
     ).rejects.toThrow("登入驗證失敗");
+    for (const message of ["OTP required", "HTTP 401", "session expired"]) {
+      await expect(
+        withBankItems("ubot", [], async () =>
+          queryItem(
+            "foreign",
+            async () => {
+              throw new Error(message);
+            },
+            null,
+          ),
+        ),
+      ).rejects.toThrow(message);
+    }
     const failure = await withBankItems("taishin", [], async () => {
       failedItem("deposit");
       const result = { bankAccounts: [deposit, card] };
