@@ -286,7 +286,7 @@ npm run build
 
 #### 外幣活存
 
-在同一登入工作階段開啟 `FAcctInq/R0101_FDepInq`，監聽頁面自己送出的 `R_ACCT_Q_OverView`。只有 HTTP 200、`returnCode: "0000"` 且 `content.isGetDemandAccountSuccess: true` 時，才解析 `demandAccounts[].details[]`：以 `currencyCode` 與 `balance` 保存原幣餘額（保留小數，不使用臺幣參考值 `equalTwdBalance`），同帳號不同幣別使用 `bank:cathaybk:<帳號>:<幣別>`。成功但清單為空時不建立資料；失敗旗標、未知回應或逾時使整次同步失敗。只同步外幣活存帳戶與餘額，不查外幣交易或定存；`raw` 只保存 `accountSuffix`、`currencyCode` 與 `balance`。
+在同一登入工作階段開啟 `FAcctInq/R0101_FDepInq`，監聽頁面自己送出的 `R_ACCT_Q_OverView`。只有 HTTP 200、`returnCode: "0000"` 且 `content.isGetDemandAccountSuccess: true` 時，才解析 `demandAccounts[].details[]`：以 `currencyCode` 與 `balance` 保存原幣餘額（保留小數，不使用臺幣參考值 `equalTwdBalance`），同帳號不同幣別使用 `bank:cathaybk:<帳號>:<幣別>`。成功且明確回傳空陣列時不建立資料。失敗旗標、缺少清單、明細格式異常或重試後逾時會以固定、不含個資的原因回報外幣分項失敗，保留既有資料。登入失效仍由整體同步處理。只同步外幣活存帳戶與餘額，不查外幣交易或定存；`raw` 只保存 `accountSuffix`、`currencyCode` 與 `balance`。
 
 #### 信用卡
 

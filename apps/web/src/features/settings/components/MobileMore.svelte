@@ -1,6 +1,5 @@
 <script lang="ts">
   import SyncCenter from "./SyncCenter.svelte";
-  import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import {
     Bot,
     Clock3,
@@ -20,7 +19,6 @@
   import type { View } from "@/app/types";
   import type { ClassificationRuleRow } from "@/data/classification/types";
   import type { Release } from "@/data/releases/queries";
-  import { connectorList } from "@taiwan-fin-hub/shared";
   import {
     getActionableSyncJobs,
     getHealthySyncJobs,
@@ -51,7 +49,6 @@
     navigate: (view: View) => void;
     openConnector: (id: ConnectorId) => void;
   } = $props();
-  const sources = connectorList;
   const configuredSources = $derived(
     jobs.filter((job) => job.configured && job.scope === "all"),
   );
@@ -61,11 +58,11 @@
   const unhealthy = $derived(getActionableSyncJobs(jobs));
   const healthy = $derived(getHealthySyncJobs(jobs));
   const pending = $derived(getPendingSyncJobs(jobs));
-  const actionableSources = $derived(
-    sources.filter((source) =>
-      unhealthy.some((job) => job.connectorId === source.id),
-    ),
-  );
+  function showIssues() {
+    const [only] = unhealthy;
+    if (only && unhealthy.length === 1) openConnector(only.connectorId);
+    else navigate("data-sources");
+  }
 </script>
 
 <div class="grid gap-3 pt-3">
@@ -89,9 +86,13 @@
     {#if jobsError}
       <p class="mt-2 text-sm font-semibold text-coral">請稍後再試。</p>
     {:else if unhealthy.length}
-      <p class="mt-2 text-sm font-semibold text-coral">
-        {unhealthy.length} 個來源需要處理
-      </p>
+      <button
+        type="button"
+        class="mt-1 inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-coral"
+        onclick={showIssues}
+      >
+        {unhealthy.length} 個來源需要處理 <span aria-hidden="true">›</span>
+      </button>
     {:else if pending.length}
       <p class="mt-2 text-sm font-semibold text-amber-700">
         {pending.length} 個來源等待首次同步
@@ -215,35 +216,4 @@
       </div></Card
     >
   </section>
-  {#if actionableSources.length}
-    <section>
-      <div class="mb-2 flex items-center justify-between">
-        <h2 class="text-base font-semibold text-coral">需要處理</h2>
-        <button
-          class="min-h-8 px-2 text-sm font-semibold text-steel"
-          onclick={() => navigate("data-sources")}>全部來源</button
-        >
-      </div>
-      <Card
-        ><div class="divide-y divide-ink/8">
-          {#each actionableSources as source (source.id)}
-            {@const issue = unhealthy.find((j) => j.connectorId === source.id)}
-            <button
-              type="button"
-              class="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-steel"
-              aria-label={`管理${source.title}`}
-              onclick={() => openConnector(source.id)}
-            >
-              <BrandIcon source={source.id} /><span
-                class="shrink-0 font-semibold">{source.title}</span
-              ><span class="min-w-0 text-right text-xs text-coral"
-                >{issue?.lastErrorCode === "SYNC_PARTIAL"
-                  ? issue.lastError
-                  : "需要處理"} ›</span
-              >
-            </button>{/each}
-        </div></Card
-      >
-    </section>
-  {/if}
 </div>

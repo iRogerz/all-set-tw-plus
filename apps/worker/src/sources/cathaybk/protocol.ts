@@ -111,6 +111,35 @@ export function parseCathayCardStatus(value: unknown) {
   throw new Error("國泰世華信用卡狀態回應無法辨識，未更新資料。");
 }
 
+// 僅允許固定診斷文字進入同步報告，不持久化原始回應或 Zod 錯誤。
+const foreignDepositFailures = {
+  http: "銀行服務回應異常",
+  json: "銀行回應不是有效 JSON",
+  returnCode: "銀行未回傳成功代碼",
+  content: "缺少外幣總覽",
+  isGetDemandAccountSuccess: "缺少外幣查詢結果",
+  demandAccounts: "外幣帳戶清單格式異常",
+  account: "外幣帳號格式異常",
+  details: "外幣明細格式異常",
+  currencyCode: "外幣幣別格式異常",
+  balance: "外幣餘額格式異常",
+  schema: "無法辨識外幣回應格式",
+  rejected: "銀行回報外幣查詢失敗",
+  missing: "銀行未提供外幣帳戶清單",
+  emptyDetails: "外幣帳戶缺少幣別明細",
+  twd: "外幣明細含臺幣，無法確認餘額",
+} as const;
+
+export class CathayForeignDepositError extends Error {
+  readonly reason: string;
+  constructor(kind: keyof typeof foreignDepositFailures) {
+    super(
+      "國泰世華外幣活存查詢失敗，未更新資料。" + foreignDepositFailures[kind],
+    );
+    this.reason = foreignDepositFailures[kind];
+  }
+}
+
 const foreignDepositResponseSchema = z.object({
   returnCode: z.literal("0000"),
   content: z.object({
@@ -146,26 +175,28 @@ export function parseCathayForeignDeposits(
 ) {
   const parsed = foreignDepositResponseSchema.safeParse(value);
   if (!parsed.success) {
-    throw new Error("國泰世華外幣活存回應格式無法辨識，未更新資料。");
+    const field = parsed.error.issues[0]?.path.at(-1);
+    throw new CathayForeignDepositError(
+      typeof field === "string" && Object.hasOwn(foreignDepositFailures, field)
+        ? (field as keyof typeof foreignDepositFailures)
+        : "schema",
+    );
   }
   const { isGetDemandAccountSuccess, demandAccounts } = parsed.data.content;
-  if (
-    !isGetDemandAccountSuccess ||
-    !demandAccounts ||
-    demandAccounts.some(
-      (a) =>
-        !a.details?.length || a.details.some((d) => d.currencyCode === "TWD"),
-    )
-  ) {
-    throw new Error("國泰世華外幣活存查詢失敗，未更新資料。");
-  }
+  if (!isGetDemandAccountSuccess)
+    throw new CathayForeignDepositError("rejected");
+  if (!demandAccounts) throw new CathayForeignDepositError("missing");
 
   const bankAccounts: Array<Omit<BankAccount, "id" | "connectorId">> = [];
   const bankBalanceSnapshots: Array<
     Omit<BankBalanceSnapshot, "id" | "connectorId">
   > = [];
-  for (const account of demandAccounts ?? []) {
-    for (const detail of account.details ?? []) {
+  for (const account of demandAccounts) {
+    if (!account.details?.length)
+      throw new CathayForeignDepositError("emptyDetails");
+    for (const detail of account.details) {
+      if (detail.currencyCode === "TWD")
+        throw new CathayForeignDepositError("twd");
       // R0101 displays balance in currencyCode; equalTwdBalance is only a
       // reference conversion. One account can have several currency rows.
       const sourceId = `bank:cathaybk:${account.account}:${detail.currencyCode}`;

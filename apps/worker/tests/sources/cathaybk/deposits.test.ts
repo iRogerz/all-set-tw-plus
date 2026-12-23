@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { appendCathayDepositTransactions } from "../../../src/sources/cathaybk/connector";
+import {
+  queryItem,
+  selectBankItems,
+  withBankItems,
+} from "../../../src/sources/bank-items";
+import {
+  withCathayForeignDiagnosis,
+  appendCathayDepositTransactions,
+} from "../../../src/sources/cathaybk/connector";
 import {
   assertCathayDepositQuery,
   parseCathayDepositTransactions,
@@ -209,6 +217,58 @@ describe("國泰存款同步核心保障", () => {
       }),
     ).toEqual({ bankAccounts: [], bankBalanceSnapshots: [] });
   });
+
+  it.each([
+    [
+      { isGetDemandAccountSuccess: false, demandAccounts: [] },
+      "銀行回報外幣查詢失敗",
+    ],
+    [{ isGetDemandAccountSuccess: true }, "銀行未提供外幣帳戶清單"],
+    [
+      {
+        isGetDemandAccountSuccess: true,
+        demandAccounts: [{ account: accountNumber, details: [] }],
+      },
+      "外幣帳戶缺少幣別明細",
+    ],
+    [
+      {
+        isGetDemandAccountSuccess: true,
+        demandAccounts: [
+          {
+            account: accountNumber,
+            details: [{ currencyCode: "USD", balance: "secret-value" }],
+          },
+        ],
+      },
+      "外幣餘額格式異常",
+    ],
+  ] as const)(
+    "保留臺幣存款且分項訊息只有固定原因 %s",
+    async (content, reason) => {
+      await expect(
+        withBankItems("cathaybk", ["credit"], async () => {
+          await queryItem(
+            "foreign",
+            () =>
+              withCathayForeignDiagnosis(async () =>
+                parseCathayForeignDeposits({ returnCode: "0000", content }),
+              ),
+            null,
+          );
+          selectBankItems({
+            bankAccounts: [{ sourceId: "twd", currency: "TWD" }],
+          });
+        }),
+      ).rejects.toMatchObject({
+        partial: true,
+        message:
+          "部分成功，已更新存款。外幣存款：" +
+          reason +
+          "。失敗項目保留原有資料。",
+      });
+    },
+  );
 
   it("外幣查詢失敗不能當成沒有外幣帳戶", () => {
     expect(() =>

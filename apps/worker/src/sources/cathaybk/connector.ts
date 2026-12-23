@@ -30,7 +30,7 @@ import type {
 } from "../financial-types";
 import { BANK_SYNC_MONTHS } from "../sync-window";
 import { reportSyncProgress } from "../sync-progress";
-import { retryPostLoginStep } from "../post-login-retry";
+import { retryPostLoginStep, isTransientPageError } from "../post-login-retry";
 import {
   CaptchaUnreadableError,
   runAutoCaptchaAttempts,
@@ -43,6 +43,7 @@ import {
   parseCathayCardStatus,
   parseCathayDepositTransactions,
   parseCathayForeignDeposits,
+  CathayForeignDepositError,
 } from "./protocol";
 import {
   CATHAY_LOAN_DETAIL_URL,
@@ -463,7 +464,11 @@ async function scrapeWithBrowser(
     const foreignDeposits = await queryItem(
       "foreign",
       () =>
-        retryStep("foreign_deposits", () => scrapeForeignDeposits(activePage)),
+        withCathayForeignDiagnosis(() =>
+          retryStep("foreign_deposits", () =>
+            scrapeForeignDeposits(activePage),
+          ),
+        ),
       { bankAccounts: [], bankBalanceSnapshots: [] },
     );
 
@@ -2312,6 +2317,25 @@ async function scrapeDeposits(
   };
 }
 
+// 只記錄最後一次失敗，避免暫時性錯誤重試成功後仍顯示部分成功。
+export async function withCathayForeignDiagnosis<T>(query: () => Promise<T>) {
+  try {
+    return await query();
+  } catch (error) {
+    failedItem(
+      "foreign",
+      error instanceof CathayForeignDepositError
+        ? error.reason
+        : error instanceof Error && error.name === "TimeoutError"
+          ? "等待外幣總覽逾時"
+          : isTransientPageError(error)
+            ? "外幣總覽連線中斷"
+            : "無法載入外幣總覽",
+    );
+    throw error;
+  }
+}
+
 async function scrapeForeignDeposits(page: Page) {
   const response = await readCathayQueryResponse(
     page,
@@ -2325,11 +2349,11 @@ async function scrapeForeignDeposits(page: Page) {
     60000,
   );
   if (response.status() !== 200) {
-    throw new Error("國泰世華外幣活存查詢失敗，未更新資料。");
+    throw new CathayForeignDepositError("http");
   }
   const result = parseCathayForeignDeposits(
     await response.json().catch(() => {
-      throw new Error("國泰世華外幣活存回應不是有效 JSON，未更新資料。");
+      throw new CathayForeignDepositError("json");
     }),
   );
   if (!result.bankAccounts.length) confirmedNoForeign();
