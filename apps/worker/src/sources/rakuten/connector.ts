@@ -492,14 +492,12 @@ export function createRakutenConnector(
               // 下次扣款）的完整版，等不到才退回最新一筆精簡版。
               // 首頁唯一文字是「貸款總覽」的元素是「編輯常用功能」視窗裡的圖示，
               // 點它拿不到完整版，所以改點頁首選單的「我的貸款」。
-              const { count: tappedBeforeClick } = await readTappedResponse(
-                page,
-                LOAN_TXN_PATH,
-              );
+              const { count: tappedBeforeClick, unreadable } =
+                await readTappedResponse(page, LOAN_TXN_PATH);
               const clicked = await clickRakutenNav(page, {
                 exact: "我的貸款",
               });
-              if (clicked) {
+              if (clicked && !unreadable) {
                 const fullLoanPayload = await waitForTappedResponse(
                   page,
                   LOAN_TXN_PATH,
@@ -507,9 +505,18 @@ export function createRakutenConnector(
                   tappedBeforeClick,
                   { requireLoanTerms: true },
                 );
-                loanPayload =
-                  fullLoanPayload ??
-                  (await readTappedResponse(page, LOAN_TXN_PATH)).rsData;
+                // 只有這次進入貸款頁後的成功回應能證明沒有貸款。
+                const latest =
+                  fullLoanPayload === undefined
+                    ? await readTappedResponse(
+                        page,
+                        LOAN_TXN_PATH,
+                        tappedBeforeClick,
+                        { checkLoanStatus: true },
+                      )
+                    : undefined;
+                if (latest?.failed) failedItem("loan");
+                loanPayload = fullLoanPayload ?? latest?.rsData;
                 if (fullLoanPayload !== undefined) {
                   // 完整版已帶條件，不必再讀畫面文字
                 } else if (rakutenPayloadHasLoans(loanPayload)) {
@@ -531,7 +538,7 @@ export function createRakutenConnector(
                   );
                   loanPageText = await readBodyInnerText(page);
                 }
-              }
+              } else failedItem("loan");
             } else failedItem("loan", "查詢逾時");
           } // --- 臺幣活存明細：存款 → 臺幣存款，當月加下拉選單往前的月份 ---
           stage = "fetch_deposit_transactions";
@@ -594,6 +601,8 @@ export function createRakutenConnector(
             : hasDeposit(parseRakutenData({ depositPageText }))
               ? "text"
               : "none";
+          if (enabledItem("loan") && !data.loanResultVerified)
+            failedItem("loan", "無法確認貸款資料");
           summary.loanTermCount = data.bankAccounts.filter(
             (account) =>
               account.accountType === "loan" &&
@@ -711,7 +720,9 @@ type TappedResponse = { path: string; statusCode: string; rsData: unknown };
  * `{ statusCode, rsData }` 時，連同最近一個完成的 XHR 路徑記在頁面記憶體。
  * 資料只留在這個瀏覽器頁面裡供 worker 讀取，不送往任何地方、不寫入 log。
  */
-export function installRakutenResponseTap() {
+export function installRakutenResponseTap(
+  loanPath = "/channel-cln/CLNQU0001/010",
+) {
   const w = window as unknown as {
     __tfhRakutenTap?: { lastPath: string; responses: TappedResponse[] };
   };
@@ -747,15 +758,17 @@ export function installRakutenResponseTap() {
         result !== null &&
         typeof result === "object" &&
         "statusCode" in result &&
-        "rsData" in result &&
-        typeof (result as { rsData: unknown }).rsData === "object" &&
-        (result as { rsData: unknown }).rsData !== null &&
+        (("rsData" in result &&
+          typeof result.rsData === "object" &&
+          result.rsData !== null) ||
+          (store.lastPath.endsWith(loanPath) &&
+            String(result.statusCode) !== "0000")) &&
         store.responses.length < 50
       ) {
         store.responses.push({
           path: store.lastPath,
           statusCode: String((result as { statusCode: unknown }).statusCode),
-          rsData: (result as { rsData: unknown }).rsData,
+          rsData: "rsData" in result ? result.rsData : null,
         });
       }
     } catch {
@@ -765,11 +778,17 @@ export function installRakutenResponseTap() {
   } as typeof JSON.parse;
 }
 
-type TappedRead = { count: number; rsData: unknown };
+type TappedRead = {
+  count: number;
+  rsData: unknown;
+  unreadable?: boolean;
+  failed?: boolean;
+};
 
 type TappedReadOptions = {
   /** 只接受貸款項目帶有條件欄位（初始期數）的回應，也就是貸款頁的完整版。 */
   requireLoanTerms?: boolean;
+  checkLoanStatus?: boolean;
 };
 
 /**
@@ -788,6 +807,7 @@ async function readTappedResponse(
         suffix: string;
         afterIndex: number;
         requireLoanTerms: boolean;
+        checkLoanStatus: boolean;
       }) => {
         const store = (
           window as unknown as {
@@ -797,10 +817,10 @@ async function readTappedResponse(
         const responses = store?.responses ?? [];
         for (let i = responses.length - 1; i >= input.afterIndex; i -= 1) {
           const entry = responses[i]!;
-          if (
-            !entry.path.endsWith(input.suffix) ||
-            entry.statusCode !== "0000"
-          ) {
+          if (!entry.path.endsWith(input.suffix)) continue;
+          if (entry.statusCode !== "0000") {
+            if (input.checkLoanStatus || input.requireLoanTerms)
+              return { count: responses.length, rsData: null, failed: true };
             continue;
           }
           if (input.requireLoanTerms) {
@@ -824,11 +844,14 @@ async function readTappedResponse(
         suffix: txnPath,
         afterIndex,
         requireLoanTerms: options.requireLoanTerms === true,
+        checkLoanStatus: options.checkLoanStatus === true,
       },
     ),
   ).catch(() => null);
   return {
     count: read?.count ?? 0,
+    unreadable: !read,
+    failed: read?.failed === true,
     rsData: read?.rsData ?? undefined,
   };
 }
@@ -2017,7 +2040,7 @@ const rakutenDialogGuardedPages = new WeakSet<Page>();
 
 async function configurePage(page: Page) {
   // 必須在載入樂天頁面前註冊，網頁解密 API 回應時才攔截得到
-  await page.evaluateOnNewDocument(installRakutenResponseTap);
+  await page.evaluateOnNewDocument(installRakutenResponseTap, LOAN_TXN_PATH);
   await page.setViewport({ width: 1280, height: 800 });
   await page.setUserAgent(USER_AGENT);
   page.setDefaultNavigationTimeout(NAV_TIMEOUT_MS);

@@ -1,3 +1,7 @@
+import {
+  withBankItems,
+  selectBankItems,
+} from "../../../src/sources/bank-items";
 import { describe, expect, it } from "vitest";
 import forge from "node-forge";
 import {
@@ -537,6 +541,10 @@ describe("ubot financial data parsing", () => {
 describe("ubot connector session lifecycle", () => {
   it("completes read-only sync with NS161 ssid header, splits MFOB date ranges, and logs out", async () => {
     const calledEndpoints: string[] = [];
+    let loanResponse: Record<string, unknown> = {
+      RtnCode: "NSLOND",
+      ResBody: {},
+    };
     let txCallCount = 0;
 
     const fetcher = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -641,7 +649,7 @@ describe("ubot connector session lifecycle", () => {
             ResBody: { ErCode_1: "NSCRD", ErCode_2: "0021" },
           });
         case "NNBL010401":
-          return jsonResponse({ RtnCode: "NSLOND", ResBody: {} });
+          return jsonResponse(loanResponse);
         case "NNBI010103":
           return jsonResponse({ RtnCode: "0000", ResBody: {} });
         default:
@@ -649,12 +657,25 @@ describe("ubot connector session lifecycle", () => {
       }
     };
 
-    const result = await createUbotConnector(fetcher).sync({
-      userId: "A123456789",
-      account: "user01",
-      password: "Password1",
-    });
-
+    const sync = () =>
+      withBankItems("ubot", [], async () => {
+        const result = await createUbotConnector(fetcher).sync({
+          userId: "A123456789",
+          account: "user01",
+          password: "Password1",
+        });
+        selectBankItems(result);
+        expect(result.bankAccounts?.some((a) => a.accountType === "loan")).toBe(
+          false,
+        );
+        expect(
+          result.bankBalanceSnapshots?.some((a) =>
+            a.accountId.startsWith("loan:"),
+          ),
+        ).toBe(false);
+        return result;
+      });
+    const result = await sync();
     expect(result.bankAccounts).toHaveLength(1);
     expect(result.bankTransactions).toHaveLength(2);
     expect(calledEndpoints).toContain("NNBI010103");
@@ -662,6 +683,25 @@ describe("ubot connector session lifecycle", () => {
     expect(calledEndpoints).not.toContain("NNBS000004");
     expect(calledEndpoints).not.toContain("NNBI020101");
     expect(calledEndpoints).not.toContain("NNBI020102");
+    loanResponse = { RtnCode: "0000", ResBody: { LoanList: [] } };
+    await expect(sync()).resolves.toBeDefined();
+    for (const bad of [
+      { RtnCode: "9999", ResBody: {} },
+      { RtnCode: "0000", ResBody: {} },
+      { RtnCode: "NSLOND", ResBody: { LoanList: [{}] } },
+      {
+        RtnCode: "0000",
+        ResBody: { LoanList: [{ CreditNo: "123456", AmtPay: 123 }, {}] },
+      },
+    ]) {
+      loanResponse = bad;
+      await expect(sync()).rejects.toMatchObject({
+        partial: true,
+        message: expect.stringContaining("貸款"),
+      });
+    }
+    loanResponse = { RtnCode: "NS888", ResBody: {} };
+    await expect(sync()).rejects.toBeInstanceOf(UbotVerificationRequiredError);
   });
 
   it.each([

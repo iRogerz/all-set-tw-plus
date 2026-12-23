@@ -69,6 +69,7 @@ export type RakutenLoan = {
 };
 
 export type RakutenData = {
+  loanResultVerified: boolean;
   bankAccounts: Array<Omit<BankAccount, "id" | "connectorId">>;
   bankBalanceSnapshots: Array<Omit<BankBalanceSnapshot, "id" | "connectorId">>;
   bankTransactions: Array<Omit<BankTransaction, "id" | "connectorId">>;
@@ -110,7 +111,11 @@ export function parseRakutenData(
     depositsFromJson.length > 0
       ? depositsFromJson
       : depositAccountsFromText(payloads.depositPageText, asOfAt);
-  const loansFromJson = loansFromPayload(payloads.loanPayload);
+  const projects = loanProjects(payloads.loanPayload);
+  const loansFromJson = (projects ?? [])
+    .filter(isRecord)
+    .map(loanFromProject)
+    .filter((loan): loan is RakutenLoan => loan !== undefined);
   const loansFromText = payloads.loanPageText
     ? parseLoanText(payloads.loanPageText)
     : [];
@@ -136,6 +141,11 @@ export function parseRakutenData(
     ),
   );
   return {
+    // 空頁面不能證明無貸款。清單有壞列時，也不能只保存解析成功的部分。
+    loanResultVerified:
+      projects !== undefined
+        ? projects.length === loansFromJson.length
+        : loansFromText.length > 0,
     bankAccounts: parsed.map((item) => item.account),
     bankBalanceSnapshots: parsed.map((item) => item.snapshot),
     bankTransactions: transactions,
@@ -210,17 +220,10 @@ function depositAccountsFromText(
   ];
 }
 
-function loansFromPayload(payload: unknown): RakutenLoan[] {
-  if (!isRecord(payload)) return [];
-  const projects = Array.isArray(payload.loanProjects)
-    ? payload.loanProjects
-    : Array.isArray(payload.loanList)
-      ? payload.loanList
-      : [];
-  return projects
-    .filter(isRecord)
-    .map(loanFromProject)
-    .filter((loan): loan is RakutenLoan => loan !== undefined);
+function loanProjects(payload: unknown): unknown[] | undefined {
+  if (!isRecord(payload)) return;
+  if (Array.isArray(payload.loanProjects)) return payload.loanProjects;
+  if (Array.isArray(payload.loanList)) return payload.loanList;
 }
 
 const LOAN_TERM_KEYS = [

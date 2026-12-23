@@ -320,14 +320,14 @@ export function createUbotConnector(
         const loanData = await queryItem(
           "loan",
           async () => {
-            const loanSummary = await session.postOptional(
-              LOAN_SUMMARY_API,
-              {},
-              ["NSLOND"],
-              true,
-            );
-            const loanData = parseUbotLoanData(loanSummary ?? {}, now);
-
+            const summary = await session.postRequired(LOAN_SUMMARY_API, {});
+            const loanData = parseUbotLoanData(summary, now);
+            // 部分列解析失敗時整項保留舊資料，避免低估負債。
+            if (
+              !Array.isArray(summary.LoanList) ||
+              loanData.bankAccounts.length !== summary.LoanList.length
+            )
+              throw new UbotConnectionError();
             return loanData;
           },
           parseUbotLoanData({}, now),
@@ -499,6 +499,12 @@ class UbotMobileSession {
       );
     }
     const envelope = await this.rawPost(apiName, body);
+    if (apiName === LOAN_SUMMARY_API && envelope.rtnCode === "NSLOND") {
+      const list = envelope.resBody.LoanList;
+      if (list != null && (!Array.isArray(list) || list.length))
+        throw new UbotConnectionError();
+      return { LoanList: [] };
+    }
     if (envelope.rtnCode !== "0000") {
       if (SESSION_EXPIRED_CODES.has(envelope.rtnCode)) {
         throw new UbotVerificationRequiredError(

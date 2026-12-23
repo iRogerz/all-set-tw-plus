@@ -54,7 +54,8 @@ export async function queryItem<T>(
       source?.retryAfterSeconds ||
       !scope.getStore() ||
       !(error instanceof Error) ||
-      /auth|verif|credential|captcha|otp|session|logout|login|abort|disconnect|capacity|target closed|登入|授權|驗證|登出|連線中斷|密碼|逾期|401|403/i.test(
+      // HTTP 狀態碼須為獨立數字，不能匹配聯邦貸款端點 NNBL010401。
+      /auth|verif|credential|captcha|otp|session|logout|login|abort|disconnect|capacity|target closed|登入|授權|驗證|登出|連線中斷|密碼|逾期|(?:^|\D)40[13](?!\d)/i.test(
         error.constructor.name + " " + error.name + " " + error.message,
       )
     )

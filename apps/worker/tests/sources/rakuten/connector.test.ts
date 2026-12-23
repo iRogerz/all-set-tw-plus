@@ -1,3 +1,7 @@
+import {
+  withBankItems,
+  selectBankItems,
+} from "../../../src/sources/bank-items";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const puppeteerMock = vi.hoisted(() => ({
@@ -602,6 +606,51 @@ describe("Rakuten loan terms from the rendered loan page", () => {
 });
 
 describe("Rakuten loan overview response after clicking", () => {
+  it.each([
+    ["成功空清單", { loanProjects: [] }, true],
+    ["查詢無回覆", null, false],
+    ["格式錯誤", {}, false],
+    [
+      "部分貸款缺金額",
+      { loanProjects: [{ remainLoanAmount: "100", initPeriod: 3 }, {}] },
+      false,
+    ],
+  ] as const)("%s 保留存款並驗證貸款狀態", async (_, tapLoan, ok) => {
+    vi.useFakeTimers();
+    const page = makePage({
+      tapLoan,
+      loanText: "貸款總覽",
+      onLoginClick: () => {
+        page.state.currentUrl = HOME_URL;
+      },
+    });
+    puppeteerMock.launch.mockResolvedValue(browser(page));
+    const sync = withBankItems("rakuten", [], async () => {
+      const data = await createRakutenConnector(
+        fakeBrowserBinding(),
+        vi.fn().mockResolvedValue("36CY"),
+      ).sync(credentials);
+      selectBankItems(data);
+      expect(data.bankAccounts?.some((a) => a.accountType === "savings")).toBe(
+        true,
+      );
+      expect(data.bankAccounts?.some((a) => a.accountType === "loan")).toBe(
+        false,
+      );
+      expect(
+        data.bankBalanceSnapshots?.some((a) => a.accountId.startsWith("loan:")),
+      ).toBe(false);
+      return data;
+    });
+    const check = ok
+      ? expect(sync).resolves.toBeDefined()
+      : expect(sync).rejects.toMatchObject({
+          partial: true,
+          message: expect.stringContaining("貸款"),
+        });
+    await vi.runAllTimersAsync();
+    await check;
+  });
   const preview = {
     loanProjects: [
       { marketingName: "樂天測試信貸", remainLoanAmount: "456789" },
