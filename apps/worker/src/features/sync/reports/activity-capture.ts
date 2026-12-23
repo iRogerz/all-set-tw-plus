@@ -53,9 +53,9 @@ export function captureStagedActivityBefore(
       FROM sync_activity_runs run JOIN sync_jobs job ON job.locked_by = run.id
       JOIN bank_transactions txn ON txn.connector_id = run.connector_id
       WHERE txn.status = 'pending' AND txn.matched_transaction_id IS NULL
-        AND EXISTS (SELECT 1 FROM sync_write_staging staging WHERE staging.run_id = ?
-          AND staging.entity_type = 'bank_transaction'
-          AND json_extract(staging.payload, '$.connector_id') = run.connector_id)`,
+        AND run.connector_id IN (SELECT json_extract(staging.payload, '$.connector_id')
+          FROM sync_write_staging staging WHERE staging.run_id = ?
+          AND staging.entity_type = 'bank_transaction')`,
         )
         .bind(stagingRunId),
     );
@@ -75,8 +75,13 @@ export const bankActivitySnapshotSql = (t: string, a: string) => `json_object(
 export function captureStagedActivityAfter(
   db: D1Database,
   stagingRunId: string,
+  bankConnector?: string,
 ) {
-  const runs = `SELECT DISTINCT job.locked_by FROM sync_write_staging staging
+  // 單一銀行已確認全批來源，直接從同一原子 batch 的同步鎖取得 owner。
+  const ownerKey = bankConnector ?? stagingRunId;
+  const runs = bankConnector
+    ? "SELECT locked_by FROM sync_jobs WHERE connector_id = ?"
+    : `SELECT DISTINCT job.locked_by FROM sync_write_staging staging
     JOIN sync_jobs job ON job.connector_id = json_extract(staging.payload, '$.connector_id')
     WHERE staging.run_id = ?`;
   return [
@@ -84,7 +89,7 @@ export function captureStagedActivityAfter(
       .prepare(
         `UPDATE sync_activity_runs SET captured_at = ? WHERE id IN (${runs})`,
       )
-      .bind(new Date().toISOString(), stagingRunId),
+      .bind(new Date().toISOString(), ownerKey),
     db
       .prepare(
         `UPDATE sync_activity_changes AS change SET change_kind = 'posted'
@@ -92,12 +97,12 @@ export function captureStagedActivityAfter(
         AND EXISTS (SELECT 1 FROM bank_transactions t WHERE t.id = change.record_id
           AND (t.status = 'posted' OR t.matched_transaction_id IS NOT NULL))`,
       )
-      .bind(stagingRunId),
+      .bind(ownerKey),
     db
       .prepare(
         `DELETE FROM sync_activity_changes WHERE run_id IN (${runs}) AND change_kind = 'pending'`,
       )
-      .bind(stagingRunId),
+      .bind(ownerKey),
     db
       .prepare(
         `UPDATE sync_activity_changes AS change SET snapshot = (
@@ -107,7 +112,7 @@ export function captureStagedActivityAfter(
     ) WHERE run_id IN (${runs}) AND entity_type = 'bank_transaction'
       AND EXISTS (SELECT 1 FROM bank_transactions WHERE id = change.record_id)`,
       )
-      .bind(stagingRunId),
+      .bind(ownerKey),
     db
       .prepare(
         `UPDATE sync_activity_changes AS change SET snapshot = (
@@ -115,7 +120,7 @@ export function captureStagedActivityAfter(
         'invoiceNumber', i.invoice_number, 'amount', i.amount) FROM invoices i WHERE i.id = change.record_id
     ) WHERE run_id IN (${runs}) AND entity_type = 'invoice'`,
       )
-      .bind(stagingRunId),
+      .bind(ownerKey),
     // 永豐那筆已列進報告的集保買賣不重複列為新增。
     db
       .prepare(
@@ -125,7 +130,7 @@ export function captureStagedActivityAfter(
         WHERE investment_transactions.id = sync_activity_changes.record_id
           AND ${REPORTED_DUPLICATE_TDCC_TRADE_SQL})`,
       )
-      .bind(stagingRunId),
+      .bind(ownerKey),
     db
       .prepare(
         `UPDATE sync_activity_changes AS change SET snapshot = (
@@ -135,12 +140,12 @@ export function captureStagedActivityAfter(
       FROM investment_transactions t WHERE t.id = change.record_id
     ) WHERE run_id IN (${runs}) AND entity_type = 'investment_transaction'`,
       )
-      .bind(stagingRunId),
+      .bind(ownerKey),
     db
       .prepare(
         `DELETE FROM sync_activity_changes WHERE run_id IN (${runs}) AND snapshot = '{}'`,
       )
-      .bind(stagingRunId),
+      .bind(ownerKey),
   ];
 }
 

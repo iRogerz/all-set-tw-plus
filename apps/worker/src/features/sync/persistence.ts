@@ -1,3 +1,4 @@
+import { bankReportScope } from "./bank-items";
 import {
   captureStagedActivityBefore,
   captureStagedActivityAfter,
@@ -429,6 +430,8 @@ export async function promoteStagedSyncWrite(
   input: {
     runId: string;
     entityTypes: readonly SyncEntityType[];
+    // undefined 由 staging 推導，null 代表未建立本次報告。
+    bankReportConnector?: ConnectorId | null;
     settingsGuard?: SettingsGuard;
     beforePromoteStatements?: D1PreparedStatement[];
     afterPromoteStatements?: D1PreparedStatement[];
@@ -484,19 +487,29 @@ export async function promoteStagedSyncWrite(
     batchResults = await db.batch([
       ...beforePromoteStatements,
       ...newRecordCountStatements.map(({ statement }) => statement),
-      ...captureStagedActivityBefore(
-        db,
-        input.runId,
-        Object.keys(NEW_RECORD_ENTITIES)
-          .filter((entityType) => entityTypes.has(entityType as SyncEntityType))
-          .map((entityType) => ({
-            entityType,
-            ...ENTITY_CONFIG[entityType as SyncEntityType],
-          })),
-      ),
+      ...(input.bankReportConnector === null
+        ? []
+        : captureStagedActivityBefore(
+            db,
+            input.runId,
+            Object.keys(NEW_RECORD_ENTITIES)
+              .filter((entityType) =>
+                entityTypes.has(entityType as SyncEntityType),
+              )
+              .map((entityType) => ({
+                entityType,
+                ...ENTITY_CONFIG[entityType as SyncEntityType],
+              })),
+          )),
       ...promotionStatements,
       ...(input.afterPromoteStatements ?? []),
-      ...captureStagedActivityAfter(db, input.runId),
+      ...(input.bankReportConnector === null
+        ? []
+        : captureStagedActivityAfter(
+            db,
+            input.runId,
+            input.bankReportConnector,
+          )),
       ...(entityTypes.has("investment_transaction")
         ? removeDuplicateTdccReportActivity(db)
         : []),
@@ -565,8 +578,20 @@ export async function persistStagedSyncWrite(
 
   try {
     await stageSyncWriteRecords(db, runId, input.records);
+    const scope = bankReportScope(db);
+    const ownBankRows =
+      scope &&
+      input.records.length > 0 &&
+      input.records.every(
+        (record) => record.payload.connector_id === scope.connectorId,
+      );
     return await promoteStagedSyncWrite(db, {
       runId,
+      bankReportConnector: ownBankRows
+        ? scope.capture
+          ? scope.connectorId
+          : null
+        : undefined,
       entityTypes: input.records.map((record) => record.entityType),
       settingsGuard: input.settingsGuard,
       beforePromoteStatements: input.beforePromoteStatements,

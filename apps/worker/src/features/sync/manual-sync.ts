@@ -97,8 +97,11 @@ async function runLockedManualSync(
           ? await findLatestRecoverableScheduledBatchId(env.DB, connectorId)
           : null;
       await beginActivityRun(syncEnv.DB, runId, recoveryBatchId, connectorId);
-      const outcome = await runWithBankItems(syncEnv.DB, connectorId, () =>
-        task(syncEnv),
+      const outcome = await runWithBankItems(
+        syncEnv.DB,
+        connectorId,
+        recoveryBatchId,
+        () => task(syncEnv),
       );
       await markManualSyncSuccess(syncEnv.DB, connectorId, scope, runId);
       if (connectorId !== "tdcc" || scope === SYNC_SCOPE_ALL) {

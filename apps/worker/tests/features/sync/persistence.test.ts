@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { unstable_splitSqlQuery } from "wrangler";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { runWithBankItems } from "../../../src/features/sync/bank-items";
+import { beginActivityRun } from "../../../src/features/sync/reports/activity-detail-repository";
 import { createTestD1 } from "../../helpers/d1";
 import { calculateCurrentFinancialSnapshot } from "../../../src/features/sync/reports/repository";
 import {
@@ -170,6 +172,59 @@ describe("同步資料完整性（隔離 D1）", () => {
         "INSERT INTO connector_settings (id, connector_id, encrypted_config, sync_cursor, created_at, updated_at) VALUES ('sinopac', 'sinopac', 'old-config', 'old-cursor', 't', 't')",
       ),
     ]);
+  });
+
+  it("手動同步後補寫排程報告時，授權轉入帳只記一次且不計為新增", async () => {
+    const save = (batch: string | null, status: "posted" | "pending") =>
+      runWithBankItems(db, "sinopac", batch, async () => ({
+        success: true,
+        connectorId: "sinopac",
+        scope: "all",
+        records: 2,
+        cursorUpdated: false,
+        newRecords: await persistStagedSyncWrite(db, {
+          records: [account, transaction(status)],
+        }),
+      }));
+    expect((await save(null, "pending")).newRecords.bankTransactions).toBe(1);
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO scheduled_sync_batches(id,created_at) VALUES ('test-report',?)",
+        )
+        .bind(now),
+      db
+        .prepare(
+          `INSERT INTO sync_jobs(id, connector_id, scope, interval_minutes,next_run_at,locked_by,created_at,updated_at)
+        VALUES ('sinopac:all','sinopac','all',1440,?1,'bank-report-run',?1,?1)
+        ON CONFLICT(connector_id,scope) DO UPDATE SET locked_by='bank-report-run'`,
+        )
+        .bind(now),
+    ]);
+    try {
+      await beginActivityRun(db, "bank-report-run", "test-report", "sinopac");
+      expect(
+        (await save("test-report", "posted")).newRecords.bankTransactions,
+      ).toBe(0);
+      expect(
+        (
+          await db
+            .prepare(
+              `SELECT change_kind, json_extract(snapshot,'$.status') AS status
+        FROM sync_activity_changes c JOIN sync_activity_runs r ON r.id=c.run_id
+        WHERE r.id='bank-report-run' AND r.captured_at IS NOT NULL`,
+            )
+            .all()
+        ).results,
+      ).toEqual([{ change_kind: "posted", status: "posted" }]);
+    } finally {
+      await db.batch([
+        db.prepare("DELETE FROM scheduled_sync_batches WHERE id='test-report'"),
+        db.prepare(
+          "UPDATE sync_jobs SET locked_by=NULL WHERE locked_by='bank-report-run'",
+        ),
+      ]);
+    }
   });
 
   async function taishinSettings() {

@@ -232,6 +232,7 @@ async function runScheduledJob(
         const outcome = await runWithBankItems(
           syncEnv.DB,
           due.connector_id,
+          batchId,
           () => runDueSyncJob(syncEnv, due),
           onSuccess,
         );
