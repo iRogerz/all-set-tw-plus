@@ -1,6 +1,6 @@
 import { investmentFlow } from "@taiwan-fin-hub/shared";
 import {
-  resultStartDay,
+  pendingRanges,
   pendingRevision,
   publishBankResults,
   type BankMatch,
@@ -223,13 +223,13 @@ export async function refreshBankResults(db: D1Database) {
   const state = await pendingRevision(db);
   if (!state) return;
   const { revision } = state;
-  const start = await resultStartDay(
+  const ranges = await pendingRanges(
     db,
-    state.start,
+    state,
     CARD_PAYMENT_POST_LAG_DAYS + CARD_PAYMENT_EARLY_RECEIPT_DAYS,
   );
   const [rows, accounts] = await Promise.all([
-    listVisibleTransactions(db, start),
+    listVisibleTransactions(db, ranges),
     listBankAccounts(db),
   ]);
   const matches: BankMatch[] = [];
@@ -239,7 +239,7 @@ export async function refreshBankResults(db: D1Database) {
     accounts,
     loadPaymentAccountSources(db),
     matches,
-    !start,
+    !ranges,
   );
   const results = computed.map((row) => {
     if (!row.classification)
@@ -250,7 +250,7 @@ export async function refreshBankResults(db: D1Database) {
   await publishBankResults(
     db,
     revision,
-    start,
+    ranges,
     results,
     matches.filter((m) => ids.has(m.id)),
   );
@@ -262,6 +262,26 @@ export async function safelyRefreshBankResults(db: D1Database) {
   } catch {
     console.error("[bank] 無法更新交易計算結果，暫用即時計算");
   }
+}
+
+const WRITE_SETTLE_MS = 3_000;
+
+/** 連續寫入只由最後一次重算；等待期間版號再變動時，交給後面的寫入或 Cron。 */
+export async function refreshBankResultsAfterWrite(
+  db: D1Database,
+  waitForWrites = () =>
+    new Promise<void>((resolve) => setTimeout(resolve, WRITE_SETTLE_MS)),
+) {
+  try {
+    const before = await pendingRevision(db);
+    if (!before) return;
+    await waitForWrites();
+    if ((await pendingRevision(db))?.revision !== before.revision) return;
+  } catch {
+    console.error("[bank] 無法檢查交易計算版號，留待 Cron 補算");
+    return;
+  }
+  await safelyRefreshBankResults(db);
 }
 
 type TransactionWithResult = BankTransactionPageRow & {
@@ -295,7 +315,9 @@ async function presentBankTransactions(
   const rules = loadClassificationRules(db);
   // Page overrides load beside the transfer candidates; only candidates from
   // outside the page need a further round trip.
-  const pageOverrides = loadClassificationOverrides(db, transactions);
+  const pageOverrides = complete
+    ? settle(listClassificationOverrides(db, null))
+    : loadClassificationOverrides(db, transactions);
   const [matching, refundPurchaseCandidates] = await Promise.all([
     loadMatchingContext(
       db,
@@ -329,7 +351,9 @@ async function presentBankTransactions(
         (transaction) => !pageIds.has(transaction.id),
       ),
     ),
-    settle(listAiClassifications(db, [...transactionsById.keys()])),
+    settle(
+      listAiClassifications(db, complete ? null : [...transactionsById.keys()]),
+    ),
     loadLatestPostedDaysForPendingCards(
       db,
       transactionsForClassification,

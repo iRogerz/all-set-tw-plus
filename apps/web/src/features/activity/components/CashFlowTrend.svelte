@@ -157,17 +157,19 @@
             }}
           >
             <span
-              class="absolute inset-x-0 -bottom-10 -top-3 rounded-t-md transition-colors duration-100 {active
-                ? 'bg-steel/8 shadow-[inset_0_-2px_0_var(--color-steel)]'
+              class="absolute inset-x-0 -bottom-10 -top-3 mx-0.5 rounded-xl transition-colors duration-100 {active
+                ? 'bg-steel/10'
                 : 'group-hover:bg-ink/4'}"
             ></span>
             {#each [point.income, point.expense] as value, i}
               <span
-                class="absolute w-[30%] max-w-6 {i === 0
-                  ? 'right-[53%] bg-emerald-700 dark:bg-emerald-400'
-                  : 'left-[53%] bg-coral'} {value < 0
-                  ? 'rounded-b-sm'
-                  : 'rounded-t-sm'}"
+                class="absolute w-[30%] max-w-5 transition-opacity motion-reduce:transition-none {active
+                  ? ''
+                  : 'opacity-50 group-hover:opacity-80'} {i === 0
+                  ? 'right-[calc(50%+1px)] bg-emerald-700 dark:bg-emerald-400'
+                  : 'left-[calc(50%+1px)] bg-coral'} {value < 0
+                  ? 'rounded-b'
+                  : 'rounded-t'}"
                 style:top={Math.min(y(0), y(value)) + "%"}
                 style:height={Math.abs(y(0) - y(value)) + "%"}
               ></span>
@@ -185,7 +187,7 @@
       </div>
       <svg
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 size-full overflow-visible text-blue-700 dark:text-blue-300"
+        class="pointer-events-none absolute inset-0 size-full overflow-visible text-ink"
       >
         {#each series as point, i}
           {#if i > 0}
@@ -232,7 +234,7 @@
           <dt class="flex items-center gap-1.5 text-caption text-subtle">
             {#if i === 2}
               <span
-                class="flex h-0.5 w-4 items-center justify-center bg-current text-blue-700 dark:text-blue-300"
+                class="flex h-0.5 w-4 items-center justify-center bg-current text-ink"
                 ><span class="size-2 rounded-full bg-current"></span></span
               >
             {:else}

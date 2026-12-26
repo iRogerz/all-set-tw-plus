@@ -167,3 +167,44 @@ describe("華南信用卡帳單解析", () => {
     );
   });
 });
+
+describe("華南存款總覽解析", () => {
+  it("頁首的查詢時間不當成帳號", () => {
+    const data = parseHncbData(
+      {
+        depositOverviewHtml: `<table>
+          <tr><td>帳務總覽</td><td>查詢時間</td><td>2026/11/02 23:00:00</td></tr>
+          <tr><td>活儲</td><td>000000001234</td><td>新台幣</td><td>1,000.00</td><td>900.00</td></tr>
+        </table>`,
+      },
+      now,
+    );
+
+    expect(data.bankAccounts.map((item) => item.sourceId)).toEqual([
+      "bank:hncb:000000001234:TWD",
+    ]);
+    expect(data.bankBalanceSnapshots).toEqual([
+      expect.objectContaining({ balance: 1000, availableBalance: 900 }),
+    ]);
+  });
+
+  it("幣別空白且餘額為 0 的帳戶停用，有餘額或幣別明確時照常顯示", () => {
+    const data = parseHncbData(
+      {
+        depositOverviewHtml: `<table>
+          <tr><td>活存</td><td>000000001111</td><td>&nbsp;</td><td>0.00</td><td>0.00</td></tr>
+          <tr><td>活存</td><td>000000002222</td><td>&nbsp;</td><td>50.00</td><td>50.00</td></tr>
+          <tr><td>活儲</td><td>000000003333</td><td>新台幣</td><td>0.00</td><td>0.00</td></tr>
+        </table>`,
+      },
+      now,
+    );
+
+    expect(data.bankAccounts.map((item) => item.inactiveAt)).toEqual([
+      now.toISOString(),
+      undefined,
+      undefined,
+    ]);
+    expect(data.bankBalanceSnapshots).toHaveLength(3);
+  });
+});

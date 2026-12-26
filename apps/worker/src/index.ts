@@ -1,4 +1,7 @@
-import { safelyRefreshBankResults } from "./features/bank/service";
+import {
+  refreshBankResultsAfterWrite,
+  safelyRefreshBankResults,
+} from "./features/bank/service";
 import { activityRoutes } from "./features/activity/route";
 import { bankCalculationRoutes } from "./features/bank/calculation-route";
 import { bankNoteRoutes } from "./features/bank/note-route";
@@ -25,6 +28,7 @@ import {
 } from "./features/sync/scheduling/queue";
 import { accessMiddleware } from "./middleware/access";
 import { safelyKickAiClassification } from "./features/classification/ai-service";
+import { safelyKickRecurringMerchants } from "./features/classification/recurring-merchant-service";
 import { connectorContextMiddleware } from "./middleware/connector-context";
 import type { Env, SyncQueueMessage } from "./platform/env";
 import { honoFactory } from "./platform/hono";
@@ -58,7 +62,7 @@ api.use("*", async (c, next) => {
   } catch {
     // 測試環境未提供 ExecutionContext。
   }
-  executionCtx?.waitUntil(safelyRefreshBankResults(c.env.DB));
+  executionCtx?.waitUntil(refreshBankResultsAfterWrite(c.env.DB));
 });
 api.use("/connectors/:connectorId/*", connectorContextMiddleware);
 
@@ -95,10 +99,15 @@ export default {
     ctx.waitUntil(enqueueScheduledSync(env));
     if (!isDemoMode(env)) ctx.waitUntil(safelyRefreshBankResults(env.DB));
     // Demo deployments never start background work.
-    if (!isDemoMode(env)) ctx.waitUntil(safelyKickAiClassification(env));
+    if (!isDemoMode(env)) {
+      ctx.waitUntil(safelyKickAiClassification(env));
+      ctx.waitUntil(safelyKickRecurringMerchants(env));
+    }
   },
   async queue(batch: MessageBatch<SyncQueueMessage>, env) {
-    await consumeScheduledSyncQueue(batch, env);
-    if (!isDemoMode(env)) await refreshBankResultsAfterQueue(env.DB);
+    const { aiScanContinues } = await consumeScheduledSyncQueue(batch, env);
+    // AI 掃描未結束時會接著處理下一則訊息，完成或暫停後再一併重算。
+    if (!isDemoMode(env) && !aiScanContinues)
+      await refreshBankResultsAfterQueue(env.DB);
   },
 } satisfies ExportedHandler<Env, SyncQueueMessage>;

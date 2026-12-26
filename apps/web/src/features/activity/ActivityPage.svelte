@@ -2,12 +2,14 @@
   import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import ActivityRows from "./components/ActivityRows.svelte";
   import TagFilterSheet from "./components/TagFilterSheet.svelte";
+  import Switch from "@/shared/ui/Switch.svelte";
   import ReportSwitch from "./components/ReportSwitch.svelte";
   import ReportSummary from "./components/ReportSummary.svelte";
   import {
     canUseRecurringSource,
     type CashFlowInclusion,
     buildActivityItems,
+    formatPreciseNumber,
     invoiceRuleSummary,
     STALE_CARD_AUTHORIZATION_MAX_DAYS,
   } from "@taiwan-fin-hub/shared";
@@ -115,6 +117,7 @@
   } from "./model/list";
   import {
     filterActivities,
+    isCountedUnmatchedInvoice,
     type ActivityCategoryFilter,
     type ActivityFlowFilter,
     type ActivitySourceFilter,
@@ -139,7 +142,6 @@
   import {
     formatCurrency,
     formatDate,
-    formatNumber,
     rateMap,
   } from "@/shared/format/financial";
   import {
@@ -229,6 +231,28 @@
   let flow = $state<ActivityFlowFilter>(
     entry === "income" || entry === "expense" ? entry : "all",
   );
+  /** 從月收支摘要開啟的檢查清單，與收支、分類篩選互斥。 */
+  let reviewList = $state<ReviewList | null>(null);
+  const showExcludedKey = "taiwan-fin-hub-activity-show-excluded";
+  /** 月份明細是否一併列出不計入收支的活動，記在此裝置。 */
+  let showExcluded = $state(readShowExcluded());
+  function readShowExcluded() {
+    try {
+      return localStorage.getItem(showExcludedKey) === "true";
+    } catch {
+      return false;
+    }
+  }
+  function setShowExcluded(value: boolean) {
+    showExcluded = value;
+    reviewList = null;
+    try {
+      localStorage.setItem(showExcludedKey, String(showExcluded));
+    } catch {
+      // 無法儲存時只套用於本次開啟。
+    }
+  }
+  type ReviewList = "excluded" | "unmatchedInvoices";
   let source = $state<ActivitySourceFilter>("all");
   let search = $state("");
   type ReportFlow = "income" | "expense";
@@ -384,6 +408,7 @@
     flow: ActivityFlowFilter;
     source: ActivitySourceFilter;
     category: ActivityCategoryFilter | null;
+    reviewList: ReviewList | null;
     scroll: number;
     rootScroll: number;
   } | null = null;
@@ -394,9 +419,11 @@
       flow,
       source,
       category: selectedCategory,
+      reviewList,
       ...(beforeSearch ?? scrollPosition()),
     };
     beforeSearch = undefined;
+    reviewList = null;
     flow = "all";
     source = "all";
     selectedCategory = null;
@@ -420,6 +447,7 @@
       flow = saved.flow;
       source = saved.source;
       selectedCategory = saved.category;
+      reviewList = saved.reviewList;
       if (searchOpen && searchPanel?.contains(document.activeElement)) {
         beforeSearch = saved;
       } else {
@@ -851,6 +879,13 @@
     ];
   }
   const missingMonthlyRates = $derived(missingRates(monthlyCalculatedItems));
+  const excludedMonthlyCount = $derived(
+    monthlyCalculatedItems.filter((item) => item.excludedFromCalculation)
+      .length,
+  );
+  const unmatchedInvoices = $derived(
+    monthlyCalculatedItems.filter(isCountedUnmatchedInvoice),
+  );
   const incomeSlices = $derived(
     buildActivityCategorySlices(monthlyCalculatedItems, "income", rateValues),
   );
@@ -895,6 +930,14 @@
       source,
       search: submittedSearch,
       category: selectedCategory,
+      // 月份明細預設隱藏不計入收支的活動，可用開關或月收支下方的「查看」列出；搜尋已由 API 篩選。
+      cashFlowInclusion:
+        reviewList === "excluded"
+          ? "excluded"
+          : searching || showExcluded
+            ? "all"
+            : "included",
+      unmatchedInvoicesOnly: reviewList === "unmatchedInvoices",
     }),
   );
   const fillingSearchBatch = $derived(
@@ -1179,6 +1222,7 @@
   function chooseFlow(nextFlow: ActivityFlowFilter, clearCategory = true) {
     if (nextFlow !== "all") reportFlow = nextFlow;
     flow = nextFlow;
+    reviewList = null;
     if (clearCategory) selectedCategory = null;
   }
   export function currentPanel() {
@@ -1195,6 +1239,14 @@
     activityView = view;
     // 由長列表中段切換時，讓新頁籤從摘要下方開始閱讀。
     monthlySummary?.scrollIntoView({ block: "nearest" });
+  }
+  function showReviewList(list: ReviewList) {
+    byCategory = false;
+    source = "all";
+    activityView = "list";
+    chooseFlow("all");
+    reviewList = list;
+    void tick().then(() => activityListEl?.scrollIntoView({ block: "start" }));
   }
   function showTransactions(kind: ReportFlow) {
     byCategory = false;
@@ -1244,7 +1296,7 @@
       }
     }
     selectedMonth = month;
-    chooseFlow(flow);
+    chooseFlow(selectedCategory ? "all" : flow);
   }
   function retryActivityData() {
     if (searching && searchResults.isError) void searchResults.refetch();
@@ -1459,7 +1511,7 @@
         </span>
         {#if line.quantity != null}
           <span class="text-xs text-subtle"
-            >{line.quantity} 件{#if line.quantity > 1 && line.unitPrice != null && line.quantity * line.unitPrice === line.amount}
+            >{formatPreciseNumber(line.quantity)} 件{#if line.quantity > 1 && line.unitPrice != null && line.quantity * line.unitPrice === line.amount}
               × {formatCurrency(line.unitPrice)}{/if}</span
           >
         {/if}
@@ -1476,6 +1528,7 @@
         class="min-h-9 min-w-0 px-1 text-caption max-md:rounded-lg max-md:aria-selected:bg-card max-md:aria-selected:text-steel max-md:aria-selected:font-semibold md:text-sm"
         active={source === filter.key}
         onclick={() => {
+          reviewList = null;
           source = filter.key as ActivitySourceFilter;
           switchActivityView("list");
         }}>{filter.label}</TabsTrigger
@@ -1769,6 +1822,18 @@
       <header class="grid min-w-0 gap-3 pb-2 empty:pb-0 md:pb-4">
         {#if searching}
           <h2 class="text-base font-semibold">已載入 {filtered.length} 筆</h2>
+        {:else if reviewList}
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold">
+              {selectedMonthLabel} · {reviewList === "excluded"
+                ? "不計入"
+                : "未配對發票"}
+            </h2>
+            <button
+              class="min-h-9 px-2 text-sm font-semibold text-steel"
+              onclick={() => (reviewList = null)}>清除篩選</button
+            >
+          </div>
         {:else if flow !== "all" && !selectedCategory}
           <div class="flex items-center justify-between">
             <h2 class="font-semibold">
@@ -1793,6 +1858,36 @@
               onclick={clearCategoryFilter}>清除分類</button
             >
           </div>{/if}
+        {#if !searching && !reviewList && (excludedMonthlyCount || showExcluded || unmatchedInvoices.length)}
+          <div
+            class="flex flex-wrap items-center justify-between gap-x-3 text-caption text-subtle"
+          >
+            {#if unmatchedInvoices.length}
+              <button
+                class="min-h-10 text-steel"
+                aria-label="查看未配對發票"
+                onclick={() => showReviewList("unmatchedInvoices")}
+                >未配對發票 {unmatchedInvoices.length} 筆</button
+              >
+            {/if}
+            {#if excludedMonthlyCount || showExcluded}
+              <div class="flex items-center gap-2">
+                {#if excludedMonthlyCount}
+                  <button
+                    class="min-h-10 text-steel"
+                    aria-label="查看不計入收支的活動"
+                    onclick={() => showReviewList("excluded")}
+                    >不計入 {excludedMonthlyCount} 筆</button
+                  >
+                {:else}顯示不計入{/if}
+                <Switch
+                  aria-label="顯示不計入收支的活動"
+                  bind:checked={() => showExcluded, setShowExcluded}
+                />
+              </div>
+            {/if}
+          </div>
+        {/if}
         {#if calculationMutation.isError}<p
             class="text-sm font-medium text-coral"
           >
@@ -2294,10 +2389,10 @@
                       {[
                         trade.side,
                         trade.quantity != null
-                          ? `${formatNumber(trade.quantity)} 股`
+                          ? `${formatPreciseNumber(trade.quantity)} 股`
                           : undefined,
                         trade.price != null
-                          ? `成交價 ${formatNumber(trade.price)}`
+                          ? `成交價 ${formatPreciseNumber(trade.price)}`
                           : undefined,
                         `成交日 ${trade.date}`,
                       ]
@@ -2364,7 +2459,7 @@
                           </p>
                           <p class="mt-1 text-caption text-subtle">
                             {line.quantity != null
-                              ? `${formatNumber(line.quantity)} 件`
+                              ? `${formatPreciseNumber(line.quantity)} 件`
                               : "數量未提供"}{line.unitPrice != null
                               ? ` × ${formatCurrency(line.unitPrice)}`
                               : ""}

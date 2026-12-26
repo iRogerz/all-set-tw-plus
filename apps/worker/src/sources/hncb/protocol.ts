@@ -126,6 +126,12 @@ function parseDepositOverview(html: string, asOfAt: string) {
           ? "savings"
           : "checking",
       currency: parsed.currency,
+      // 沒有辨識出幣別（空白或不在辨識清單內）時無法確認是否為臺幣；沒有餘額就不顯示，之後有餘額會自動恢復。
+      ...(parsed.currencyStr === "" &&
+      parsed.balanceStr !== "" &&
+      parsed.balance === 0
+        ? { inactiveAt: asOfAt }
+        : {}),
       raw: parsed,
     });
 
@@ -146,11 +152,19 @@ function parseDepositOverview(html: string, asOfAt: string) {
   return { accounts, snapshots };
 }
 
+/** 頁首「帳務總覽」列的查詢時間（YYYYMMDDHHmmss），位數與帳號相近，不可當成帳號。 */
+const PAGE_TIMESTAMP_DIGITS =
+  /^20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[01]\d|2[0-3])[0-5]\d[0-5]\d$/;
+
 function parseDepositRow(cells: string[]) {
   if (cells.length < 3) return null;
   const accountCell = cells.find((cell) => {
     const digits = cell.replace(/[^0-9]/g, "");
-    return digits.length >= 10 && digits.length <= 16;
+    return (
+      digits.length >= 10 &&
+      digits.length <= 16 &&
+      !PAGE_TIMESTAMP_DIGITS.test(digits)
+    );
   });
   if (!accountCell) return null;
   const accountNo = accountCell.replace(/[^0-9]/g, "");

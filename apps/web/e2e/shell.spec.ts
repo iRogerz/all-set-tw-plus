@@ -552,6 +552,15 @@ test("excludes a bank transaction from activity calculations and restores it", a
   await expect(page.getByText("另有 1 筆不計入收支")).toHaveCount(0);
   await page.getByRole("tab", { name: "明細", exact: true }).click();
   await page.getByRole("button", { name: "清除分類" }).click();
+  const toggleExcluded = page.getByRole("switch", {
+    name: "顯示不計入收支的活動",
+  });
+  await expect(transaction).toBeHidden();
+  await toggleExcluded.click();
+  await expect(transaction).toBeVisible();
+  await toggleExcluded.click();
+  await expect(transaction).toBeHidden();
+  await page.getByRole("button", { name: "查看不計入收支的活動" }).click();
   await page.getByRole("button", { name: "查看 台新卡費 活動詳情" }).click();
   await page
     .getByRole("checkbox", { name: "恢復 台新卡費 的統計計算" })
