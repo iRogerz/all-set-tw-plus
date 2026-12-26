@@ -726,6 +726,11 @@ test("manually maps, manages, and separates a same-day invoice transaction on mo
   });
 
   await page.goto("/#/activity");
+  const postedRow = page.getByRole("button", {
+    name: "查看 測試飲料店 活動詳情",
+  });
+  await expect(postedRow).toBeVisible();
+  await expect(postedRow).not.toContainText("已入帳");
   await page
     .getByRole("button", { name: "查看 合成發票商店 活動詳情" })
     .click();

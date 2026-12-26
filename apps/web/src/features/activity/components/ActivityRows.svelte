@@ -32,7 +32,11 @@
 
 <div class="ledger-rows">
   {#each items as item (item.source + "-" + item.id)}{@const amount =
-      activityDisplayAmount(item)}{@const time = formatActivityTime(item)}
+      activityDisplayAmount(item)}{@const time =
+      formatActivityTime(item)}{@const status =
+      item.status === "posted" && !(item.invoiceId && item.source !== "invoice")
+        ? null
+        : activityStatusLabel(item)}
     <button
       aria-label={item.matchedInvoiceLines?.length
         ? undefined
@@ -108,18 +112,18 @@
           {#if item.matchedInvoiceLines?.length}<span>活動總額</span>{/if}
           <ActivityAmount {item} rates={rateValues} {exchangeRates} />
         </p>
-        <p
-          class="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 text-[0.8125rem] tabular-nums text-subtle"
-        >
-          {#if time}<span>{time}</span>{/if}
-          <span
-            class={item.status === "pending"
-              ? "font-medium text-amber-700 dark:text-amber-300"
-              : item.invoiceId && item.source !== "invoice"
-                ? "text-steel"
-                : ""}>{activityStatusLabel(item)}</span
+        {#if time || status}<p
+            class="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 text-[0.8125rem] tabular-nums text-subtle"
           >
-        </p>
+            {#if time}<span>{time}</span>{/if}
+            {#if status}<span
+                class={item.status === "pending"
+                  ? "font-medium text-amber-700 dark:text-amber-300"
+                  : item.invoiceId && item.source !== "invoice"
+                    ? "text-steel"
+                    : ""}>{status}</span
+              >{/if}
+          </p>{/if}
       </div>
     </button>{/each}
 </div>
