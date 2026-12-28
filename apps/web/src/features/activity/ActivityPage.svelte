@@ -127,6 +127,7 @@
     activityFlowTotalTwd,
     activityDisplayAmount,
     activityAmountTwd,
+    activityCashFlow,
   } from "./model/chart";
   import {
     deduplicateBankTransactions,
@@ -228,9 +229,8 @@
     classificationCategoriesQuery(() => api),
   );
   const qc = useQueryClient();
-  let flow = $state<ActivityFlowFilter>(
-    entry === "income" || entry === "expense" ? entry : "all",
-  );
+  // 搜尋可同時查詢收支，不影響月份報表的選取狀態。
+  let searchFlow = $state<ActivityFlowFilter>("all");
   /** 從月收支摘要開啟的檢查清單，與收支、分類篩選互斥。 */
   let reviewList = $state<ReviewList | null>(null);
   const showExcludedKey = "taiwan-fin-hub-activity-show-excluded";
@@ -256,9 +256,18 @@
   let source = $state<ActivitySourceFilter>("all");
   let search = $state("");
   type ReportFlow = "income" | "expense";
-  let reportFlow = $state<ReportFlow>(
-    entry === "income" ? "income" : "expense",
-  );
+  const reportFlowKey = "all-set-plus-report-flow";
+  function initialReportFlow(): ReportFlow {
+    if (entry === "income" || entry === "expense") return entry;
+    try {
+      return sessionStorage.getItem(reportFlowKey) === "income"
+        ? "income"
+        : "expense";
+    } catch {
+      return "expense";
+    }
+  }
+  let reportFlow = $state<ReportFlow>(initialReportFlow());
   let byCategory = $state(entry === "list");
   let searchOpen = $state(false);
   let searchPanel = $state<HTMLDivElement>();
@@ -352,7 +361,7 @@
       from: searchDates.from,
       to: searchDates.to,
       source,
-      flow,
+      flow: searchFlow,
       category: searchCategory,
       minAmount,
       maxAmount,
@@ -405,7 +414,6 @@
   let savedMonthly: {
     selectedMonth: string;
     trendEnd: string;
-    flow: ActivityFlowFilter;
     source: ActivitySourceFilter;
     category: ActivityCategoryFilter | null;
     reviewList: ReviewList | null;
@@ -416,7 +424,6 @@
     savedMonthly = {
       selectedMonth,
       trendEnd,
-      flow,
       source,
       category: selectedCategory,
       reviewList,
@@ -424,7 +431,7 @@
     };
     beforeSearch = undefined;
     reviewList = null;
-    flow = "all";
+    searchFlow = "all";
     source = "all";
     selectedCategory = null;
     categorySheet.key = null;
@@ -444,7 +451,7 @@
       savedMonthly = null;
       selectedMonth = saved.selectedMonth;
       trendEnd = saved.trendEnd;
-      flow = saved.flow;
+      searchFlow = "all";
       source = saved.source;
       selectedCategory = saved.category;
       reviewList = saved.reviewList;
@@ -589,7 +596,7 @@
             minAmount,
             maxAmount,
             cashFlowInclusion,
-            flow,
+            flow: searchFlow,
             source,
             category: searchCategory,
             time: searchTime,
@@ -609,7 +616,7 @@
       const state = window.history.state;
       if (state?.activitySearch) {
         if (!searching && !savedMonthly) saveMonthly();
-        flow = state.activitySearch.flow ?? "all";
+        searchFlow = state.activitySearch.flow ?? "all";
         source = state.activitySearch.source ?? "all";
         searchCategory = state.activitySearch.category ?? "";
         selectedMonth = state.activitySearch.month ?? selectedMonth;
@@ -809,6 +816,17 @@
   const hasManualItems = $derived(
     source === "manual" || rawItems.some((item) => item.manual),
   );
+  const sourceOptions = $derived(
+    (
+      [
+        { key: "all", label: "全部" },
+        { key: "bank", label: "銀行" },
+        { key: "card", label: "信用卡" },
+        { key: "invoice", label: "發票" },
+        { key: "manual", label: "手動" },
+      ] as const
+    ).filter((option) => option.key !== "manual" || hasManualItems),
+  );
   const detailItem = $derived(
     rawItems.find((item) => activityKey(item) === detailKey),
   );
@@ -900,11 +918,15 @@
   }
   const missingMonthlyRates = $derived(missingRates(monthlyCalculatedItems));
   const excludedMonthlyCount = $derived(
-    monthlyCalculatedItems.filter((item) => item.excludedFromCalculation)
-      .length,
+    monthlyCalculatedItems.filter(
+      (item) =>
+        item.excludedFromCalculation && activityCashFlow(item) === reportFlow,
+    ).length,
   );
   const unmatchedInvoices = $derived(
-    monthlyCalculatedItems.filter(isCountedUnmatchedInvoice),
+    reportFlow === "expense"
+      ? monthlyCalculatedItems.filter(isCountedUnmatchedInvoice)
+      : [],
   );
   const incomeSlices = $derived(
     buildActivityCategorySlices(monthlyCalculatedItems, "income", rateValues),
@@ -946,7 +968,7 @@
       from: searching ? searchDates.from : undefined,
       to: searching ? searchDates.to : undefined,
       categoryId: searching ? searchCategory : undefined,
-      flow,
+      flow: searching ? searchFlow : reportFlow,
       source,
       search: submittedSearch,
       category: selectedCategory,
@@ -1237,11 +1259,16 @@
     chooseFlow(flow, false);
   }
   function clearCategoryFilter() {
-    chooseFlow("all");
+    selectedCategory = null;
+    reviewList = null;
   }
-  function chooseFlow(nextFlow: ActivityFlowFilter, clearCategory = true) {
-    if (nextFlow !== "all") reportFlow = nextFlow;
-    flow = nextFlow;
+  function chooseFlow(nextFlow: ReportFlow, clearCategory = true) {
+    reportFlow = nextFlow;
+    try {
+      sessionStorage.setItem(reportFlowKey, nextFlow);
+    } catch {
+      // 停用瀏覽器儲存時，仍保留這次頁面內的選擇。
+    }
     reviewList = null;
     if (clearCategory) selectedCategory = null;
   }
@@ -1264,7 +1291,7 @@
     byCategory = false;
     source = "all";
     activityView = "list";
-    chooseFlow("all");
+    selectedCategory = null;
     reviewList = list;
     void tick().then(() => activityListEl?.scrollIntoView({ block: "start" }));
   }
@@ -1274,18 +1301,11 @@
     chooseFlow(kind);
     switchActivityView("list");
   }
-  function selectFlow(kind: ReportFlow) {
-    reportFlow = kind;
-    if (!byCategory && activityView === "list") {
-      chooseFlow(flow === kind && !selectedCategory ? "all" : kind);
-    } else chooseFlow(kind);
-  }
   function changeGrouping(categories: boolean) {
     if (activityView === "list" && byCategory === categories) return;
     byCategory = categories;
     source = "all";
-    // 分類圖預設顯示支出，只有使用者明確選取的收支條件才帶到明細。
-    chooseFlow(categories ? "all" : flow);
+    clearCategoryFilter();
   }
   function chooseRange(from: string, to: string, all: boolean) {
     if (tagView && all) {
@@ -1317,7 +1337,7 @@
       }
     }
     selectedMonth = month;
-    chooseFlow(selectedCategory ? "all" : flow);
+    clearCategoryFilter();
   }
   function retryActivityData() {
     if (searching && searchResults.isError) void searchResults.refetch();
@@ -1541,31 +1561,108 @@
   </div>
 {/snippet}
 
+{#snippet appliedFilters(details: boolean)}
+  {@const chip =
+    "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-steel/10 px-3 text-caption font-medium text-steel active:bg-steel/20"}
+  {#if filterTags.length || (details && (selectedCategory || reviewList || (mobileDetails && (source !== "all" || showExcluded))))}
+    <div
+      role="group"
+      aria-label="已套用條件"
+      class="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain whitespace-nowrap py-1"
+    >
+      {#if details}
+        {#if reviewList}
+          <button
+            class={chip}
+            aria-label="清除篩選"
+            onclick={() => (reviewList = null)}
+          >
+            {reviewList === "excluded" ? "只看不計入" : "未配對發票"}<X
+              size={14}
+            />
+          </button>
+        {:else}
+          {#if mobileDetails && source !== "all"}
+            <button
+              class={chip}
+              aria-label="清除交易來源"
+              onclick={() => (source = "all")}
+            >
+              {sourceOptions.find((o) => o.key === source)?.label}<X
+                size={14}
+              />
+            </button>
+          {/if}
+          {#if mobileDetails && showExcluded}
+            <button
+              class={chip}
+              aria-label="隱藏不計入收支的活動"
+              onclick={() => setShowExcluded(false)}
+              >含不計入<X size={14} /></button
+            >
+          {/if}
+          {#if selectedCategory}
+            <button
+              class={chip}
+              aria-label={"清除分類 " + selectedCategory.category}
+              onclick={clearCategoryFilter}
+            >
+              {selectedCategory.category}<X size={14} />
+            </button>
+          {/if}
+        {/if}
+      {/if}
+      {#if filterTags.length}
+        <span class="shrink-0 text-caption text-subtle"
+          >{filterMode === "include" ? "只看" : "排除"}</span
+        >
+        {#each filterTags as name (name)}
+          <button
+            aria-label={"移除篩選 #" + name}
+            class={chip}
+            onclick={() => (filterTags = filterTags.filter((t) => t !== name))}
+          >
+            #{name}<X size={14} />
+          </button>
+        {/each}
+        {#if filterTags.length > 1}
+          <button
+            class="min-h-9 shrink-0 px-2 text-caption text-subtle"
+            onclick={() => (filterTags = [])}>清空標籤</button
+          >
+        {/if}
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet sources(
   current: ActivitySourceFilter,
   select: (next: ActivitySourceFilter) => void,
 )}
   <TabsList
     aria-label="活動來源"
-    class={`grid h-auto w-full max-md:bg-transparent max-md:p-0 md:w-[22rem] ${hasManualItems ? "grid-cols-5" : "grid-cols-4"}`}
-    >{#each [{ key: "all", label: "全部" }, { key: "bank", label: "銀行" }, { key: "card", label: "信用卡" }, { key: "invoice", label: "發票" }, ...(hasManualItems ? [{ key: "manual", label: "手動" }] : [])] as filter (filter.key)}<TabsTrigger
-        class="min-h-9 min-w-0 px-1 text-caption max-md:rounded-lg max-md:aria-selected:bg-card max-md:aria-selected:text-steel max-md:aria-selected:font-semibold md:text-sm"
-        active={current === filter.key}
-        onclick={() => select(filter.key as ActivitySourceFilter)}
-        >{filter.label}</TabsTrigger
-      >{/each}</TabsList
+    class={`grid h-auto w-full gap-1 rounded-xl bg-ink/[0.07] p-1 md:w-[22rem] ${hasManualItems ? "grid-cols-5" : "grid-cols-4"}`}
   >
+    {#each sourceOptions as option (option.key)}
+      <TabsTrigger
+        class="min-h-10 min-w-0 rounded-lg px-0.5 text-caption text-subtle transition-colors aria-selected:bg-steel-solid aria-selected:font-semibold aria-selected:text-white aria-selected:shadow-sm md:text-sm"
+        active={current === option.key}
+        onclick={() => select(option.key)}>{option.label}</TabsTrigger
+      >
+    {/each}
+  </TabsList>
 {/snippet}
 
 {#if !searching && activityView === "list" && !subpageOpen && !detailKey && !categorySheet.key}
   <ManualEntry
     {api}
     categories={categoryOptions}
-    onSaved={(date) => {
+    onSaved={(date, kind) => {
       filterTags = [];
       source = "all";
       byCategory = false;
-      chooseFlow("all");
+      chooseFlow(kind);
       chooseMonth(date.slice(0, 7));
     }}
   />
@@ -1640,7 +1737,7 @@
         bind:from={searchFrom}
         bind:to={searchTo}
         bind:source
-        bind:flow
+        bind:flow={searchFlow}
         bind:category={searchCategory}
         bind:cashFlowInclusion
         {amountLabel}
@@ -1820,25 +1917,8 @@
             }
           }}
         />
-        {#if filterTags.length}
-          <div
-            class="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-steel"
-          >
-            <span>{filterMode === "include" ? "只看" : "排除"}</span>
-            {#each filterTags as name (name)}
-              <button
-                aria-label={"移除篩選 #" + name}
-                class="max-w-full break-all rounded-full bg-steel/10 px-3 py-2 font-medium"
-                onclick={() =>
-                  (filterTags = filterTags.filter((t) => t !== name))}
-                >#{name} ×</button
-              >
-            {/each}
-            {#if filterTags.length > 1}<button
-                class="min-h-10 px-2 text-subtle"
-                onclick={() => (filterTags = [])}>清除全部</button
-              >{/if}
-          </div>
+        {#if byCategory || activityView === "analysis"}
+          {@render appliedFilters(false)}
         {/if}
         <ReportSummary
           analysis={activityView === "analysis"}
@@ -1847,11 +1927,11 @@
             : selectedMonth === initialSelectedMonth
               ? "本月"
               : selectedMonthLabel}
-          active={byCategory ? reportFlow : flow}
+          active={reportFlow}
           {incomeTotal}
           {expenseTotal}
           {activitySummaryIncomplete}
-          onSelect={activityView === "analysis" ? showTransactions : selectFlow}
+          onSelect={activityView === "analysis" ? showTransactions : chooseFlow}
         />
       {/if}
     </section>
@@ -1911,42 +1991,9 @@
       <header class="grid min-w-0 gap-3 pb-2 md:pb-4 empty:pb-0 md:empty:pb-0">
         {#if searching}
           <h2 class="text-base font-semibold">已載入 {filtered.length} 筆</h2>
-        {:else if reviewList}
-          <div class="flex items-center justify-between">
-            <h2 class="font-semibold">
-              {selectedMonthLabel} · {reviewList === "excluded"
-                ? "不計入"
-                : "未配對發票"}
-            </h2>
-            <button
-              class="min-h-9 px-2 text-sm font-semibold text-steel"
-              onclick={() => (reviewList = null)}>清除篩選</button
-            >
-          </div>
-        {:else if flow !== "all" && !selectedCategory}
-          <div class="flex items-center justify-between">
-            <h2 class="font-semibold">
-              {selectedMonthLabel} · {flow === "income" ? "收入" : "支出"}
-            </h2>
-            <button
-              class="min-h-9 px-2 text-sm font-semibold text-steel"
-              onclick={clearCategoryFilter}>清除篩選</button
-            >
-          </div>
+        {:else if !byCategory && activityView === "list"}
+          {@render appliedFilters(true)}
         {/if}
-        {#if selectedCategory}<div
-            class="flex items-center justify-between border-y border-ink/8 py-2 text-sm"
-          >
-            <span
-              ><strong>{selectedCategory.category}</strong> · {selectedCategory.flow ===
-              "income"
-                ? "收入"
-                : "支出"}</span
-            ><button
-              class="min-h-8 px-2 text-caption font-semibold text-steel"
-              onclick={clearCategoryFilter}>清除分類</button
-            >
-          </div>{/if}
         {#if isDesktop.current && !searching && !reviewList && (excludedMonthlyCount || showExcluded || unmatchedInvoices.length)}
           <div
             class="flex flex-wrap items-center justify-between gap-x-3 text-caption text-subtle"
@@ -2223,7 +2270,7 @@
                 second="支出"
                 selectedSecond={reportFlow === "expense"}
                 onChange={(expense) =>
-                  selectFlow(expense ? "expense" : "income")}
+                  chooseFlow(expense ? "expense" : "income")}
               />
             {/if}
             <ReportCategoryChart

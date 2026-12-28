@@ -188,7 +188,7 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await page.getByRole("button", { name: "顯示金額" }).click();
   await summary.getByRole("button", { name: /餐飲/ }).click();
   await expect(list.getByText("測試消費", { exact: true })).toBeVisible();
-  await expect(list.getByText("清除分類")).toBeVisible();
+  await expect(list.getByRole("button", { name: /清除分類/ })).toBeVisible();
   await page.goBack();
   for (const [label, shown, hidden] of [
     ["收入", "測試薪資", "測試消費"],
@@ -274,8 +274,23 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   await expect(
     page.getByRole("button", { name: "2026 年 3 月" }),
   ).toBeVisible();
-  await expect(list.getByText("下月薪資", { exact: true })).toBeVisible();
+  await expect(list.getByText("下月薪資", { exact: true })).toHaveCount(0);
   await expect(list.getByText("下月消費", { exact: true })).toBeVisible();
+  const income = filter.getByRole("button", { name: /收入/ });
+  await income.click();
+  await income.click();
+  await expect(list.getByText("下月消費", { exact: true })).toHaveCount(0);
+  await expect(list.getByText("下月薪資", { exact: true })).toBeVisible();
+  await nav.getByRole("button", { name: "首頁", exact: true }).click();
+  await expect(summary).toBeVisible();
+  await nav.getByRole("button", { name: "明細", exact: true }).click();
+  await expect(income).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByRole("group", { name: "收支表顯示方式" })
+    .getByText("明細", { exact: true })
+    .click();
+  await expect(list.getByText("下月薪資", { exact: true })).toBeVisible();
+  await expect(list.getByText("下月消費", { exact: true })).toHaveCount(0);
   await expect(list.getByText("測試消費", { exact: true })).toHaveCount(0);
 });
 

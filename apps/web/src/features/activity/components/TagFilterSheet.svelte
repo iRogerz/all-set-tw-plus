@@ -64,15 +64,21 @@
       <div class="min-h-0 overflow-y-auto overscroll-contain grid gap-3">
         {#if details}
           {@render details()}
-          <h3 class="text-sm font-semibold">標籤</h3>
         {/if}
-        <ReportSwitch
-          label="標籤篩選方式"
-          first="只看所選"
-          second="排除所選"
-          selectedSecond={exclude}
-          onChange={(v) => (exclude = v)}
-        />
+        <div
+          class={details
+            ? "grid grid-cols-[auto_minmax(0,1fr)] gap-4 items-center"
+            : ""}
+        >
+          {#if details}<h3 class="text-sm font-semibold">標籤</h3>{/if}
+          <ReportSwitch
+            label="標籤篩選方式"
+            first="只看所選"
+            second="排除所選"
+            selectedSecond={exclude}
+            onChange={(v) => (exclude = v)}
+          />
+        </div>
         <Dialog.Description class="text-caption text-subtle"
           >符合任一所選標籤即套用。依交易日期統計，不含標籤獨立支出。</Dialog.Description
         >

@@ -20,7 +20,7 @@
   }: {
     api: ApiClient;
     categories: { id: string; label: string }[];
-    onSaved: (date: string) => void;
+    onSaved: (date: string, flow: "income" | "expense") => void;
   } = $props();
   const qc = useQueryClient();
   let open = $state(false),
@@ -74,7 +74,10 @@
         ].map((queryKey) => qc.invalidateQueries({ queryKey })),
       );
       open = false;
-      onSaved(date);
+      onSaved(
+        date,
+        type === "income" || type === "transfer_in" ? "income" : "expense",
+      );
     } catch {
       failed = true;
     } finally {
