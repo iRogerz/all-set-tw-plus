@@ -24,6 +24,11 @@ import {
   FirstbankConnectionError,
 } from "./connector";
 import {
+  alignStoredFirstbankCardTransactionIds,
+  consolidateFirstbankCreditAccounts,
+  firstbankCardId,
+} from "./repository";
+import {
   updateConnectorEncryptedConfig,
   connectorStateStatement,
   linkCanonicalBankAccountsStatement,
@@ -191,15 +196,20 @@ export async function syncFirstbank(
       ),
     );
   }
-  const prepared = shouldWriteItem("credit")
-    ? await prepareUnbilledCardWrite(env.DB, connectorId, records, {
-        sourcePattern: "firstbank:card:tx:%",
-        cardId: (row) =>
-          row.source_id.startsWith("firstbank:card:tx:")
-            ? row.account_id.match(/:credit:firstbank:(\d{4})$/)?.[1]
-            : undefined,
-        mergeAcrossIds: result.cardUnbilledComplete === true,
-      })
+  // 信用卡停用、無卡或查詢失敗時，也不能遷移舊卡帳務。
+  const writeCredit = shouldWriteItem("credit");
+  if (writeCredit) await consolidateFirstbankCreditAccounts(env.DB, now);
+  const prepared = writeCredit
+    ? await prepareUnbilledCardWrite(
+        env.DB,
+        connectorId,
+        await alignStoredFirstbankCardTransactionIds(env.DB, records),
+        {
+          sourcePattern: "firstbank:card:tx:%",
+          cardId: firstbankCardId,
+          mergeAcrossIds: result.cardUnbilledComplete === true,
+        },
+      )
     : { records, afterPromoteStatements: [] };
   const newRecords = await persistStagedSyncWrite(env.DB, {
     records: prepared.records,
