@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Split, Plus, X, ChevronRight } from "@lucide/svelte";
+  import { Split, Plus, X, ChevronRight, ChevronDown } from "@lucide/svelte";
   import {
     validParts,
     type ActivityItem,
@@ -92,34 +92,20 @@
       {#each rows as row, i}
         {@const last = i === rows.length - 1}
         <div class="grid min-w-0 gap-2 rounded-xl bg-steel/5 p-3">
-          <div class="flex items-center gap-2 text-sm font-semibold">
-            <CategoryIcon categoryId={row.categoryId} />{last
-              ? "原始明細 · 餘額"
-              : "分項 " + (i + 1)}
-            {#if !last && rows.length > 2}<button
-                class="ml-auto grid size-11 place-items-center"
-                aria-label={"移除分項 " + (i + 1)}
-                onclick={() => rows.splice(i, 1)}><X size={18} /></button
-              >{/if}
-          </div>
-          <input
-            aria-label={"名稱 " + (i + 1)}
-            maxlength="200"
-            bind:value={row.title}
-          />
-          <div class="grid grid-cols-2 items-center gap-2">
-            <select aria-label={"分類 " + (i + 1)} bind:value={row.categoryId}>
-              {#each categories.filter((c) => !["investment", "transfer"].includes(c.id)) as c}<option
-                  value={c.id}>{c.label}</option
-                >{/each}
-            </select>
-            {#if last}<strong
-                class="text-right tabular-nums"
+          <div class="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <span class="shrink-0"
+              >{last ? "原始明細 · 餘額" : "分項 " + (i + 1)}</span
+            >
+            {#if last}
+              <strong
+                class="ml-auto min-w-0 break-all text-right text-base tabular-nums"
                 class:text-coral={remaining <= 0}
                 aria-live="polite">${remaining.toLocaleString()}</strong
               >
-            {:else}<input
+            {:else}
+              <input
                 type="number"
+                class="ml-auto max-w-44 tabular-nums"
                 min="1"
                 step="1"
                 inputmode="numeric"
@@ -127,7 +113,35 @@
                 placeholder="金額"
                 value={row.amount || ""}
                 oninput={(e) => (row.amount = Number(e.currentTarget.value))}
-              />{/if}
+              />
+              {#if rows.length > 2}
+                <button
+                  class="grid size-11 shrink-0 place-items-center text-subtle"
+                  aria-label={"移除分項 " + (i + 1)}
+                  onclick={() => rows.splice(i, 1)}><X size={18} /></button
+                >
+              {/if}
+            {/if}
+          </div>
+          <input
+            aria-label={"名稱 " + (i + 1)}
+            maxlength="200"
+            bind:value={row.title}
+          />
+          <div class="relative min-w-0">
+            <span
+              class="pointer-events-none absolute inset-y-0 left-2 flex items-center"
+              ><CategoryIcon categoryId={row.categoryId} /></span
+            >
+            <select aria-label={"分類 " + (i + 1)} bind:value={row.categoryId}>
+              {#each categories.filter((c) => !["investment", "transfer"].includes(c.id)) as c}
+                <option value={c.id}>{c.label}</option>
+              {/each}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-subtle"
+            />
           </div>
           <input
             aria-label={"分項備註 " + (i + 1)}
@@ -184,6 +198,13 @@
     border-radius: 8px;
     padding: 0 10px;
     font-size: 16px;
+  }
+  select {
+    appearance: none;
+    min-height: 48px;
+    padding-inline: 48px 36px;
+    text-overflow: ellipsis;
+    border: 1px solid color-mix(in srgb, var(--color-steel) 25%, transparent);
   }
   input[type="number"] {
     text-align: right;

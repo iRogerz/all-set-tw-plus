@@ -16,7 +16,7 @@
     details,
     resetDetails,
   }: {
-    details?: Snippet;
+    details?: Snippet<[string[], boolean]>;
     resetDetails?: () => void;
     open: boolean;
     names: string[];
@@ -63,7 +63,7 @@
       </div>
       <div class="min-h-0 overflow-y-auto overscroll-contain grid gap-3">
         {#if details}
-          {@render details()}
+          {@render details(draft, exclude)}
         {/if}
         <div
           class={details

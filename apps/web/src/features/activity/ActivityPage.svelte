@@ -834,23 +834,22 @@
     activityView === "analysis" && analysisMode === "標籤" && !searching,
   );
   let filterPanel = $state(false);
-  const mobileDetails = $derived(
-    !isDesktop.current && activityView === "list" && !byCategory && !searching,
+  const mobileReport = $derived(
+    !isDesktop.current && activityView === "list" && !searching,
   );
   let draftSource = $state<ActivitySourceFilter>("all");
   let draftReview = $state<ReviewList | null>(null);
   let draftShowExcluded = $state(false);
   export function filterLabel() {
-    return mobileDetails ? "篩選明細" : "篩選標籤";
+    return mobileReport ? "篩選明細" : "篩選標籤";
   }
   export function tagFilterCount() {
     return searching || tagView || investmentView
       ? null
       : filterTags.length +
-          (mobileDetails
-            ? reviewList
-              ? 1
-              : Number(source !== "all") + Number(showExcluded)
+          (mobileReport
+            ? Number(source !== "all") +
+              Number(!!reviewList || (!byCategory && showExcluded))
             : 0);
   }
   export function openTagFilter() {
@@ -880,14 +879,36 @@
   const cashFlowMonths = $derived(
     recentMonthKeys(6, new Date(`${trendEnd}-15T12:00:00+08:00`)),
   );
-  const reportItems = $derived(
-    filterTags.length && !searching && !investmentView && !tagView
-      ? rawItems.filter(
-          (t) =>
-            tagsOf(t.note).some((v) => filterTags.includes(v)) ===
-            (filterMode === "include"),
+  function applyReportFilters(
+    items: ActivityItem[],
+    selectedSource: ActivitySourceFilter,
+    tags: string[],
+    exclude: boolean,
+  ) {
+    const byTag = tags.length
+      ? items.filter(
+          (t) => tagsOf(t.note).some((v) => tags.includes(v)) !== exclude,
         )
-      : rawItems,
+      : items;
+    return selectedSource === "all"
+      ? byTag
+      : filterActivities(byTag, {
+          source: selectedSource,
+          flow: "all",
+          category: null,
+          search: "",
+          month: "",
+        });
+  }
+  const reportItems = $derived(
+    searching || investmentView || tagView
+      ? rawItems
+      : applyReportFilters(
+          rawItems,
+          activityView === "list" ? source : "all",
+          filterTags,
+          filterMode === "exclude",
+        ),
   );
   function inPeriod(t: ActivityItem) {
     const m = activityDateKey(t).slice(0, 7);
@@ -969,7 +990,7 @@
       to: searching ? searchDates.to : undefined,
       categoryId: searching ? searchCategory : undefined,
       flow: searching ? searchFlow : reportFlow,
-      source,
+      source: searching ? source : "all",
       search: submittedSearch,
       category: selectedCategory,
       // 月份明細預設隱藏不計入收支的活動，可在明細篩選切換或單獨查看；搜尋已由 API 篩選。
@@ -1246,7 +1267,7 @@
   }
   function chooseCategory(flow: "income" | "expense", category: string) {
     byCategory = false;
-    source = "all";
+    if (activityView === "analysis") source = "all";
     switchActivityView("list");
     if (
       selectedCategory?.flow === flow &&
@@ -1289,7 +1310,6 @@
   }
   function showReviewList(list: ReviewList) {
     byCategory = false;
-    source = "all";
     activityView = "list";
     selectedCategory = null;
     reviewList = list;
@@ -1304,7 +1324,6 @@
   function changeGrouping(categories: boolean) {
     if (activityView === "list" && byCategory === categories) return;
     byCategory = categories;
-    source = "all";
     clearCategoryFilter();
   }
   function chooseRange(from: string, to: string, all: boolean) {
@@ -1564,13 +1583,22 @@
 {#snippet appliedFilters(details: boolean)}
   {@const chip =
     "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-steel/10 px-3 text-caption font-medium text-steel active:bg-steel/20"}
-  {#if filterTags.length || (details && (selectedCategory || reviewList || (mobileDetails && (source !== "all" || showExcluded))))}
+  {#if filterTags.length || (details && (selectedCategory || reviewList || (mobileReport && (source !== "all" || (!byCategory && showExcluded)))))}
     <div
       role="group"
       aria-label="已套用條件"
       class="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain whitespace-nowrap py-1"
     >
       {#if details}
+        {#if mobileReport && source !== "all"}
+          <button
+            class={chip}
+            aria-label="清除交易來源"
+            onclick={() => (source = "all")}
+          >
+            {sourceOptions.find((o) => o.key === source)?.label}<X size={14} />
+          </button>
+        {/if}
         {#if reviewList}
           <button
             class={chip}
@@ -1582,18 +1610,7 @@
             />
           </button>
         {:else}
-          {#if mobileDetails && source !== "all"}
-            <button
-              class={chip}
-              aria-label="清除交易來源"
-              onclick={() => (source = "all")}
-            >
-              {sourceOptions.find((o) => o.key === source)?.label}<X
-                size={14}
-              />
-            </button>
-          {/if}
-          {#if mobileDetails && showExcluded}
+          {#if mobileReport && !byCategory && showExcluded}
             <button
               class={chip}
               aria-label="隱藏不計入收支的活動"
@@ -1842,7 +1859,21 @@
         </div>
       {/if}
       {#if !tagView && !investmentView}
-        {#snippet details()}
+        {#snippet details(tags: string[], exclude: boolean)}
+          {@const preview = applyReportFilters(
+            rawItems.filter(
+              (t) => inPeriod(t) && activityCashFlow(t) === reportFlow,
+            ),
+            draftSource,
+            tags,
+            exclude,
+          )}
+          {@const excludedCount = preview.filter(
+            (t) => t.excludedFromCalculation,
+          ).length}
+          {@const unmatchedCount = preview.filter(
+            isCountedUnmatchedInvoice,
+          ).length}
           <section class="grid gap-2 border-b border-ink/10 pb-3">
             <h3 class="text-sm font-semibold">交易來源</h3>
             {@render sources(draftSource, (next) => {
@@ -1852,7 +1883,7 @@
             <div
               class="flex min-h-11 items-center justify-between gap-2 text-sm"
             >
-              <span>顯示不計入收支的活動</span>
+              <span>明細顯示不計入收支的活動</span>
               <Switch
                 aria-label="顯示不計入收支的活動"
                 bind:checked={
@@ -1864,19 +1895,19 @@
                 }
               />
             </div>
-            {#if excludedMonthlyCount || unmatchedInvoices.length || draftReview}
+            {#if byCategory}<p class="text-caption text-subtle">
+                查看不計入或未配對交易時，會切換到明細。
+              </p>{/if}
+            {#if excludedCount || unmatchedCount || draftReview}
               <div class="flex flex-wrap gap-2">
                 {#each ["excluded", "unmatchedInvoices"] as const as option}
                   {@const count =
-                    option === "excluded"
-                      ? excludedMonthlyCount
-                      : unmatchedInvoices.length}
+                    option === "excluded" ? excludedCount : unmatchedCount}
                   {#if count || draftReview === option}
                     <button
                       class="min-h-10 rounded-xl bg-paper px-3 text-caption text-subtle aria-pressed:bg-steel/10 aria-pressed:font-semibold aria-pressed:text-steel"
                       aria-pressed={draftReview === option}
                       onclick={() => {
-                        draftSource = "all";
                         draftReview = draftReview === option ? null : option;
                       }}
                     >
@@ -1890,7 +1921,7 @@
           </section>
         {/snippet}
         <TagFilterSheet
-          details={mobileDetails ? details : undefined}
+          details={mobileReport ? details : undefined}
           resetDetails={() => {
             draftSource = "all";
             draftShowExcluded = false;
@@ -1906,19 +1937,21 @@
           apply={(mode, tags) => {
             filterMode = mode;
             filterTags = tags;
-            if (mobileDetails) {
+            if (mobileReport) {
+              const openExcludedDetails = !showExcluded && draftShowExcluded;
               if (showExcluded !== draftShowExcluded)
                 setShowExcluded(draftShowExcluded);
+              source = draftSource;
               if (draftReview) showReviewList(draftReview);
               else {
                 reviewList = null;
-                source = draftSource;
+                if (byCategory && openExcludedDetails) byCategory = false;
               }
             }
           }}
         />
         {#if byCategory || activityView === "analysis"}
-          {@render appliedFilters(false)}
+          {@render appliedFilters(activityView === "list")}
         {/if}
         <ReportSummary
           analysis={activityView === "analysis"}
@@ -1967,7 +2000,7 @@
           selectedSecond={!byCategory}
           onChange={(detail) => changeGrouping(!detail)}
         />
-        {#if !byCategory && isDesktop.current}
+        {#if isDesktop.current}
           {@render sources(source, (next) => {
             reviewList = null;
             source = next;
@@ -2340,6 +2373,7 @@
         {sourceLabel}
         onClose={categorySheet.close}
         onFilter={() => {
+          if (activityView === "analysis") source = "all";
           activityView = "list";
           categorySheet.applyFilter();
         }}

@@ -1986,6 +1986,7 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
   ].map((note, i) => ({
     id: "row" + i,
     accountId: "example",
+    accountType: i === 1 ? "credit" : "savings",
     connectorId: "manual",
     sourceId: "row" + i,
     postedDate: "2026-10-12",
@@ -2056,11 +2057,37 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
     .getByRole("navigation", { name: "主要導覽" })
     .getByText("明細", { exact: true })
     .click();
-  await expect(open).toBeVisible();
+  const reportFilter = page.getByRole("button", { name: "篩選明細" });
+  await expect(reportFilter).toBeVisible();
   await expect(
     page.getByRole("button", { name: /餐飲 100.0% NT\$50/ }),
   ).toBeVisible();
   await page.getByLabel("移除篩選 #專案").click();
+  await expect(
+    page.getByRole("button", { name: /餐飲 100.0% NT\$250/ }),
+  ).toBeVisible();
+  await reportFilter.click();
+  const reportSheet = page.getByRole("dialog", { name: "篩選明細" });
+  await reportSheet.getByRole("tab", { name: "信用卡" }).click();
+  await reportSheet.getByRole("button", { name: "套用" }).click();
+  const cardCategory = page.getByRole("button", {
+    name: /餐飲 100.0% NT\$200/,
+  });
+  await cardCategory.click();
+  const categoryDialog = page.getByRole("dialog", { name: "餐飲" });
+  await expect(
+    categoryDialog.getByText("消費1", { exact: true }),
+  ).toBeVisible();
+  await categoryDialog.getByRole("button", { name: "在列表中篩選" }).click();
+  const list = page.getByRole("region", { name: "活動列表" });
+  await expect(list.getByText("消費1", { exact: true })).toBeVisible();
+  await expect(list.getByText("消費2", { exact: true })).toHaveCount(0);
+  await page
+    .getByRole("group", { name: "收支表顯示方式" })
+    .getByText("分類", { exact: true })
+    .click();
+  await expect(cardCategory).toBeVisible();
+  await page.getByLabel("清除交易來源").click();
   await expect(
     page.getByRole("button", { name: /餐飲 100.0% NT\$250/ }),
   ).toBeVisible();
