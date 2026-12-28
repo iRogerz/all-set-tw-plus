@@ -183,6 +183,7 @@
 
   let activityPage = $state<{
     toggleSearch: () => void;
+    filterLabel: () => string;
     tagFilterCount: () => number | null;
     openTagFilter: () => void;
     searchVisible: () => boolean;
@@ -700,7 +701,7 @@
               >
               {#if activityPage?.tagFilterCount() != null}
                 <button
-                  aria-label="篩選標籤"
+                  aria-label={activityPage.filterLabel()}
                   aria-haspopup="dialog"
                   class="relative grid size-10 place-items-center rounded-full text-steel hover:bg-steel/10"
                   onclick={() => activityPage?.openTagFilter()}

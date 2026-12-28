@@ -2089,6 +2089,26 @@ test("分類內容短時不捲動，長明細可捲離日期並保留切換列",
     )
     .toBeLessThanOrEqual(1);
   await tabs.getByText("明細", { exact: true }).click();
+  await expect(page.getByText("清除篩選")).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "活動來源" })).toHaveCount(0);
+  const openFilters = page.getByRole("button", { name: "篩選明細" });
+  const filters = page.getByRole("dialog", { name: "篩選明細" });
+  await openFilters.click();
+  await filters.getByRole("tab", { name: "信用卡" }).click();
+  await filters.getByLabel("關閉明細篩選").click();
+  await openFilters.click();
+  await expect(filters.getByRole("tab", { name: "全部" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await filters.getByRole("tab", { name: "信用卡" }).click();
+  await filters.getByRole("button", { name: "套用" }).click();
+  await expect(
+    page.getByRole("button", { name: /查看 消費\d+ 活動詳情/ }),
+  ).toHaveCount(0);
+  await openFilters.click();
+  await filters.getByText("清空").click();
+  await filters.getByRole("button", { name: "套用" }).click();
   await page
     .getByRole("region", { name: "活動列表" })
     .getByRole("button", { name: /查看 消費\d+ 活動詳情/ })

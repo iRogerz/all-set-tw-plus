@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { Dialog } from "bits-ui";
   import { Check, X } from "@lucide/svelte";
   import ReportSwitch from "./ReportSwitch.svelte";
@@ -12,7 +13,11 @@
     mode,
     selected,
     apply,
+    details,
+    resetDetails,
   }: {
+    details?: Snippet;
+    resetDetails?: () => void;
     open: boolean;
     names: string[];
     loading: boolean;
@@ -47,76 +52,90 @@
     >
       <div class="mx-auto h-1 w-10 shrink-0 rounded-full bg-ink/15"></div>
       <div class="flex items-center justify-between">
-        <Dialog.Title class="text-lg font-semibold">篩選標籤</Dialog.Title>
+        <Dialog.Title class="text-lg font-semibold"
+          >{details ? "篩選明細" : "篩選標籤"}</Dialog.Title
+        >
         <Dialog.Close
-          aria-label="關閉標籤篩選"
+          aria-label={details ? "關閉明細篩選" : "關閉標籤篩選"}
           class="grid size-11 place-items-center text-subtle"
           ><X size={20} /></Dialog.Close
         >
       </div>
-      <ReportSwitch
-        label="標籤篩選方式"
-        first="只看所選"
-        second="排除所選"
-        selectedSecond={exclude}
-        onChange={(v) => (exclude = v)}
-      />
-      <Dialog.Description class="text-caption text-subtle"
-        >符合任一所選標籤即套用。依交易日期統計，不含標籤獨立支出。</Dialog.Description
-      >
-      {#if names.length > 8}
-        <input
-          type="search"
-          aria-label="搜尋標籤"
-          placeholder="搜尋標籤"
-          class="min-h-11 w-full rounded-xl bg-paper px-3"
-          bind:value={query}
-        />
-      {/if}
-      <div class="min-h-0 overflow-y-auto overscroll-contain">
-        {#if failed}
-          <button class="min-h-11 text-coral" onclick={retry}
-            >載入標籤失敗，點此重試</button
-          >
-        {:else if loading}
-          <p role="status" class="py-3 text-sm text-subtle">讀取中…</p>
-        {:else}
-          {#each matches as name (name)}
-            {@const active = draft.includes(name)}
-            <button
-              class="flex min-h-12 w-full items-center justify-between gap-2 border-b border-ink/5 py-2 text-left text-sm aria-pressed:font-semibold aria-pressed:text-steel"
-              aria-pressed={active}
-              onclick={() =>
-                (draft = active
-                  ? draft.filter((v) => v !== name)
-                  : [...draft, name])}
-            >
-              <span class="break-all">#{name}</span>
-              <span
-                class="grid size-5 shrink-0 place-items-center rounded-md {active
-                  ? 'bg-steel-solid text-white'
-                  : 'border border-ink/25'}"
-                >{#if active}<Check size={15} />{/if}</span
-              >
-            </button>
-          {:else}<p class="py-3 text-sm text-subtle">
-              {names.length
-                ? "找不到符合的標籤"
-                : "尚無標籤，可從交易明細新增。"}
-            </p>{/each}
+      <div class="min-h-0 overflow-y-auto overscroll-contain grid gap-3">
+        {#if details}
+          {@render details()}
+          <h3 class="text-sm font-semibold">標籤</h3>
         {/if}
+        <ReportSwitch
+          label="標籤篩選方式"
+          first="只看所選"
+          second="排除所選"
+          selectedSecond={exclude}
+          onChange={(v) => (exclude = v)}
+        />
+        <Dialog.Description class="text-caption text-subtle"
+          >符合任一所選標籤即套用。依交易日期統計，不含標籤獨立支出。</Dialog.Description
+        >
+        {#if names.length > 8}
+          <input
+            type="search"
+            aria-label="搜尋標籤"
+            placeholder="搜尋標籤"
+            class="min-h-11 w-full rounded-xl bg-paper px-3"
+            bind:value={query}
+          />
+        {/if}
+        <div>
+          {#if failed}
+            <button class="min-h-11 text-coral" onclick={retry}
+              >載入標籤失敗，點此重試</button
+            >
+          {:else if loading}
+            <p role="status" class="py-3 text-sm text-subtle">讀取中…</p>
+          {:else}
+            {#each matches as name (name)}
+              {@const active = draft.includes(name)}
+              <button
+                class="flex min-h-12 w-full items-center justify-between gap-2 border-b border-ink/5 py-2 text-left text-sm aria-pressed:font-semibold aria-pressed:text-steel"
+                aria-pressed={active}
+                onclick={() =>
+                  (draft = active
+                    ? draft.filter((v) => v !== name)
+                    : [...draft, name])}
+              >
+                <span class="break-all">#{name}</span>
+                <span
+                  class="grid size-5 shrink-0 place-items-center rounded-md {active
+                    ? 'bg-steel-solid text-white'
+                    : 'border border-ink/25'}"
+                  >{#if active}<Check size={15} />{/if}</span
+                >
+              </button>
+            {:else}<p class="py-3 text-sm text-subtle">
+                {names.length
+                  ? "找不到符合的標籤"
+                  : "尚無標籤，可從交易明細新增。"}
+              </p>{/each}
+          {/if}
+        </div>
       </div>
-      <div class="flex items-center gap-4 pt-1">
+      <div class="flex shrink-0 items-center gap-4 pt-1">
         <button
           class="min-h-11 px-2 text-sm text-subtle"
-          onclick={() => (draft = [])}>清空</button
+          onclick={() => {
+            draft = [];
+            resetDetails?.();
+          }}>清空</button
         >
         <button
           class="min-h-11 flex-1 rounded-xl bg-steel-solid font-semibold text-white"
           onclick={() => {
             apply(exclude ? "exclude" : "include", draft);
             open = false;
-          }}>套用{draft.length ? "（" + draft.length + "）" : ""}</button
+          }}
+          >套用{!details && draft.length
+            ? "（" + draft.length + "）"
+            : ""}</button
         >
       </div>
     </Dialog.Content>

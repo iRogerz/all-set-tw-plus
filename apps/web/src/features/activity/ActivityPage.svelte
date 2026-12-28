@@ -816,11 +816,31 @@
     activityView === "analysis" && analysisMode === "標籤" && !searching,
   );
   let filterPanel = $state(false);
+  const mobileDetails = $derived(
+    !isDesktop.current && activityView === "list" && !byCategory && !searching,
+  );
+  let draftSource = $state<ActivitySourceFilter>("all");
+  let draftReview = $state<ReviewList | null>(null);
+  let draftShowExcluded = $state(false);
+  export function filterLabel() {
+    return mobileDetails ? "篩選明細" : "篩選標籤";
+  }
   export function tagFilterCount() {
-    return searching || tagView || investmentView ? null : filterTags.length;
+    return searching || tagView || investmentView
+      ? null
+      : filterTags.length +
+          (mobileDetails
+            ? reviewList
+              ? 1
+              : Number(source !== "all") + Number(showExcluded)
+            : 0);
   }
   export function openTagFilter() {
-    if (tagFilterCount() !== null) filterPanel = true;
+    if (tagFilterCount() === null) return;
+    draftSource = source;
+    draftReview = reviewList;
+    draftShowExcluded = showExcluded;
+    filterPanel = true;
   }
   const tagged = createQuery(() =>
     taggedTransactionsQuery(
@@ -930,7 +950,7 @@
       source,
       search: submittedSearch,
       category: selectedCategory,
-      // 月份明細預設隱藏不計入收支的活動，可用開關或月收支下方的「查看」列出；搜尋已由 API 篩選。
+      // 月份明細預設隱藏不計入收支的活動，可在明細篩選切換或單獨查看；搜尋已由 API 篩選。
       cashFlowInclusion:
         reviewList === "excluded"
           ? "excluded"
@@ -1264,7 +1284,8 @@
     if (activityView === "list" && byCategory === categories) return;
     byCategory = categories;
     source = "all";
-    chooseFlow(reportFlow);
+    // 分類圖預設顯示支出，只有使用者明確選取的收支條件才帶到明細。
+    chooseFlow(categories ? "all" : flow);
   }
   function chooseRange(from: string, to: string, all: boolean) {
     if (tagView && all) {
@@ -1520,18 +1541,18 @@
   </div>
 {/snippet}
 
-{#snippet sources()}
+{#snippet sources(
+  current: ActivitySourceFilter,
+  select: (next: ActivitySourceFilter) => void,
+)}
   <TabsList
     aria-label="活動來源"
     class={`grid h-auto w-full max-md:bg-transparent max-md:p-0 md:w-[22rem] ${hasManualItems ? "grid-cols-5" : "grid-cols-4"}`}
     >{#each [{ key: "all", label: "全部" }, { key: "bank", label: "銀行" }, { key: "card", label: "信用卡" }, { key: "invoice", label: "發票" }, ...(hasManualItems ? [{ key: "manual", label: "手動" }] : [])] as filter (filter.key)}<TabsTrigger
         class="min-h-9 min-w-0 px-1 text-caption max-md:rounded-lg max-md:aria-selected:bg-card max-md:aria-selected:text-steel max-md:aria-selected:font-semibold md:text-sm"
-        active={source === filter.key}
-        onclick={() => {
-          reviewList = null;
-          source = filter.key as ActivitySourceFilter;
-          switchActivityView("list");
-        }}>{filter.label}</TabsTrigger
+        active={current === filter.key}
+        onclick={() => select(filter.key as ActivitySourceFilter)}
+        >{filter.label}</TabsTrigger
       >{/each}</TabsList
   >
 {/snippet}
@@ -1724,7 +1745,60 @@
         </div>
       {/if}
       {#if !tagView && !investmentView}
+        {#snippet details()}
+          <section class="grid gap-2 border-b border-ink/10 pb-3">
+            <h3 class="text-sm font-semibold">交易來源</h3>
+            {@render sources(draftSource, (next) => {
+              draftSource = next;
+              draftReview = null;
+            })}
+            <div
+              class="flex min-h-11 items-center justify-between gap-2 text-sm"
+            >
+              <span>顯示不計入收支的活動</span>
+              <Switch
+                aria-label="顯示不計入收支的活動"
+                bind:checked={
+                  () => draftShowExcluded,
+                  (value) => {
+                    draftShowExcluded = value;
+                    draftReview = null;
+                  }
+                }
+              />
+            </div>
+            {#if excludedMonthlyCount || unmatchedInvoices.length || draftReview}
+              <div class="flex flex-wrap gap-2">
+                {#each ["excluded", "unmatchedInvoices"] as const as option}
+                  {@const count =
+                    option === "excluded"
+                      ? excludedMonthlyCount
+                      : unmatchedInvoices.length}
+                  {#if count || draftReview === option}
+                    <button
+                      class="min-h-10 rounded-xl bg-paper px-3 text-caption text-subtle aria-pressed:bg-steel/10 aria-pressed:font-semibold aria-pressed:text-steel"
+                      aria-pressed={draftReview === option}
+                      onclick={() => {
+                        draftSource = "all";
+                        draftReview = draftReview === option ? null : option;
+                      }}
+                    >
+                      只看{option === "excluded" ? "不計入" : "未配對發票"}
+                      {count} 筆
+                    </button>
+                  {/if}
+                {/each}
+              </div>
+            {/if}
+          </section>
+        {/snippet}
         <TagFilterSheet
+          details={mobileDetails ? details : undefined}
+          resetDetails={() => {
+            draftSource = "all";
+            draftShowExcluded = false;
+            draftReview = null;
+          }}
           bind:open={filterPanel}
           names={tagNames}
           loading={tagged.isPending}
@@ -1735,6 +1809,15 @@
           apply={(mode, tags) => {
             filterMode = mode;
             filterTags = tags;
+            if (mobileDetails) {
+              if (showExcluded !== draftShowExcluded)
+                setShowExcluded(draftShowExcluded);
+              if (draftReview) showReviewList(draftReview);
+              else {
+                reviewList = null;
+                source = draftSource;
+              }
+            }
           }}
         />
         {#if filterTags.length}
@@ -1804,7 +1887,13 @@
           selectedSecond={!byCategory}
           onChange={(detail) => changeGrouping(!detail)}
         />
-        {#if !byCategory}{@render sources()}{/if}
+        {#if !byCategory && isDesktop.current}
+          {@render sources(source, (next) => {
+            reviewList = null;
+            source = next;
+            switchActivityView("list");
+          })}
+        {/if}
       {/if}
     </div>
   {/if}
@@ -1819,7 +1908,7 @@
       aria-label="活動列表"
       bind:this={activityListEl}
     >
-      <header class="grid min-w-0 gap-3 pb-2 empty:pb-0 md:pb-4">
+      <header class="grid min-w-0 gap-3 pb-2 md:pb-4 empty:pb-0 md:empty:pb-0">
         {#if searching}
           <h2 class="text-base font-semibold">已載入 {filtered.length} 筆</h2>
         {:else if reviewList}
@@ -1858,7 +1947,7 @@
               onclick={clearCategoryFilter}>清除分類</button
             >
           </div>{/if}
-        {#if !searching && !reviewList && (excludedMonthlyCount || showExcluded || unmatchedInvoices.length)}
+        {#if isDesktop.current && !searching && !reviewList && (excludedMonthlyCount || showExcluded || unmatchedInvoices.length)}
           <div
             class="flex flex-wrap items-center justify-between gap-x-3 text-caption text-subtle"
           >
