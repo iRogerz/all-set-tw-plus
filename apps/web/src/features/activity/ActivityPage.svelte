@@ -1950,7 +1950,7 @@
             }
           }}
         />
-        {#if byCategory || activityView === "analysis"}
+        {#if activityView === "analysis" || (isDesktop.current && byCategory)}
           {@render appliedFilters(activityView === "list")}
         {/if}
         <ReportSummary
@@ -1973,7 +1973,7 @@
       bind:clientHeight={controlsHeight}
       class="sticky top-[calc(var(--mobile-header-height)+1px+env(safe-area-inset-top))] z-15 gap-3 bg-paper {activityView ===
       'list'
-        ? 'grid max-md:gap-1 max-md:py-1'
+        ? 'grid min-w-0 max-md:gap-1 max-md:py-1'
         : 'hidden'} md:top-[calc(5.75rem+1px+env(safe-area-inset-top))] md:flex md:items-center md:justify-between md:border-b md:border-ink/10 md:py-2 xl:top-0"
     >
       <TabsList
@@ -2006,6 +2006,8 @@
             source = next;
             switchActivityView("list");
           })}
+        {:else}
+          {@render appliedFilters(true)}
         {/if}
       {/if}
     </div>
@@ -2024,7 +2026,7 @@
       <header class="grid min-w-0 gap-3 pb-2 md:pb-4 empty:pb-0 md:empty:pb-0">
         {#if searching}
           <h2 class="text-base font-semibold">已載入 {filtered.length} 筆</h2>
-        {:else if !byCategory && activityView === "list"}
+        {:else if isDesktop.current && !byCategory && activityView === "list"}
           {@render appliedFilters(true)}
         {/if}
         {#if isDesktop.current && !searching && !reviewList && (excludedMonthlyCount || showExcluded || unmatchedInvoices.length)}

@@ -2070,6 +2070,14 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
   const reportSheet = page.getByRole("dialog", { name: "篩選明細" });
   await reportSheet.getByRole("tab", { name: "信用卡" }).click();
   await reportSheet.getByRole("button", { name: "套用" }).click();
+  const applied = page.getByRole("group", { name: "已套用條件" });
+  const grouping = page.getByRole("group", { name: "收支表顯示方式" });
+  await expect(applied).toContainText("信用卡");
+  await expect(applied).toBeInViewport();
+  const tabsBox = await grouping.boundingBox();
+  expect((await applied.boundingBox())!.y).toBeGreaterThanOrEqual(
+    tabsBox!.y + tabsBox!.height - 1,
+  );
   const cardCategory = page.getByRole("button", {
     name: /餐飲 100.0% NT\$200/,
   });
@@ -2082,15 +2090,19 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
   const list = page.getByRole("region", { name: "活動列表" });
   await expect(list.getByText("消費1", { exact: true })).toBeVisible();
   await expect(list.getByText("消費2", { exact: true })).toHaveCount(0);
-  await page
-    .getByRole("group", { name: "收支表顯示方式" })
-    .getByText("分類", { exact: true })
-    .click();
+  await expect(applied).toContainText("信用卡");
+  await expect(applied).toContainText("餐飲");
+  await grouping.getByText("分類", { exact: true }).click();
   await expect(cardCategory).toBeVisible();
-  await page.getByLabel("清除交易來源").click();
+  await expect(applied).toContainText("信用卡");
+  await applied.getByLabel("清除交易來源").click();
+  await expect(applied).toContainText("排除");
+  await expect(applied).not.toContainText("信用卡");
   await expect(
     page.getByRole("button", { name: /餐飲 100.0% NT\$250/ }),
   ).toBeVisible();
+  await applied.getByLabel("移除篩選 #旅程").click();
+  await expect(applied).toHaveCount(0);
 });
 
 test("分類內容短時不捲動，長明細可捲離日期並保留切換列", async ({ page }) => {
