@@ -1,0 +1,11 @@
+schema: spec-driven
+context: |
+  ALL SET Plus 使用 npm workspaces、Svelte、Hono、Cloudflare Workers 和 D1。
+  開始前讀 AGENTS.md、spectra/README.md 與相關現況規格。使用正體中文溝通。
+  本庫公開，只用合成例子。不可寫入帳號、交易原文、環境識別碼或憑證。
+  以需求行為與驗收結果判斷上游相容性。待評估項目沒有實作授權。
+rules:
+  proposal:
+    - 指明涉及的既有能力、使用者影響和上游更新風險。
+  tasks:
+    - 包含回歸驗證，分開記載自動測試與尚待實機確認的部分。
