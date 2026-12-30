@@ -9,8 +9,10 @@
   import CategoryIcon from "./CategoryIcon.svelte";
   import ActivityAmount from "./ActivityAmount.svelte";
   import SearchHighlight from "./SearchHighlight.svelte";
+  const dateId = $props.id();
   let {
     items,
+    dateKey,
     submittedSearch,
     searching,
     sourceLabel,
@@ -20,6 +22,7 @@
     exchangeRates,
   }: {
     items: ActivityItem[];
+    dateKey?: string;
     submittedSearch: string;
     searching: boolean;
     sourceLabel: (item: ActivityItem) => string;
@@ -30,7 +33,8 @@
   } = $props();
 </script>
 
-<div class="ledger-rows">
+<div class="ledger-rows" class:dated={dateKey !== undefined}>
+  {#if dateKey}<span class="sr-only" id={dateId}>{dateKey}</span>{/if}
   {#each items as item (item.source + "-" + item.id)}{@const amount =
       activityDisplayAmount(item)}{@const time =
       formatActivityTime(item)}{@const status =
@@ -38,6 +42,9 @@
         ? null
         : activityStatusLabel(item)}
     <button
+      aria-describedby={dateKey && !item.matchedInvoiceLines?.length
+        ? dateId
+        : undefined}
       aria-label={item.matchedInvoiceLines?.length
         ? undefined
         : `查看 ${item.title} 活動詳情`}
@@ -47,7 +54,18 @@
       {#if item.matchedInvoiceLines?.length}
         {@render invoiceLineMatches(item)}
       {/if}
-      <div class="flex min-w-0 items-center gap-2.5">
+      <div class="flex min-w-0 items-center gap-2.5 max-md:gap-2">
+        {#if dateKey !== undefined}
+          <span
+            class="w-9 shrink-0 text-center text-xs font-medium tabular-nums text-subtle"
+          >
+            {#if dateKey}
+              <time datetime={dateKey}
+                >{dateKey.slice(5).replace("-", "/")}</time
+              >
+            {:else}—{/if}
+          </span>
+        {/if}
         <CategoryIcon categoryId={item.categoryId} />
         <div class="min-w-0">
           <p
@@ -129,10 +147,14 @@
 </div>
 
 <style>
+  .dated {
+    --divider-start: 5.5rem;
+  }
+  :global(.ledger-rows.dated) + .dated > button:first-of-type::before,
   .ledger-rows > button + button::before {
     content: "";
     position: absolute;
-    inset: 0 0 auto 2.875rem;
+    inset: 0 0 auto var(--divider-start, 2.875rem);
     height: 1px;
     background: color-mix(in srgb, var(--color-ink) 8%, transparent);
   }

@@ -2113,7 +2113,7 @@ test("分類內容短時不捲動，長明細可捲離日期並保留切換列",
     accountId: "example",
     connectorId: "manual",
     sourceId: String(i),
-    postedDate: "2026-10-12",
+    postedDate: i % 2 ? "2026-10-12" : "2026-10-11",
     description: "消費" + i,
     amount: -100,
     currency: "TWD",
@@ -2150,6 +2150,7 @@ test("分類內容短時不捲動，長明細可捲離日期並保留切換列",
   await openFilters.click();
   await filters.getByRole("tab", { name: "信用卡" }).click();
   await filters.getByLabel("關閉明細篩選").click();
+  await expect(filters).toHaveCount(0);
   await openFilters.click();
   await expect(filters.getByRole("tab", { name: "全部" })).toHaveAttribute(
     "aria-selected",
@@ -2170,10 +2171,19 @@ test("分類內容短時不捲動，長明細可捲離日期並保留切換列",
     .scrollIntoViewIfNeeded();
   await expect(date).not.toBeInViewport();
   await expect(tabs).toBeInViewport();
-  const day = page
-    .getByRole("region", { name: "活動列表" })
-    .getByText("24 筆", { exact: true });
-  await expect(day).toBeInViewport();
+  const ledger = page.getByRole("region", { name: "活動列表" });
+  await expect(
+    ledger.getByText("2026 年 10 月", { exact: true }),
+  ).toBeInViewport();
+  await expect(ledger.getByText("10/12", { exact: true })).toHaveCount(12);
+  await expect(ledger.getByText("10/11", { exact: true })).toHaveCount(12);
+  await expect(ledger.getByText("12 筆", { exact: true })).toHaveCount(0);
+  await expect(
+    ledger.getByRole("button", { name: /查看 消費\d+ 活動詳情/ }).first(),
+  ).toContainText("10/12");
+  expect(
+    await ledger.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
   const top = await page.evaluate(() => window.scrollY);
   const toggle = page.getByRole("button", { name: "切換搜尋列" });
   await toggle.click();

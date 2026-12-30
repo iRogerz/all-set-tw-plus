@@ -1032,6 +1032,16 @@
     filtered.some((item) => item.matchedInvoiceLines?.length),
   );
   const filteredGroups = $derived(groupActivitiesByDate(filtered));
+  const ledgerGroups = $derived.by(() => {
+    const groups = new Map<string, typeof filteredGroups>();
+    for (const day of filteredGroups) {
+      const key = isDesktop.current ? day.dateKey : day.dateKey.slice(0, 7);
+      const existing = groups.get(key);
+      if (existing) existing.push(day);
+      else groups.set(key, [day]);
+    }
+    return Array.from(groups, ([key, days]) => ({ key, days }));
+  });
   const mappingCandidates = $derived.by(() => {
     if (!mappingDialog) return [];
     const unavailableTransactionIds = new Set(
@@ -2079,26 +2089,38 @@
                       ? "部分資料目前無法顯示，請重試後再查看。"
                       : "沒有符合條件的活動。"}
               </p>{:else}
-              {#each filteredGroups as group (group.dateKey)}<div>
+              {#each ledgerGroups as group (group.key)}<div>
                   <div
-                    class="day-heading flex items-center justify-between border-t border-ink/8 py-2.5 text-caption max-md:-mx-3.5 max-md:border-0 max-md:px-3.5 max-md:py-1.5"
+                    class="ledger-heading flex items-center justify-between border-t border-ink/8 py-2.5 text-caption text-subtle max-md:-mx-3.5 max-md:border-0 max-md:px-3.5 max-md:py-1"
                   >
-                    <span class="font-semibold text-subtle"
-                      >{searching
-                        ? `${group.dateKey.slice(0, 4)} 年 `
-                        : ""}{formatActivityDateGroup(group.dateKey)}</span
-                    ><span class="text-subtle">{group.items.length} 筆</span>
+                    {#if isDesktop.current}
+                      <span class="font-semibold"
+                        >{searching && group.key
+                          ? `${group.key.slice(0, 4)} 年 `
+                          : ""}{formatActivityDateGroup(group.key)}</span
+                      >
+                      <span>{group.days[0].items.length} 筆</span>
+                    {:else if group.key}
+                      <time datetime={group.key} class="font-semibold"
+                        >{group.key.slice(0, 4)} 年 {Number(group.key.slice(5))} 月</time
+                      >
+                    {:else}
+                      <span>日期未提供</span>
+                    {/if}
                   </div>
-                  <ActivityRows
-                    items={group.items}
-                    {submittedSearch}
-                    {searching}
-                    {sourceLabel}
-                    {openDetail}
-                    {invoiceLineMatches}
-                    {rateValues}
-                    exchangeRates={rates.data}
-                  />
+                  {#each group.days as day (day.dateKey)}
+                    <ActivityRows
+                      items={day.items}
+                      dateKey={isDesktop.current ? undefined : day.dateKey}
+                      {submittedSearch}
+                      {searching}
+                      {sourceLabel}
+                      {openDetail}
+                      {invoiceLineMatches}
+                      {rateValues}
+                      exchangeRates={rates.data}
+                    />
+                  {/each}
                 </div>{/each}{/if}
           </div>
         {:else}
@@ -3114,7 +3136,7 @@
 
 <style>
   @media (width < 744px) {
-    .day-heading {
+    .ledger-heading {
       position: sticky;
       top: calc(
         env(safe-area-inset-top) + var(--mobile-header-height) + 1px +
