@@ -10,6 +10,7 @@
     rates,
     exchangeRates = [],
     detail = false,
+    compact = false,
     status,
     statusClass = "",
   }: {
@@ -17,6 +18,7 @@
     rates: Record<string, number>;
     exchangeRates?: ExchangeRateRow[];
     detail?: boolean;
+    compact?: boolean;
     /** 桌機列表用：狀態與原幣同一行，寬度不足才換行；沒有狀態時傳 null。 */
     status?: string | null;
     statusClass?: string;
@@ -50,7 +52,7 @@
         >{/if}</span
     >
   {/if}
-{:else if foreign}
+{:else if foreign && (!compact || twd == null)}
   <span class="mt-1 block text-caption font-normal text-subtle"
     >原幣 {formatCurrency(original!, item.currency)}</span
   >

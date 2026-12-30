@@ -610,7 +610,45 @@
       );
     }
   });
+  // 分類卡、交易詳情和搜尋會複製目前的 history entry。只保存已套用的報表
+  // 條件，重建頁面時才讀取，避免關閉分類卡時用上一筆歷程蓋掉剛選的分類。
+  function reportSnapshot() {
+    return {
+      source,
+      filterMode,
+      filterTags: [...filterTags],
+      reportFlow,
+      byCategory,
+      selectedCategory: selectedCategory && { ...selectedCategory },
+      reviewList,
+      selectedMonth,
+      trendEnd,
+      rangeStart,
+      allPeriod,
+      activityView,
+      analysisMode,
+    };
+  }
   onMount(() => {
+    const saved = window.history.state?.activityReport as
+      ReturnType<typeof reportSnapshot> | undefined;
+    if (saved) {
+      ({
+        source,
+        filterMode,
+        filterTags,
+        reportFlow,
+        byCategory,
+        selectedCategory,
+        reviewList,
+        selectedMonth,
+        trendEnd,
+        rangeStart,
+        allPeriod,
+        activityView,
+        analysisMode,
+      } = saved);
+    }
     const restoreHistory = () => {
       if (subpageOpen || window.location.hash !== "#/activity") return;
       const state = window.history.state;
@@ -650,7 +688,9 @@
     getSlices: (flow) => (flow === "income" ? incomeSlices : expenseSlices),
     chooseCategory,
     isCategorySelected: (flow, category) =>
-      selectedCategory?.flow === flow && selectedCategory.category === category,
+      !byCategory &&
+      selectedCategory?.flow === flow &&
+      selectedCategory.category === category,
     getListElement: () => activityListEl,
   });
   let activityListEl = $state<HTMLElement>();
@@ -698,6 +738,23 @@
   );
   let analysisMode = $state<"收支" | "投資" | "標籤">("收支");
   let selectedAsset = $state<InvestmentAsset | "全部">("全部");
+  $effect(() => {
+    if (
+      subpageOpen ||
+      searching ||
+      categorySheet.key ||
+      detailKey ||
+      window.location.hash !== "#/activity" ||
+      window.history.state?.activitySearch
+    )
+      return;
+    const activityReport = reportSnapshot();
+    window.history.replaceState(
+      { ...window.history.state, activityReport },
+      "",
+    );
+  });
+
   const investmentView = $derived(
     activityView === "analysis" && analysisMode === "投資" && !searching,
   );
@@ -849,13 +906,13 @@
       : filterTags.length +
           (mobileReport
             ? Number(source !== "all") +
-              Number(!!reviewList || (!byCategory && showExcluded))
+              Number(!byCategory && (!!reviewList || showExcluded))
             : 0);
   }
   export function openTagFilter() {
     if (tagFilterCount() === null) return;
     draftSource = source;
-    draftReview = reviewList;
+    draftReview = byCategory ? null : reviewList;
     draftShowExcluded = showExcluded;
     filterPanel = true;
   }
@@ -1276,10 +1333,12 @@
     pending = { item, categoryId: item.categoryId ?? "other" };
   }
   function chooseCategory(flow: "income" | "expense", category: string) {
+    const fromCategories = byCategory;
     byCategory = false;
     if (activityView === "analysis") source = "all";
     switchActivityView("list");
     if (
+      !fromCategories &&
       selectedCategory?.flow === flow &&
       selectedCategory.category === category
     ) {
@@ -1334,7 +1393,6 @@
   function changeGrouping(categories: boolean) {
     if (activityView === "list" && byCategory === categories) return;
     byCategory = categories;
-    clearCategoryFilter();
   }
   function chooseRange(from: string, to: string, all: boolean) {
     if (tagView && all) {
@@ -1593,7 +1651,7 @@
 {#snippet appliedFilters(details: boolean)}
   {@const chip =
     "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-steel/10 px-3 text-caption font-medium text-steel active:bg-steel/20"}
-  {#if filterTags.length || (details && (selectedCategory || reviewList || (mobileReport && (source !== "all" || (!byCategory && showExcluded)))))}
+  {#if filterTags.length || (details && ((!byCategory && (selectedCategory || reviewList)) || (mobileReport && (source !== "all" || (!byCategory && showExcluded)))))}
     <div
       role="group"
       aria-label="已套用條件"
@@ -1609,7 +1667,7 @@
             {sourceOptions.find((o) => o.key === source)?.label}<X size={14} />
           </button>
         {/if}
-        {#if reviewList}
+        {#if !byCategory && reviewList}
           <button
             class={chip}
             aria-label="清除篩選"
@@ -1628,7 +1686,7 @@
               >含不計入<X size={14} /></button
             >
           {/if}
-          {#if selectedCategory}
+          {#if !byCategory && selectedCategory}
             <button
               class={chip}
               aria-label={"清除分類 " + selectedCategory.category}

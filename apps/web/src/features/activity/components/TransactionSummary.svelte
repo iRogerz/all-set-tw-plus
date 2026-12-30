@@ -51,6 +51,20 @@
     <div class="flex items-center justify-center gap-2">{@render badge()}</div>
   {/if}
   <h3 class="mt-3 text-base font-semibold leading-snug">{item.title}</h3>
+  {#if item.institutionName || item.accountName || item.split || item.cashWithdrawal}
+    <p class="mt-1 text-caption text-subtle md:hidden">
+      {[
+        item.institutionName,
+        item.accountName !== item.institutionName ? item.accountName : null,
+        item.split
+          ? `分割 ${item.split.index + 1}/${item.split.parts.length}`
+          : null,
+        item.cashWithdrawal ? "已轉入現金錢包" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  {/if}
   <p
     class="mt-1.5 text-[clamp(1.45rem,7vw,1.875rem)] leading-tight font-semibold tracking-tight tabular-nums {item.excludedFromCalculation
       ? 'text-subtle line-through'

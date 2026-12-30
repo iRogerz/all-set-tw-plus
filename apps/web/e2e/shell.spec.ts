@@ -231,10 +231,12 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   const transaction = list.getByRole("button", {
     name: "查看 下月消費 活動詳情",
   });
-  await expect(transaction).toContainText("餐飲");
+  await expect(transaction).not.toContainText("餐飲");
+  await expect(transaction).toContainText("03/01");
   await expect(transaction).toContainText("−NT$30");
   await transaction.click();
   await expect(page.getByRole("dialog")).toContainText("下月消費");
+  await expect(page.getByRole("dialog")).toContainText("餐飲");
   await page.getByRole("button", { name: "返回活動列表" }).click();
   await expect(transaction).toBeVisible();
   const toggle = page.getByRole("button", { name: "切換搜尋列" });
@@ -589,6 +591,8 @@ test("excludes a bank transaction from activity calculations and restores it", a
 test("manually maps, manages, and separates a same-day invoice transaction on mobile", async ({
   page,
 }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.setViewportSize({ width: 390, height: 844 });
   const month = new Date().toISOString().slice(0, 7);
   let mappings: Array<{
@@ -707,6 +711,18 @@ test("manually maps, manages, and separates a same-day invoice transaction on mo
       sellerName: "合成發票商店",
       amount: 120,
     };
+    const secondInvoice = {
+      ...invoice,
+      id: "invoice-2",
+      sourceId: "invoice-source-2",
+      invoiceNumber: "TEST-0002",
+      invoiceDate: `${month}-07`,
+      amount: 40,
+    };
+    if (path === "/api/invoices/invoice-2") {
+      await route.fulfill({ json: { ...secondInvoice, items: [] } });
+      return;
+    }
     await route.fulfill({
       json:
         path === "/api/invoices/invoice-1"
@@ -725,17 +741,7 @@ test("manually maps, manages, and separates a same-day invoice transaction on mo
               ],
             }
           : summaryPrefix
-            ? [
-                invoice,
-                {
-                  ...invoice,
-                  id: "invoice-2",
-                  sourceId: "invoice-source-2",
-                  invoiceNumber: "TEST-0002",
-                  invoiceDate: `${month}-07`,
-                  amount: 40,
-                },
-              ]
+            ? [invoice, secondInvoice]
             : [invoice],
     });
   });
@@ -771,17 +777,25 @@ test("manually maps, manages, and separates a same-day invoice transaction on mo
   await expect(page.getByText("已完成配對並儲存配對規則")).toBeVisible();
   expect(summaryPrefix).toBe("測試飲料");
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "查看 測試飲料分店 活動詳情" }),
-  ).toContainText("已配對發票");
+  await page
+    .getByRole("button", { name: "查看 測試飲料分店 活動詳情" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "活動明細" })).toContainText(
+    "已配對發票",
+  );
+  await page.getByRole("button", { name: "返回活動列表" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const mappedActivityRow = page.getByRole("button", {
     name: "查看 測試飲料店 活動詳情",
   });
-  await expect(mappedActivityRow).toContainText("測試銀行 · 信用卡");
-  await expect(mappedActivityRow).toContainText("餐飲");
-  await expect(mappedActivityRow).toContainText("已配對發票");
+  await expect(mappedActivityRow).not.toContainText("測試銀行");
+  await expect(mappedActivityRow).not.toContainText("餐飲");
+  await expect(mappedActivityRow).not.toContainText("已配對發票");
   await mappedActivityRow.click();
   const detail = page.getByRole("dialog", { name: "活動明細" });
+  await expect(detail).toContainText("測試銀行 · 信用卡");
+  await expect(detail).toContainText("餐飲");
+  await expect(detail).toContainText("已配對發票");
   await expect(
     detail
       .getByText("銀行／信用卡原始名稱")
@@ -798,6 +812,7 @@ test("manually maps, manages, and separates a same-day invoice transaction on mo
   await page.getByRole("button", { name: "解除並保持分開" }).click();
   await expect(page.getByText("合成發票商店").first()).toBeVisible();
   await expect(page.getByText("測試飲料店").first()).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
 
 test("keeps showing the cached overview when reopening while API requests fail", async ({
@@ -1979,6 +1994,12 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.clock.setFixedTime(new Date("2026-10-15T12:00:00+08:00"));
+  await page.route(isApiPath("/api/notifications/config"), (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.route(isApiPath("/api/classification/ai"), (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
   const rows = [
     "#旅程 #專案 #交通 #住宿 #票券 #餐費 #購物 #保險 #通訊",
     "#專案",
@@ -2081,19 +2102,59 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
   const cardCategory = page.getByRole("button", {
     name: /餐飲 100.0% NT\$200/,
   });
+  const list = page.getByRole("region", { name: "活動列表" });
+  const checkCardFilter = async () => {
+    await expect(applied).toContainText("信用卡");
+    await expect(applied).toContainText("排除");
+    await expect(applied).toContainText("#旅程");
+    await expect(list.getByText("消費1", { exact: true })).toBeVisible();
+    await expect(list.getByText("消費2", { exact: true })).toHaveCount(0);
+  };
+  await grouping.getByText("明細", { exact: true }).click();
+  await checkCardFilter();
+  const transaction = list.getByRole("button", { name: "查看 消費1 活動詳情" });
+  await transaction.click();
+  await page.getByRole("button", { name: "返回活動列表" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await checkCardFilter();
+  await grouping.getByText("分類", { exact: true }).click();
   await cardCategory.click();
   const categoryDialog = page.getByRole("dialog", { name: "餐飲" });
   await expect(
     categoryDialog.getByText("消費1", { exact: true }),
   ).toBeVisible();
+  await page.goBack();
+  await expect(categoryDialog).toHaveCount(0);
+  await cardCategory.click();
+  await expect(categoryDialog).toBeVisible();
+  await page.reload();
   await categoryDialog.getByRole("button", { name: "在列表中篩選" }).click();
-  const list = page.getByRole("region", { name: "活動列表" });
-  await expect(list.getByText("消費1", { exact: true })).toBeVisible();
-  await expect(list.getByText("消費2", { exact: true })).toHaveCount(0);
-  await expect(applied).toContainText("信用卡");
+  await expect(categoryDialog).toHaveCount(0);
+  await checkCardFilter();
+  await expect(applied).toContainText("餐飲");
+  await transaction.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("dialog")).toContainText("消費1");
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await checkCardFilter();
+  await expect(applied).toContainText("餐飲");
+  await page
+    .getByRole("navigation", { name: "主要導覽" })
+    .getByRole("button", { name: "我的", exact: true })
+    .click();
+  await expect(grouping).toHaveCount(0);
+  await page.goBack();
+  await checkCardFilter();
   await expect(applied).toContainText("餐飲");
   await grouping.getByText("分類", { exact: true }).click();
   await expect(cardCategory).toBeVisible();
+  await expect(applied).not.toContainText("餐飲");
+  await grouping.getByText("明細", { exact: true }).click();
+  await checkCardFilter();
+  await expect(applied).toContainText("餐飲");
+  await grouping.getByText("分類", { exact: true }).click();
   await expect(applied).toContainText("信用卡");
   await applied.getByLabel("清除交易來源").click();
   await expect(applied).toContainText("排除");
@@ -2102,6 +2163,11 @@ test("收支與明細共用標籤篩選，多選不重算，取消不修改，�
     page.getByRole("button", { name: /餐飲 100.0% NT\$250/ }),
   ).toBeVisible();
   await applied.getByLabel("移除篩選 #旅程").click();
+  await expect(applied).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: /餐飲 100.0% NT\$350/ }),
+  ).toBeVisible();
   await expect(applied).toHaveCount(0);
 });
 

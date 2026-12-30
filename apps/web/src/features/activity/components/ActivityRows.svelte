@@ -31,14 +31,22 @@
     rateValues: Record<string, number>;
     exchangeRates?: ExchangeRateRow[];
   } = $props();
+  const compact = $derived(dateKey !== undefined);
 </script>
 
-<div class="ledger-rows" class:dated={dateKey !== undefined}>
+<div class="ledger-rows" class:dated={compact}>
   {#if dateKey}<span class="sr-only" id={dateId}>{dateKey}</span>{/if}
   {#each items as item (item.source + "-" + item.id)}{@const amount =
-      activityDisplayAmount(item)}{@const time =
-      formatActivityTime(item)}{@const status =
-      item.status === "posted" && !(item.invoiceId && item.source !== "invoice")
+      activityDisplayAmount(item)}{@const time = compact
+      ? null
+      : formatActivityTime(item)}{@const status = compact
+      ? item.status === "pending"
+        ? item.stalePending
+          ? "逾期未入帳"
+          : "待入帳"
+        : null
+      : item.status === "posted" &&
+          !(item.invoiceId && item.source !== "invoice")
         ? null
         : activityStatusLabel(item)}
     <button
@@ -48,13 +56,13 @@
       aria-label={item.matchedInvoiceLines?.length
         ? undefined
         : `查看 ${item.title} 活動詳情`}
-      class={`relative grid min-h-[66px] w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
+      class={`relative grid min-h-[66px] max-md:min-h-14 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 py-2.5 text-left transition-colors hover:bg-ink/3 active:bg-steel/10 motion-reduce:transition-none ${item.excludedFromCalculation ? "bg-ink/[0.025]" : ""}`}
       onclick={() => openDetail(item)}
     >
       {#if item.matchedInvoiceLines?.length}
         {@render invoiceLineMatches(item)}
       {/if}
-      <div class="flex min-w-0 items-center gap-2.5 max-md:gap-2">
+      <div class="flex min-w-0 items-center gap-2.5 max-md:gap-2.5">
         {#if dateKey !== undefined}
           <span
             class="w-9 shrink-0 text-center text-xs font-medium tabular-nums text-subtle"
@@ -66,12 +74,12 @@
             {:else}—{/if}
           </span>
         {/if}
-        <CategoryIcon categoryId={item.categoryId} />
+        <CategoryIcon categoryId={item.categoryId} {compact} />
         <div class="min-w-0">
           <p
             class={item.matchedInvoiceLines?.length
               ? "truncate text-[0.8125rem] text-subtle"
-              : "truncate text-base font-semibold"}
+              : "truncate text-base font-semibold max-md:font-medium"}
           >
             <SearchHighlight text={item.title} query={submittedSearch} />
           </p>
@@ -84,41 +92,43 @@
               <SearchHighlight text={item.searchText} query={submittedSearch} />
             </p>
           {/if}
-          {#if visibleNote(item.note)}<p
+          {#if !compact}
+            {#if visibleNote(item.note)}<p
+                class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
+              >
+                <StickyNote aria-label="備註" class="size-3.5 shrink-0" /><span
+                  class="truncate"
+                  ><SearchHighlight
+                    text={visibleNote(item.note)}
+                    query={submittedSearch}
+                  /></span
+                >
+              </p>{/if}
+            <div
               class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
             >
-              <StickyNote aria-label="備註" class="size-3.5 shrink-0" /><span
-                class="truncate"
-                ><SearchHighlight
-                  text={visibleNote(item.note)}
-                  query={submittedSearch}
-                /></span
+              {#if item.category}
+                <span class="max-w-[45%] shrink-0 truncate font-medium"
+                  >{item.category}</span
+                >
+                {#if item.classificationSource === "ai"}<Sparkles
+                    aria-label="AI 自動分類"
+                    class="size-3 shrink-0 text-steel"
+                  />{/if}
+                <span aria-hidden="true">·</span>
+              {/if}
+              <span class="truncate"
+                >{#if item.split}分割 {item.split.index + 1}/{item.split.parts
+                    .length} ·
+                {/if}{item.cashWithdrawal
+                  ? "已轉入現金錢包 · "
+                  : ""}{item.institutionName ??
+                  sourceLabel(item)}{item.accountName
+                  ? ` · ${item.accountName}`
+                  : ""}</span
               >
-            </p>{/if}
-          <div
-            class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
-          >
-            {#if item.category}
-              <span class="max-w-[45%] shrink-0 truncate font-medium"
-                >{item.category}</span
-              >
-              {#if item.classificationSource === "ai"}<Sparkles
-                  aria-label="AI 自動分類"
-                  class="size-3 shrink-0 text-steel"
-                />{/if}
-              <span aria-hidden="true">·</span>
-            {/if}
-            <span class="truncate"
-              >{#if item.split}分割 {item.split.index + 1}/{item.split.parts
-                  .length} ·
-              {/if}{item.cashWithdrawal
-                ? "已轉入現金錢包 · "
-                : ""}{item.institutionName ??
-                sourceLabel(item)}{item.accountName
-                ? ` · ${item.accountName}`
-                : ""}</span
-            >
-          </div>
+            </div>
+          {/if}
         </div>
       </div>
       <div class="min-w-0 max-w-[40vw] text-right [overflow-wrap:anywhere]">
@@ -128,7 +138,7 @@
             : `break-words text-base leading-5 font-semibold tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
         >
           {#if item.matchedInvoiceLines?.length}<span>活動總額</span>{/if}
-          <ActivityAmount {item} rates={rateValues} {exchangeRates} />
+          <ActivityAmount {item} rates={rateValues} {exchangeRates} {compact} />
         </p>
         {#if time || status}<p
             class="mt-0.5 flex flex-wrap items-center justify-end gap-x-1.5 text-[0.8125rem] tabular-nums text-subtle"
@@ -148,7 +158,7 @@
 
 <style>
   .dated {
-    --divider-start: 5.5rem;
+    --divider-start: 5.25rem;
   }
   :global(.ledger-rows.dated) + .dated > button:first-of-type::before,
   .ledger-rows > button + button::before {
