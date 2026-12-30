@@ -47,23 +47,17 @@
 </script>
 
 <script lang="ts">
-  let {
-    categoryId,
-    color,
-    compact = false,
-  }: { categoryId?: string; color?: string; compact?: boolean } = $props();
+  let { categoryId, color }: { categoryId?: string; color?: string } = $props();
   const Glyph = $derived(glyphs.get(categoryId ?? "") ?? Tag);
 </script>
 
 <span
   aria-hidden="true"
-  class="grid shrink-0 place-items-center rounded-full text-white {compact
-    ? 'size-7'
-    : 'size-9'}"
+  class="grid shrink-0 place-items-center rounded-full size-9 text-white"
   style:background-color={color ?? activityCategoryColor(categoryId)}
 >
   <Glyph
-    class={compact ? "size-4" : "size-5"}
+    class="size-5"
     strokeWidth={2.35}
     fill="currentColor"
     fill-opacity=".2"

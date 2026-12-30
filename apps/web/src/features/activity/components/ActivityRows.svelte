@@ -68,24 +68,32 @@
       <div class="flex min-w-0 items-center gap-2.5">
         {#if dateKey !== undefined}
           <span
-            class="w-8 shrink-0 text-center text-xs font-medium tabular-nums text-subtle"
+            class="w-8 shrink-0 text-center text-xs tabular-nums text-subtle"
           >
             {#if dateKey}
               <time datetime={dateKey} class="block">
-                <span class="block text-base leading-6 text-ink"
+                <span class="block text-sm font-medium leading-5"
                   >{Number(dateKey.slice(8))}</span
                 >
-                <span class="mt-0.5 block leading-5">{weekday}</span>
+                <span class="block leading-4">{weekday}</span>
               </time>
             {:else}—{/if}
           </span>
+        {:else}
+          <CategoryIcon categoryId={item.categoryId} />
         {/if}
-        <CategoryIcon categoryId={item.categoryId} {compact} />
         <div class="min-w-0">
+          {#if compact}
+            <p class="truncate text-xs font-medium leading-4 text-steel">
+              {item.category || "未分類"}
+            </p>
+          {/if}
           <p
             class={item.matchedInvoiceLines?.length
               ? "truncate text-[0.8125rem] text-subtle"
-              : "truncate text-base font-semibold max-md:font-medium"}
+              : compact
+                ? "truncate text-[0.9375rem] font-medium leading-[1.375rem] text-ink"
+                : "truncate text-base font-semibold"}
           >
             <SearchHighlight text={item.title} query={submittedSearch} />
           </p>
@@ -100,15 +108,14 @@
           {/if}
           {#if compact}
             <p
-              class="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] leading-5 text-subtle"
+              class="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-subtle"
             >
-              <span class="max-w-[60%] shrink-0 truncate"
-                >{item.category || "未分類"}</span
-              >
-              <span aria-hidden="true">·</span>
-              <span class="truncate"
+              <span class="shrink-0 rounded bg-ink/5 px-1 text-[0.6875rem]"
                 >{item.manual ? "現金" : sourceLabel(item, false)}</span
               >
+              {#if !item.manual && item.institutionName}
+                <span class="truncate">{item.institutionName}</span>
+              {/if}
             </p>
           {:else}
             {#if visibleNote(item.note)}<p
@@ -153,7 +160,7 @@
         <p
           class={item.matchedInvoiceLines?.length
             ? "flex flex-wrap justify-end gap-x-1 text-[0.8125rem] text-subtle tabular-nums"
-            : `break-words text-base leading-5 font-semibold tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
+            : `break-words text-base leading-5 font-semibold tabular-nums ${item.excludedFromCalculation ? "text-subtle line-through" : compact && (item.source === "invoice" || (amount ?? 0) < 0) ? "text-ink" : (amount ?? 0) < 0 ? "text-coral" : item.source !== "invoice" ? "text-moss" : ""}`}
         >
           {#if item.matchedInvoiceLines?.length}<span>活動總額</span>{/if}
           <ActivityAmount {item} rates={rateValues} {exchangeRates} {compact} />
@@ -176,7 +183,7 @@
 
 <style>
   .dated {
-    --divider-start: 5rem;
+    --divider-start: 2.625rem;
   }
   :global(.ledger-rows.dated) + .dated > button:first-of-type::before,
   .ledger-rows > button + button::before {

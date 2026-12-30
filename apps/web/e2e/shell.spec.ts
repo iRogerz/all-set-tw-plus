@@ -235,7 +235,16 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   const date = transaction.locator("time");
   await expect(date).toHaveAttribute("datetime", "2026-03-01");
   await expect(date.locator("span")).toHaveText(["1", "週日"]);
-  await expect(transaction).toContainText("−NT$30");
+  await expect(transaction.locator("svg")).toHaveCount(0);
+  const merchant = transaction.getByText("下月消費", { exact: true });
+  const category = transaction.getByText("餐飲", { exact: true });
+  expect((await category.boundingBox())!.y).toBeLessThan(
+    (await merchant.boundingBox())!.y,
+  );
+  await expect(transaction.getByText("−NT$30", { exact: true })).toHaveCSS(
+    "color",
+    await merchant.evaluate((el) => getComputedStyle(el).color),
+  );
   await transaction.click();
   await expect(page.getByRole("dialog")).toContainText("下月消費");
   await expect(page.getByRole("dialog")).toContainText("餐飲");
@@ -790,7 +799,7 @@ test("manually maps, manages, and separates a same-day invoice transaction on mo
   const mappedActivityRow = page.getByRole("button", {
     name: "查看 測試飲料店 活動詳情",
   });
-  await expect(mappedActivityRow).not.toContainText("測試銀行");
+  await expect(mappedActivityRow).toContainText("測試銀行");
   await expect(mappedActivityRow).toContainText("餐飲");
   await expect(
     mappedActivityRow.getByText("信用卡", { exact: true }),
