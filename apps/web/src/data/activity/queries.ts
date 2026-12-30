@@ -37,6 +37,7 @@ export function activitySearchQuery(
     source = "all",
     flow = "all",
     category = "",
+    categoryGroup = "",
     minAmount,
     maxAmount,
     cashFlowInclusion = "all",
@@ -47,6 +48,7 @@ export function activitySearchQuery(
     source?: string;
     flow?: string;
     category?: string;
+    categoryGroup?: string;
     minAmount?: number;
     maxAmount?: number;
     cashFlowInclusion?: CashFlowInclusion;
@@ -63,6 +65,7 @@ export function activitySearchQuery(
       source,
       flow,
       category,
+      categoryGroup,
       minAmount,
       maxAmount,
       cashFlowInclusion,
@@ -81,6 +84,8 @@ export function activitySearchQuery(
       if (minAmount != null) params.set("minAmount", String(minAmount));
       if (maxAmount != null) params.set("maxAmount", String(maxAmount));
       params.set("cashFlowInclusion", cashFlowInclusion);
+      if (!recurringOnly) params.set("grouped", "1");
+      if (categoryGroup) params.set("categoryGroup", categoryGroup);
       if (category) params.set("category", category);
       if (from) params.set("from", from);
       if (to) params.set("to", to);

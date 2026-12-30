@@ -22,6 +22,8 @@ export interface ActivitySearchInput {
   source?: "all" | "bank" | "card" | "invoice" | "manual";
   flow?: "all" | "income" | "expense";
   category?: string;
+  categoryGroup?: string;
+  grouped?: "1";
   /** 依顯示的分類名稱篩選；MCP 使用，AI 助理看到的是名稱而非分類 ID。 */
   categoryLabel?: string;
 }

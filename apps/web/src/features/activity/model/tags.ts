@@ -1,4 +1,8 @@
-import type { TagExpense } from "@taiwan-fin-hub/shared";
+import {
+  categoryGroup,
+  displayActivity,
+  type TagExpense,
+} from "@taiwan-fin-hub/shared";
 import { plainNote, readProfit, withProfit } from "./investment-profit";
 import type { ActivityItem } from "./types";
 import { activityAmountTwd, activityFlowTotalTwd } from "./chart";
@@ -109,10 +113,11 @@ export function tagChart(
   rates: Record<string, number>,
   categories: { id: string; label: string }[],
 ) {
-  const allocation = plan?.allocations ?? {};
+  const allocation = groupedAllocations(plan);
   const entries = group.rows.map((row) => {
     const category = allocation[row.transactionId!];
-    if (!category || !row.amount || row.amount <= 0) return row;
+    if (!category || !row.amount || row.amount <= 0)
+      return displayActivity(row);
     return {
       ...row,
       refund: true,
@@ -138,4 +143,15 @@ export function tagChart(
   const items = [...entries, ...independent];
   const slices = buildActivityCategorySlices(items, "expense", rates);
   return { items, slices, total: slices.reduce((sum, s) => sum + s.amount, 0) };
+}
+
+export function groupedAllocations(
+  plan: TagPlan | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(plan?.allocations ?? {}).map(([id, label]) => [
+      id,
+      categoryGroup(label),
+    ]),
+  );
 }

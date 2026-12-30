@@ -560,3 +560,53 @@ describe("跨日手動配對的發票（隔離 D1）", () => {
     expect(await keys("2027-02-02")).toEqual(january);
   });
 });
+
+it("Plus 在搜尋分頁前合併分類，原始分類與規則保持獨立", async () => {
+  const h = await createTestD1();
+  const db = h.binding;
+  try {
+    await db.batch([
+      db.prepare(
+        "INSERT INTO bank_accounts (id,connector_id,source_id,account_type,currency,created_at,updated_at) VALUES ('demo','esun','demo','savings','TWD','t','t')",
+      ),
+      ...["utilities", "housing", "food"].flatMap((id) => [
+        db
+          .prepare(
+            "INSERT INTO bank_transactions (id,connector_id,account_id,source_id,posted_date,amount,currency,description,created_at,updated_at) VALUES (?,'esun','demo',?,'2026-01-02',-20,'TWD',?,'t','t')",
+          )
+          .bind(id, id, id),
+        db
+          .prepare(
+            "INSERT INTO classification_overrides VALUES (?,'bank_transaction',?,?,'t','t')",
+          )
+          .bind(id, id, id),
+      ]),
+    ]);
+    const query = async (q: string) => {
+      const response = await activityRoutes.request(
+        "/activity/search?minAmount=1&" + q,
+        undefined,
+        { DB: db },
+      );
+      expect(response.status).toBe(200);
+      return (
+        (await response.json()) as {
+          items: { category: string; categoryId: string }[];
+        }
+      ).items;
+    };
+    const grouped = await query(
+      "grouped=1&categoryGroup=" + encodeURIComponent("居家生活"),
+    );
+    expect(grouped.map((t) => t.categoryId).sort()).toEqual([
+      "housing",
+      "utilities",
+    ]);
+    expect(grouped.every((t) => t.category === "居家生活")).toBe(true);
+    expect(await query("category=utilities")).toMatchObject([
+      { category: "生活繳費" },
+    ]);
+  } finally {
+    await h.mf.dispose();
+  }
+});

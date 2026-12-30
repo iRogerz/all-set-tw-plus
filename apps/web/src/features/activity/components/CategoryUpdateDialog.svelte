@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import {
+    categoryGroup,
     matchesCompoundRule,
     readCompoundRule,
     type CompoundRule,
@@ -174,8 +175,9 @@
                   >{formatCurrency(t.amount, t.currency)}</strong
                 >
                 <p class="w-full truncate text-caption text-subtle">
-                  {t.description} · {t.classification?.label ??
-                    "未分類"}{t.id !== original.id &&
+                  {t.description} · {categoryGroup(
+                    t.classification?.label ?? "未分類",
+                  )}{t.id !== original.id &&
                   t.classification?.source === "override"
                     ? "（保留手動分類）"
                     : ""}

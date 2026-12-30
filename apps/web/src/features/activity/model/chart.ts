@@ -59,6 +59,22 @@ const CUSTOM_CATEGORY_COLORS = [
   "#d07a3a",
 ];
 
+// 同一群組跨月份使用相同顏色與圖示，不依首筆交易決定。
+const groupIcons = new Map([
+  ["居家生活", "housing"],
+  ["健康", "health"],
+  ["保險稅務", "insurance"],
+  ["訂閱服務", "software"],
+  ["學習", "education"],
+  ["其他收入", "other-income"],
+  ["其他", "plus-misc"],
+  ["投資", "investment"],
+  ["現金消費", "plus-cash"],
+]);
+export function groupIcon(label: string, id?: string) {
+  return groupIcons.get(label) ?? id;
+}
+
 export function activityCategoryColor(categoryId: string | undefined): string {
   const id = categoryId ?? "other";
   const fixed = ACTIVITY_CATEGORY_COLOR_BY_ID[id];
@@ -79,7 +95,7 @@ export function buildActivityCategorySlices(
   const categoryIds = new Map<string, string | undefined>();
   for (const item of items)
     if (!categoryIds.has(item.category))
-      categoryIds.set(item.category, item.categoryId);
+      categoryIds.set(item.category, groupIcon(item.category, item.categoryId));
 
   return sorted.map(({ category, amount }) => ({
     category,

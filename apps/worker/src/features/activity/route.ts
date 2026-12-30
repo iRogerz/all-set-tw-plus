@@ -320,6 +320,8 @@ function registerActivityRoutes(api: Hono<AppBindings>) {
             .optional(),
           flow: z.enum(["all", "income", "expense"]).optional(),
           category: z.string().max(100).optional(),
+          categoryGroup: z.string().max(100).optional(),
+          grouped: z.literal("1").optional(),
         })
         .refine(
           (value) =>

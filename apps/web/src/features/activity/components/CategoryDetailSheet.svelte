@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { groupIcon } from "../model/chart";
   // 手機版分類快篩卡：點分類圖表的圓餅或圖例時（< 744px），取代直接套用列表篩選，
   // 就地開一張底部卡片顯示這個月該分類的總額／6 個月／活動清單，
   // 不必捲到很下面的列表就能看內容；「在列表中篩選」才套用原本的篩選行為。
@@ -136,7 +137,7 @@
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <CategoryIcon
-          categoryId={rows[0]?.item.categoryId}
+          categoryId={groupIcon(category, rows[0]?.item.categoryId)}
           color={slice?.color}
         />
         <div class="min-w-0">

@@ -172,6 +172,7 @@ Protocol 與 client 不寫入資料庫。來源之間不引用彼此的內部實
 
 - `api/`：依 API resource 分檔的 HTTP 契約，包含全部錯誤代碼（`api/errors.ts`）。
 - `activity/`：活動配對、去重、排序與資料組裝。
+  Plus 明細搜尋帶 `grouped=1` 時，先在活動副本套用顯示分類，再依 `categoryGroup` 篩選和分頁。原始 ID 篩選及未指定整併的 MCP 查詢維持原義。
 - 根層：connector catalog、匯率幣別規則（`exchange-rates.ts`）與近期繳款提醒（`payment-reminders.ts`）等。
 
 Hono `Context`、D1 row 與 Puppeteer object 不放進共用契約；只有 Worker 使用的型別（例如 connector 正規化資料）留在 `apps/worker`。

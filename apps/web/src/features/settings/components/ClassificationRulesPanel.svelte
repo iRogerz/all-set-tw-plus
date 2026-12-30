@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { categoryChoices } from "@/data/classification/groups";
+  import { categoryGroup } from "@taiwan-fin-hub/shared";
   import {
     createMutation,
     createQuery,
@@ -79,7 +81,10 @@
   const qc = useQueryClient();
   const categoryLabels = $derived(
     Object.fromEntries(
-      (categories.data ?? []).map((category) => [category.id, category.label]),
+      (categories.data ?? []).map((category) => [
+        category.id,
+        categoryGroup(category.label),
+      ]),
     ),
   );
   let newRule = $state({
@@ -370,7 +375,7 @@
         <label class="grid gap-1.5 text-sm font-medium">
           分類
           <Select bind:value={newRule.categoryId}>
-            {#each categories.data ?? [] as category (category.id)}
+            {#each categoryChoices(categories.data ?? [], newRule.categoryId) as category (category.id)}
               <option value={category.id}>{category.label}</option>
             {/each}
           </Select>
@@ -441,7 +446,7 @@
                   <label class="grid gap-1.5 font-medium">
                     分類
                     <Select bind:value={editingRule.categoryId}>
-                      {#each categories.data ?? [] as category (category.id)}
+                      {#each categoryChoices(categories.data ?? [], editingRule.categoryId) as category (category.id)}
                         <option value={category.id}>{category.label}</option>
                       {/each}
                     </Select>

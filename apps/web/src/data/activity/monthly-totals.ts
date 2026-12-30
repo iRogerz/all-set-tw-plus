@@ -10,6 +10,7 @@ import {
   activityFlowAmountTwd,
   activityCategoryTotalsTwd,
   activityAmountTwd,
+  displayActivity,
   buildActivityItems,
   type ActivityItem,
 } from "@taiwan-fin-hub/shared";
@@ -64,13 +65,14 @@ export function calculateMonthlyActivityTotals(
   const current: ActivityItem[] = [];
   const elapsed: ActivityItem[] = [];
   const previous: ActivityItem[] = [];
-  for (const item of buildActivityItems(
+  for (const raw of buildActivityItems(
     transactions,
     invoices,
     [],
     accounts,
     matches,
   )) {
+    const item = displayActivity(raw);
     if (item.excludedFromCalculation || item.amount == null) continue;
     const day = activityDateKey(item);
     if (day.startsWith(month)) {

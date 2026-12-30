@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { categoryChoices } from "@/data/classification/groups";
+  import { displayActivity } from "@taiwan-fin-hub/shared";
   import FinanceSkeleton from "@/shared/ui/FinanceSkeleton.svelte";
   import ActivityRows from "./components/ActivityRows.svelte";
   import TagFilterSheet from "./components/TagFilterSheet.svelte";
@@ -356,13 +358,47 @@
       searchDates.from && searchDates.to && searchDates.from > searchDates.to,
     ),
   );
+  const fallbackCategories = [
+    { id: "salary", label: "薪資" },
+    { id: "transfer", label: "轉帳" },
+    { id: "food", label: "餐飲" },
+    { id: "transport", label: "交通" },
+    { id: "shopping", label: "購物" },
+    { id: "housing", label: "居住" },
+    { id: "health", label: "醫療" },
+    { id: "education", label: "教育" },
+    { id: "entertainment", label: "娛樂" },
+    { id: "investment", label: "投資" },
+    { id: "insurance", label: "保險" },
+    { id: "plus-misc", label: "其他" },
+    { id: "plus-cash", label: "現金消費" },
+    { id: "fee", label: "手續費" },
+    { id: "tax", label: "稅務" },
+    { id: "software", label: "軟體服務" },
+    { id: "utilities", label: "生活繳費" },
+    { id: "donation", label: "捐款" },
+    { id: "other-income", label: "其他收入" },
+    { id: "reward", label: "回饋" },
+    { id: "other", label: "未分類" },
+  ];
+  const allCategories = $derived(
+    categoryRows.data?.length ? categoryRows.data : fallbackCategories,
+  );
+  const categoryOptions = $derived(categoryChoices(allCategories));
+  const searchOptions = $derived(
+    categoryChoices(allCategories, searchCategory, true),
+  );
+  const searchGroup = $derived(
+    searchOptions.find((c) => c.id === searchCategory)?.label,
+  );
   const searchResults = createInfiniteQuery(() =>
     activitySearchQuery(() => api, submittedSearch, {
       from: searchDates.from,
       to: searchDates.to,
       source,
       flow: searchFlow,
-      category: searchCategory,
+      category: searchGroup ? "" : searchCategory,
+      categoryGroup: searchGroup,
       minAmount,
       maxAmount,
       cashFlowInclusion,
@@ -712,30 +748,6 @@
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   onMount(() => () => clearTimeout(noticeTimer));
   let detailKey = $state<string | null>(null);
-  const fallbackCategories = [
-    { id: "salary", label: "薪資" },
-    { id: "transfer", label: "轉帳" },
-    { id: "food", label: "餐飲" },
-    { id: "transport", label: "交通" },
-    { id: "shopping", label: "購物" },
-    { id: "housing", label: "居住" },
-    { id: "health", label: "醫療" },
-    { id: "education", label: "教育" },
-    { id: "entertainment", label: "娛樂" },
-    { id: "investment", label: "投資" },
-    { id: "insurance", label: "保險" },
-    { id: "fee", label: "手續費" },
-    { id: "tax", label: "稅務" },
-    { id: "software", label: "軟體服務" },
-    { id: "utilities", label: "生活繳費" },
-    { id: "donation", label: "捐款" },
-    { id: "other-income", label: "其他收入" },
-    { id: "reward", label: "回饋" },
-    { id: "other", label: "未分類" },
-  ];
-  const categoryOptions = $derived(
-    categoryRows.data?.length ? categoryRows.data : fallbackCategories,
-  );
   let analysisMode = $state<"收支" | "投資" | "標籤">("收支");
   let selectedAsset = $state<InvestmentAsset | "全部">("全部");
   $effect(() => {
@@ -815,7 +827,10 @@
   );
   const categories = $derived(
     Object.fromEntries(
-      categoryOptions.map((category) => [category.id, category.label]),
+      categoryChoices(allCategories, pending?.categoryId).map((category) => [
+        category.id,
+        category.label,
+      ]),
     ),
   );
   const rateValues = $derived(rateMap(rates.data));
@@ -854,7 +869,7 @@
       invoiceRules.data ?? [],
     ),
   );
-  const rawItems = $derived(
+  const sourceItems = $derived(
     searching
       ? (searchResults.data?.pages.flatMap((page) => page.items) ?? [])
       : buildActivityItems(
@@ -869,6 +884,7 @@
             !linkedOnlyTransactionIds.has(item.transactionId),
         ),
   );
+  const rawItems = $derived(sourceItems.map(displayActivity));
   // 沒有手動記錄的使用者不會看到「手動」來源。
   const hasManualItems = $derived(
     source === "manual" || rawItems.some((item) => item.manual),
@@ -1043,7 +1059,7 @@
       month: "",
       from: searching ? searchDates.from : undefined,
       to: searching ? searchDates.to : undefined,
-      categoryId: searching ? searchCategory : undefined,
+      categoryId: searching && !searchGroup ? searchCategory : undefined,
       flow: searching ? searchFlow : reportFlow,
       source: searching ? source : "all",
       search: submittedSearch,
@@ -1825,7 +1841,7 @@
         bind:cashFlowInclusion
         {amountLabel}
         clearAmount={() => submitSearch()}
-        categories={categoryOptions}
+        categories={searchOptions}
       />
       {#if invalidSearchDates}<p role="alert" class="text-sm text-coral">
           開始日期不得晚於結束日期。
@@ -2326,7 +2342,7 @@
     {#if investmentView}
       <InvestmentReport
         bind:selectedAsset
-        items={rawItems}
+        items={sourceItems}
         from={periodFrom}
         all={allPeriod}
         {rangeLabel}
@@ -2537,7 +2553,7 @@
                 {#key detailItem.id}
                   <ExpenseSplit
                     item={detailItem}
-                    categories={categoryOptions}
+                    categories={allCategories}
                     save={async (amount, parts) => {
                       await api.put(
                         `/api/bank/transactions/${encodeURIComponent(transactionId)}/split`,
@@ -2888,7 +2904,10 @@
     {#if pendingCalculation}
       <CalculationUpdateDialog
         bind:update={pendingCalculation}
-        {categoryOptions}
+        categoryOptions={categoryChoices(
+          allCategories,
+          pendingCalculation.item.categoryId,
+        )}
         matchCount={countMatches(pendingCalculation)}
         submitting={calculationUpdateMutation.isPending}
         failed={calculationUpdateMutation.isError}

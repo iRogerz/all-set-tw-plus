@@ -430,3 +430,86 @@ it("分割保留總額與標籤，分項各自歸類，原金額異動時回退�
     { ...base, amount: -450 },
   ]);
 });
+
+import { displayActivity } from "@taiwan-fin-hub/shared";
+import { categoryChoices } from "@/data/classification/groups";
+
+it("整併選項保留現金、未分類及既有規則綁定，舊旅遊仍可搜尋", () => {
+  const rows = [
+    ["health", "醫療"],
+    ["gym", "運動"],
+    ["cash", "現金消費"],
+    ["education", "教育"],
+    ["trip", "旅遊"],
+    ["fee", "手續費"],
+    ["plus-misc", "其他"],
+    ["other", "未分類"],
+  ].map(([id, label]) => ({ id, label }));
+  expect(categoryChoices(rows).map((c) => c.label)).toEqual([
+    "健康",
+    "現金消費",
+    "學習",
+    "其他",
+    "未分類",
+  ]);
+  expect(categoryChoices(rows).find((c) => c.label === "其他")?.id).toBe(
+    "plus-misc",
+  );
+  expect(categoryChoices(rows, "gym")[0]).toEqual({ id: "gym", label: "健康" });
+  expect(categoryChoices(rows, undefined, true)).toContainEqual({
+    id: "trip",
+    label: "旅遊",
+  });
+  expect(rows[1].label).toBe("運動");
+});
+
+it("整併不改標籤收支、舊分攤或投資去重與淨投入", () => {
+  const rows = [
+    item({ transactionId: "a", category: "醫療", amount: -300, note: "#活動" }),
+    item({ transactionId: "b", category: "運動", amount: -200, note: "#活動" }),
+    item({ transactionId: "c", category: "回饋", amount: 100, note: "#活動" }),
+    item({
+      transactionId: "d",
+      category: "投資",
+      categoryId: "investment",
+      investmentFlow: "purchase",
+      amount: -600,
+      excludedFromCalculation: true,
+    }),
+    item({
+      transactionId: "e",
+      category: "投資回收",
+      categoryId: "investment",
+      investmentFlow: "sale",
+      amount: 150,
+      excludedFromCalculation: true,
+    }),
+  ];
+  rows.push(rows[4]);
+  const extras = [{ id: "x", tag: "活動", amount: 50, title: "獨立支出" }];
+  const grouped = rows.map(displayActivity);
+  const [before] = tagTotals(rows, {}, extras),
+    [after] = tagTotals(grouped, {}, extras);
+  expect([after.expense, after.income]).toEqual([
+    before.expense,
+    before.income,
+  ]);
+  const plan = {
+    tag: "活動",
+    startDate: null,
+    endDate: null,
+    allocations: { c: "運動", x: "醫療" },
+  };
+  const chart = tagChart(after, plan, {}, []);
+  expect(chart.slices).toMatchObject([{ category: "健康", amount: 450 }]);
+  expect(chart.total).toBe(before.expense - before.income);
+  expect(plan.allocations.c).toBe("運動");
+  expect(rows[1].category).toBe("運動");
+  for (const list of [rows, grouped])
+    expect(monthlyInvestments(list, ["2026-07"], {})[0]).toMatchObject({
+      purchase: 600,
+      sale: 150,
+      total: 450,
+      count: 2,
+    });
+});

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { categoryChoices } from "@/data/classification/groups";
+
   import { Split, Plus, X, ChevronRight, ChevronDown } from "@lucide/svelte";
   import {
     validParts,
@@ -134,7 +136,7 @@
               ><CategoryIcon categoryId={row.categoryId} /></span
             >
             <select aria-label={"分類 " + (i + 1)} bind:value={row.categoryId}>
-              {#each categories.filter((c) => !["investment", "transfer"].includes(c.id)) as c}
+              {#each categoryChoices(categories, row.categoryId).filter((c) => !["investment", "transfer"].includes(c.id)) as c}
                 <option value={c.id}>{c.label}</option>
               {/each}
             </select>

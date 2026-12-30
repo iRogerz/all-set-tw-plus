@@ -42,6 +42,8 @@
     ["tax", ReceiptText],
     ["fee", BadgePercent],
     ["donation", HandHeart],
+    ["plus-misc", CircleEllipsis],
+    ["plus-cash", Wallet],
     ["other", CircleEllipsis],
   ]);
 </script>

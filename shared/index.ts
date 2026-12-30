@@ -38,3 +38,4 @@ export {
   type InvoiceMatchingRule,
   type InvoiceTransactionPreference,
 } from "./activity/matching";
+export * from "./activity/category-groups";

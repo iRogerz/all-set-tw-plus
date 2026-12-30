@@ -1,4 +1,5 @@
 import {
+  displayActivity,
   activityAmountTwd,
   canUseRecurringSource,
   activityDateKey,
@@ -164,7 +165,7 @@ export async function searchActivity(
       ? new Set(transactions.filter(canUseRecurringSource).map((t) => t.id))
       : undefined;
     matches.push(
-      ...filterActivities(items, {
+      ...filterActivities(input.grouped ? items.map(displayActivity) : items, {
         month: "",
         search: input.q,
         from: input.from,
@@ -178,6 +179,7 @@ export async function searchActivity(
           (!eligible ||
             (item.transactionId && eligible.has(item.transactionId))) &&
           matchesFilters(item) &&
+          (!input.categoryGroup || item.category === input.categoryGroup) &&
           (!input.categoryLabel || item.category === input.categoryLabel) &&
           (!cursor || compareActivityItems(item, cursor) > 0),
       ),

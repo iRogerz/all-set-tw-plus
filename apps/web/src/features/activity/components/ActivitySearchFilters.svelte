@@ -172,9 +172,7 @@
       bind:value={category}
       ><option value="">所有分類</option>{#each categories as option}<option
           value={option.id}>{option.label}</option
-        >{/each}<option value="invoice">發票</option><option value="investment"
-        >投資活動</option
-      ></Select
+        >{/each}<option value="invoice">發票</option></Select
     >{@render chevron(category !== "")}</label
   >
   <label class={labelClass(compact)}

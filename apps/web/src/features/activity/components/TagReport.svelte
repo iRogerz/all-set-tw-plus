@@ -1,9 +1,13 @@
 <script lang="ts">
   import { ChevronDown, Hash, Tags } from "@lucide/svelte";
-  import { BANK_TRANSACTION_NOTE_MAX_LENGTH } from "@taiwan-fin-hub/shared";
+  import {
+    BANK_TRANSACTION_NOTE_MAX_LENGTH,
+    categoryGroup,
+    displayActivity,
+  } from "@taiwan-fin-hub/shared";
   import ReportCategoryChart from "./ReportCategoryChart.svelte";
   import type { TagPlan } from "@taiwan-fin-hub/shared";
-  import { tagChart, withinPeriod } from "../model/tags";
+  import { groupedAllocations, tagChart, withinPeriod } from "../model/tags";
   import { tagExpensesQuery, tagPlansQuery } from "@/data/activity/queries";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import { queryKeys } from "@/shared/api/query-keys";
@@ -90,7 +94,9 @@
       busy = false;
     }
   }
-  const groups = $derived(tagTotals(items, rates, extras.data));
+  const groups = $derived(
+    tagTotals(items.map(displayActivity), rates, extras.data),
+  );
   const names = $derived(groups.map((g) => g.name));
   function toggle(name: string) {
     filter = "";
@@ -207,7 +213,7 @@
   {:else}
     {#each groups.filter( (g) => withinPeriod( g, plans.data?.find((p) => p.tag === g.name), from, to ) ) as group (group.name)}
       {@const plan = plans.data?.find((p) => p.tag === group.name)}
-      {@const assigned = plan?.allocations ?? {}}
+      {@const assigned = groupedAllocations(plan)}
       {@const open = selected === group.name}
       <div class="finance-panel min-w-0 !py-1">
         <button
@@ -311,7 +317,7 @@
                 draft = group.name;
                 start = plan?.startDate ?? "";
                 end = plan?.endDate ?? "";
-                allocations = { ...assigned };
+                allocations = { ...plan?.allocations };
                 filter = "";
                 error = "";
                 edit = "";
@@ -353,12 +359,16 @@
                   >
                   <select
                     class="min-h-11 max-w-[48%] rounded-lg bg-card px-1"
-                    value={allocations[key] ?? ""}
+                    value={categoryGroup(allocations[key] ?? "")}
                     onchange={(e) => (allocations[key] = e.currentTarget.value)}
                   >
                     <option value=""
                       >{"tag" in entry ? "選擇分類" : "未指定抵扣"}</option
                     >
+                    {#if allocations[key] && !categories.some((c) => c.label === categoryGroup(allocations[key]!))}<option
+                        value={categoryGroup(allocations[key])}
+                        >{categoryGroup(allocations[key])}</option
+                      >{/if}
                     {#each categories as cat}<option value={cat.label}
                         >{"tag" in entry ? "" : "抵扣"}{cat.label}</option
                       >{/each}

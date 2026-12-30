@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { groupIcon } from "../model/chart";
   import CategoryIcon from "./CategoryIcon.svelte";
   import { formatCurrency } from "@/shared/format/financial";
   import { moneyState } from "@/shared/state/money-visibility.svelte";
@@ -37,7 +38,7 @@
 
       const row = result.get(item.category) ?? {
         count: 0,
-        categoryId: item.categoryId,
+        categoryId: groupIcon(item.category, item.categoryId),
       };
       row.count++;
       result.set(item.category, row);
