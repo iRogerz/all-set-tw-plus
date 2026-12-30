@@ -232,8 +232,9 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
     name: "查看 下月消費 活動詳情",
   });
   await expect(transaction).toContainText("餐飲");
-  await expect(transaction.locator("time")).toContainText("週日");
-  await expect(transaction).toContainText("03/01");
+  const date = transaction.locator("time");
+  await expect(date).toHaveAttribute("datetime", "2026-03-01");
+  await expect(date.locator("span")).toHaveText(["1", "週日"]);
   await expect(transaction).toContainText("−NT$30");
   await transaction.click();
   await expect(page.getByRole("dialog")).toContainText("下月消費");
@@ -2245,12 +2246,20 @@ test("分類內容短時不捲動，長明細可捲離日期並保留切換列",
   await expect(
     ledger.getByText("2026 年 10 月", { exact: true }),
   ).toBeInViewport();
-  await expect(ledger.getByText("10/12", { exact: true })).toHaveCount(12);
-  await expect(ledger.getByText("10/11", { exact: true })).toHaveCount(12);
+  await expect(
+    ledger
+      .locator('time[datetime="2026-10-12"]')
+      .getByText("12", { exact: true }),
+  ).toHaveCount(12);
+  await expect(
+    ledger
+      .locator('time[datetime="2026-10-11"]')
+      .getByText("11", { exact: true }),
+  ).toHaveCount(12);
   await expect(ledger.getByText("12 筆", { exact: true })).toHaveCount(0);
   await expect(
     ledger.getByRole("button", { name: /查看 消費\d+ 活動詳情/ }).first(),
-  ).toContainText("10/12");
+  ).toContainText(/12\s*週一/);
   expect(
     await ledger.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);

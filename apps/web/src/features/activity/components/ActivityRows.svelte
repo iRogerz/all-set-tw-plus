@@ -68,12 +68,12 @@
       <div class="flex min-w-0 items-center gap-2.5">
         {#if dateKey !== undefined}
           <span
-            class="w-10 shrink-0 text-center text-xs font-medium tabular-nums text-subtle"
+            class="w-8 shrink-0 text-center text-xs font-medium tabular-nums text-subtle"
           >
             {#if dateKey}
               <time datetime={dateKey} class="block">
-                <span class="block text-sm leading-6 text-ink"
-                  >{dateKey.slice(5).replace("-", "/")}</span
+                <span class="block text-base leading-6 text-ink"
+                  >{Number(dateKey.slice(8))}</span
                 >
                 <span class="mt-0.5 block leading-5">{weekday}</span>
               </time>
@@ -176,7 +176,7 @@
 
 <style>
   .dated {
-    --divider-start: 5.5rem;
+    --divider-start: 5rem;
   }
   :global(.ledger-rows.dated) + .dated > button:first-of-type::before,
   .ledger-rows > button + button::before {
