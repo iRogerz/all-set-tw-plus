@@ -34,6 +34,7 @@ export function bankSyncItems(id: ConnectorId): BankSyncItem[] {
       "feib",
       "ubot",
       "chb",
+      "hncb",
     ].includes(id)
   )
     items.push("foreign");

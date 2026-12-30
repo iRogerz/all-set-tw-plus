@@ -119,7 +119,8 @@ describe("同步鎖與原子寫入（隔離 D1）", () => {
     const foreignBanks = ids.filter((id) =>
       bankSyncItems(id).includes("foreign"),
     );
-    expect(foreignBanks).toHaveLength(10);
+    expect(foreignBanks).toHaveLength(11);
+    expect(foreignBanks).toContain("hncb");
     const fx = { sourceId: "fx", currency: "USD" };
     for (const id of foreignBanks) {
       await expect(
