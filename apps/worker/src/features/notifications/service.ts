@@ -235,7 +235,7 @@ export async function loadPaymentReminders(
     return date.toISOString().slice(0, 10);
   };
   const [accounts, bills, rates] = await Promise.all([
-    getBankAccounts(db),
+    getBankAccounts(db, { linkedOnly: true }),
     getCreditCardBillsRange(db, { from: monthStart(-2), to: monthStart(1) }),
     getExchangeRates(db).catch((error: unknown) => {
       const safeError = sanitizeDatabaseError(error);

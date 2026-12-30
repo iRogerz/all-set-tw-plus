@@ -4,7 +4,7 @@ import type { ApiErrorCode, ApiErrorResponse } from "@taiwan-fin-hub/shared";
 export type ApiRequestErrorCode = ApiErrorCode | "REQUEST_FAILED";
 
 export interface ApiClient {
-  get<T>(path: string): Promise<T>;
+  get<T>(path: string, signal?: AbortSignal): Promise<T>;
   /** 依 keyset 分頁標頭（`X-Has-More`、`X-Next-Cursor`）取完所有頁並合併。 */
   getAllPages<T>(path: string): Promise<T[]>;
   post<T>(path: string, body?: unknown): Promise<T>;
@@ -127,7 +127,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   }
 
   return {
-    get: (path) => request(path),
+    get: (path, signal) => request(path, { signal }),
     getAllPages,
     post: (path, body) =>
       request(path, {

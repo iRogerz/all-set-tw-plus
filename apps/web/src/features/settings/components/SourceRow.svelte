@@ -1,3 +1,14 @@
+<script module lang="ts">
+  // 清單列空間有限，只顯示月日與時間；完整時間在詳情面板。
+  const shortDateTime = new Intl.DateTimeFormat("zh-TW", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+</script>
+
 <script lang="ts">
   import BrandIcon from "@/shared/ui/BrandIcon.svelte";
   import Badge from "@/shared/ui/Badge.svelte";
@@ -29,14 +40,6 @@
         ? "跟隨預設排程"
         : formatSyncSchedule(job),
   );
-  // 清單列空間有限，只顯示月日與時間；完整時間在詳情面板。
-  const shortDateTime = new Intl.DateTimeFormat("zh-TW", {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
   const statusText = $derived(
     sourceStatus === "unconfigured"
       ? "尚未設定"
@@ -68,7 +71,10 @@
       ? "destructive"
       : sourceStatus === "healthy"
         ? "success"
-        : "secondary"}>{getSyncSourceStatusLabel(sourceStatus)}</Badge
+        : "secondary"}
+    >{needsAction && job?.lastErrorCode === "SYNC_PARTIAL"
+      ? "部分成功"
+      : getSyncSourceStatusLabel(sourceStatus)}</Badge
   >
   <span aria-hidden="true" class="text-xl leading-none text-muted-foreground"
     >›</span

@@ -95,8 +95,12 @@ function loadPaymentAccountSources(db: D1Database) {
   return settle(listPaymentAccountSources(db));
 }
 
-export async function getBankAccounts(db: D1Database) {
-  return presentBankAccounts(db, await listBankAccounts(db));
+export async function getBankAccounts(
+  db: D1Database,
+  options?: { linkedOnly?: boolean },
+) {
+  const sources = loadPaymentAccountSources(db);
+  return presentBankAccounts(db, await listBankAccounts(db, options), sources);
 }
 
 type BankAccountRows = Awaited<ReturnType<typeof listBankAccounts>>;

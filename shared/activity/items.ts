@@ -60,8 +60,8 @@ export interface ActivityTrade {
   currency: string;
 }
 /** 數量與單價保留小數（碎股、公升、97.8 元），整數不補 0。 */
-export const formatPreciseNumber = (value: number) =>
-  new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 8 }).format(value);
+const precise = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 8 });
+export const formatPreciseNumber = (value: number) => precise.format(value);
 /** 將民國年 `0YYY-MM-DD` 轉成西元日期；其他格式原樣回傳。 */
 export function normalizeFinancialDate(value?: string) {
   if (!value) return "";

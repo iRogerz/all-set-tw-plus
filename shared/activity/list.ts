@@ -30,19 +30,40 @@ export function isActivityDateTime(value?: string): value is string {
   return value != null && ISO_DATE_TIME_WITH_OFFSET.test(value);
 }
 
-export function activityDateKey(
-  item: Pick<ActivityItem, "date" | "dateHasTime" | "source">,
-) {
-  const timestamp = activityTimestamp(item);
+type ActivityDateInput = Pick<ActivityItem, "date" | "dateHasTime" | "source">;
+// 排序、分組與月份統計會反覆讀取同一筆交易。僅保留日期輸入，物件釋放時一起回收。
+const dates = new WeakMap<
+  ActivityDateInput,
+  ActivityDateInput & { key: string; timestamp?: number }
+>();
+function activityDate(item: ActivityDateInput) {
+  const { date, dateHasTime, source } = item;
+  const cached = dates.get(item);
+  if (
+    cached &&
+    cached.date === date &&
+    cached.dateHasTime === dateHasTime &&
+    cached.source === source
+  )
+    return cached;
+  const parsed = hasReliableActivityTime(item) ? Date.parse(date) : NaN;
+  const timestamp = Number.isNaN(parsed) ? undefined : parsed;
+  let key: string;
   if (timestamp != null) {
     const parts = Object.fromEntries(
       TAIPEI_DATE_FORMATTER.formatToParts(new Date(timestamp)).map(
         ({ type, value }) => [type, value],
       ),
     );
-    return `${parts.year}-${parts.month}-${parts.day}`;
-  }
-  return item.date.match(ISO_DATE_PREFIX)?.[0] ?? "";
+    key = `${parts.year}-${parts.month}-${parts.day}`;
+  } else key = date.match(ISO_DATE_PREFIX)?.[0] ?? "";
+  const result = { date, dateHasTime, source, key, timestamp };
+  dates.set(item, result);
+  return result;
+}
+
+export function activityDateKey(item: ActivityDateInput) {
+  return activityDate(item).key;
 }
 
 export function activityTimestamp(
@@ -91,16 +112,14 @@ export function compareActivityItems(
   left: ActivityOrderKey,
   right: ActivityOrderKey,
 ) {
-  const leftDateKey = activityDateKey(left);
-  const rightDateKey = activityDateKey(right);
+  const { key: leftDateKey, timestamp: leftTimestamp } = activityDate(left);
+  const { key: rightDateKey, timestamp: rightTimestamp } = activityDate(right);
   if (leftDateKey !== rightDateKey) {
     if (!leftDateKey) return 1;
     if (!rightDateKey) return -1;
     return rightDateKey.localeCompare(leftDateKey);
   }
 
-  const leftTimestamp = activityTimestamp(left);
-  const rightTimestamp = activityTimestamp(right);
   if (leftTimestamp != null && rightTimestamp != null) {
     if (leftTimestamp !== rightTimestamp) return rightTimestamp - leftTimestamp;
   } else if (leftTimestamp != null) {

@@ -28,10 +28,9 @@
     apply: (mode: "include" | "exclude", tags: string[]) => void;
   } = $props();
   let query = $state("");
+  const searchTerm = $derived(query.trim().replace(/^#/, "").toLowerCase());
   const matches = $derived(
-    names.filter((name) =>
-      name.toLowerCase().includes(query.trim().replace(/^#/, "").toLowerCase()),
-    ),
+    names.filter((name) => name.toLowerCase().includes(searchTerm)),
   );
   let exclude = $state(false);
   let draft = $state<string[]>([]);
@@ -129,6 +128,8 @@
         <button
           class="min-h-11 px-2 text-sm text-subtle"
           onclick={() => {
+            query = "";
+            exclude = false;
             draft = [];
             resetDetails?.();
           }}>清空</button

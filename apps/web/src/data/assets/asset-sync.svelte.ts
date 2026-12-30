@@ -4,21 +4,17 @@ import { createQuery } from "@tanstack/svelte-query";
 import type { ApiClient } from "@/shared/api/client";
 import { msUntilTaipeiMidnight, todayStr } from "@/shared/format/financial";
 import { syncJobsQuery } from "@/data/connectors/queries";
-import { getConfiguredSyncJobs } from "@/data/connectors/sync-status";
+import {
+  disconnectedBankIds,
+  getConfiguredSyncJobs,
+} from "@/data/connectors/sync-status";
 import { latestSyncReportQuery } from "@/data/sync-reports/queries";
 
 export function createAssetSync(getApi: () => ApiClient) {
   const jobs = createQuery(() => syncJobsQuery(getApi));
   const latestSyncReport = createQuery(() => latestSyncReportQuery(getApi));
   const configuredSyncJobs = $derived(getConfiguredSyncJobs(jobs.data ?? []));
-  // 只排除已確認解除連結的來源，關閉排程或缺少狀態不代表解除連結。
-  const disconnected = $derived(
-    new Set<string>(
-      (jobs.data ?? [])
-        .filter((job) => job.scope === "all" && job.configured === false)
-        .map((job) => job.connectorId),
-    ),
-  );
+  const disconnected = $derived(disconnectedBankIds(jobs.data ?? []));
   // 「本月」一律是 Asia/Taipei 的月份（與活動頁相同）；toISOString 是 UTC，
   // 台灣每月 1 日 00:00–08:00 會被算成上個月。持續停留跨日與回到前景都要重新取值。
   let today = $state(todayStr());

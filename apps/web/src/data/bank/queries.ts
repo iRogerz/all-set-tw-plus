@@ -23,7 +23,7 @@ export const bankRangeQuery = (getApi: ApiProvider, range: MonthRange) =>
     queryKey: queryKeys.bankRange(range.from, range.to),
     queryFn: async ({ signal }) => {
       const batches = await loadMonthBatches(range, signal, (query) =>
-        getApi().get<BankData>("/api/bank?" + query),
+        getApi().get<BankData>("/api/bank?" + query, signal),
       );
       return {
         accounts: [

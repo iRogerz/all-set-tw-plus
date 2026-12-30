@@ -747,6 +747,20 @@ describe("推播讀取繳款提醒（隔離 D1）", () => {
     expect(reminders.map((item) => [item.accountId, item.state])).toEqual([
       [card.recordKey, "due"],
     ]);
+    await db
+      .prepare(
+        "INSERT INTO bank_unlinked_periods (connector_id,start_date) VALUES ('cathaybk','2026-10-20')",
+      )
+      .run();
+    expect(await safelyLoadPaymentReminders(db, now)).toEqual([]);
+    await db
+      .prepare(
+        "UPDATE bank_unlinked_periods SET end_date='2026-10-21' WHERE connector_id='cathaybk'",
+      )
+      .run();
+    expect(await safelyLoadPaymentReminders(db, now)).toMatchObject([
+      { accountId: card.recordKey },
+    ]);
   });
 
   it("定存提醒包含到期當天才失效的帳戶，排除其他帳戶類型", async () => {
@@ -793,5 +807,11 @@ describe("推播讀取繳款提醒（隔離 D1）", () => {
     expect(await safelyLoadMaturityReminders(db, now)).toEqual([
       { institution: "王道銀行", count: 1 },
     ]);
+    await db
+      .prepare(
+        "INSERT INTO bank_unlinked_periods (connector_id,start_date) VALUES ('obank','2026-10-20')",
+      )
+      .run();
+    expect(await safelyLoadMaturityReminders(db, now)).toEqual([]);
   });
 });

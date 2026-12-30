@@ -26,7 +26,7 @@ export const invoicesRangeQuery = (getApi: ApiProvider, range: MonthRange) =>
     queryFn: async ({ signal }) =>
       (
         await loadMonthBatches(range, signal, (query) =>
-          getApi().get<InvoiceSummaryRow[]>("/api/invoices?" + query),
+          getApi().get<InvoiceSummaryRow[]>("/api/invoices?" + query, signal),
         )
       ).flat(),
   });
@@ -55,6 +55,7 @@ export const invoiceTransactionMappingsQuery = (
         await loadMonthBatches(range, signal, (query) =>
           getApi().get<InvoiceTransactionPreference[]>(
             "/api/activity/invoice-mappings?" + query,
+            signal,
           ),
         )
       ).flat(),

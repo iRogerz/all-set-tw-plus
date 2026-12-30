@@ -182,6 +182,7 @@ export async function listMaturingTimeDeposits(
         eq(bankAccounts.accountType, "time_deposit"),
         isNull(bankAccounts.canonicalAccountId),
         eq(bankAccounts.maturityDate, maturityDate),
+        sql`NOT EXISTS (SELECT 1 FROM bank_unlinked_periods u WHERE u.connector_id = ${bankAccounts.connectorId} AND u.end_date IS NULL)`,
       ),
     )
     .orderBy(asc(bankAccounts.institutionName), asc(bankAccounts.id))

@@ -46,19 +46,21 @@ export function formatCompactTwd(value: number) {
   return formatNumber(Math.round(value));
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat("zh-TW", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+const shortDate = new Intl.DateTimeFormat("zh-TW", { dateStyle: "short" });
 export function formatDateTime(value?: string) {
   const date = parseValidDate(value);
   if (!date) return "";
-  return new Intl.DateTimeFormat("zh-TW", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return dateTimeFormat.format(date);
 }
 
 export function formatDate(value?: string) {
   const date = parseValidDate(value);
   if (!date) return "";
-  return new Intl.DateTimeFormat("zh-TW", { dateStyle: "short" }).format(date);
+  return shortDate.format(date);
 }
 
 export function normalizeFinancialDate(value?: string) {

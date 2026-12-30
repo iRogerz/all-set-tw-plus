@@ -37,6 +37,15 @@ export function isActionableSyncJob(
   return getSyncSourceStatus(job) === "needs_action";
 }
 
+// 只排除已確認解除連結的來源，關閉排程或缺少狀態不代表解除連結。
+export function disconnectedBankIds(jobs: SyncJobRow[]) {
+  return new Set<string>(
+    jobs
+      .filter((job) => job.scope === "all" && job.configured === false)
+      .map((job) => job.connectorId),
+  );
+}
+
 export function getConfiguredSyncJobs(jobs: SyncJobRow[]) {
   return jobs.filter((job) => job.configured && job.scope === "all");
 }

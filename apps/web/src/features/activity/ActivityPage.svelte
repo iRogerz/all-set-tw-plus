@@ -1023,23 +1023,21 @@
       ? `${Number(selectedMonth.slice(5))} 月`
       : `${selectedMonth.slice(0, 4)} 年 ${Number(selectedMonth.slice(5))} 月`,
   );
-  const cashFlow = $derived(
-    cashFlowMonths.map((month) => {
-      const items = reportItems.filter(
-        (item) =>
-          activityDateKey(item).startsWith(month) &&
-          (item.source === "bank" ||
-            item.source === "card" ||
-            item.source === "invoice"),
-      );
-      return {
-        month,
-        missingRates: missingRates(items),
-        income: activityFlowTotalTwd(items, "income", rateValues),
-        expense: activityFlowTotalTwd(items, "expense", rateValues),
-      };
-    }),
-  );
+  const cashFlow = $derived.by(() => {
+    const months = new Map(
+      cashFlowMonths.map((month) => [month, [] as ActivityItem[]]),
+    );
+    for (const item of reportItems) {
+      if (item.source === "investment") continue;
+      months.get(activityDateKey(item).slice(0, 7))?.push(item);
+    }
+    return Array.from(months, ([month, items]) => ({
+      month,
+      missingRates: missingRates(items),
+      income: activityFlowTotalTwd(items, "income", rateValues),
+      expense: activityFlowTotalTwd(items, "expense", rateValues),
+    }));
+  });
   const filtered = $derived(
     filterActivities(searching ? rawItems : reportItems.filter(inPeriod), {
       month: "",

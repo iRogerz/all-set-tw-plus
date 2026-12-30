@@ -70,6 +70,22 @@ describe("PWA App Icon 紅點（Badging API）", () => {
     ]);
     expect(setBadge).toHaveBeenLastCalledWith(2);
 
+    const jobs = queryClient.getQueryData<{ connectorId: string }[]>(
+      queryKeys.syncJobs,
+    )!;
+    queryClient.setQueryData(
+      queryKeys.syncJobs,
+      jobs.map((job) => ({ ...job, enabled: false })),
+    );
+    expect(setBadge).toHaveBeenLastCalledWith(2);
+    queryClient.setQueryData(
+      queryKeys.syncJobs,
+      jobs.map((job) => ({ ...job, configured: false })),
+    );
+    expect(setBadge).toHaveBeenLastCalledWith(0);
+    queryClient.setQueryData(queryKeys.syncJobs, jobs);
+    expect(setBadge).toHaveBeenLastCalledWith(2);
+
     demoMode = true;
     badgeSync.sync();
     expect(setBadge).toHaveBeenLastCalledWith(0);

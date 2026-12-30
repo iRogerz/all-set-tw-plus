@@ -39,7 +39,7 @@
   import { missingLinkedTransactionIds } from "@/data/activity/matching";
   import type { View } from "@/app/types";
   import { moneyState } from "@/shared/state/money-visibility.svelte";
-  import { recentMonthRange, monthRangeEndingAt } from "@/shared/date-range";
+  import { monthRangeEndingAt } from "@/shared/date-range";
   import { formatCurrency, rateMap } from "@/shared/format/financial";
   import UpcomingPayments from "./components/UpcomingPayments.svelte";
   let nearChart = $state(false);
@@ -138,7 +138,7 @@
 
   // 本月到期的帳單通常屬於上一或上上期別。
   const reminderBills = createQuery(() =>
-    creditCardBillsQuery(() => api, recentMonthRange(3)),
+    creditCardBillsQuery(() => api, comparisonRange),
   );
 
   const bankData = $derived(
@@ -323,6 +323,7 @@
           {:then chartModule}
             {@const NetWorthHistoryChart = chartModule.default}
             <NetWorthHistoryChart
+              {today}
               data={history.data ?? []}
               loading={history.isPending}
             />

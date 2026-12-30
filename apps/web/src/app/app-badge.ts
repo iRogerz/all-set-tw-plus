@@ -6,7 +6,10 @@ import type {
   BankData,
   CreditCardBillRow,
 } from "@/data/bank/types";
-import { getActionableSyncJobs } from "@/data/connectors/sync-status";
+import {
+  disconnectedBankIds,
+  getActionableSyncJobs,
+} from "@/data/connectors/sync-status";
 import type { SyncJobRow } from "@/data/connectors/types";
 import { queryKeys } from "@/shared/api/query-keys";
 import { rateMap } from "@/shared/format/financial";
@@ -82,8 +85,9 @@ export function computeAppBadgeCount(
     const rates =
       queryClient.getQueryData<ExchangeRateRow[]>(queryKeys.exchangeRates) ??
       [];
+    const disconnected = disconnectedBankIds(jobs ?? []);
     paymentReminders = collectPaymentReminders(
-      accounts,
+      accounts.filter((account) => !disconnected.has(account.connectorId)),
       bills,
       now,
       rateMap(rates),
@@ -125,8 +129,20 @@ export function createAppBadgeSync(
   function start(): () => void {
     sync();
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== "updated" && event.type !== "removed") return;
-      const prefix = event.query.queryKey[0];
+      if (
+        event.type !== "removed" &&
+        !(event.type === "updated" && event.action.type === "success")
+      )
+        return;
+      const [prefix, key] = event.query.queryKey;
+      if (
+        prefix === "bank" &&
+        key !== undefined &&
+        key !== "accounts" &&
+        key !== "range"
+      )
+        return;
+      if (prefix === "exchange-rates" && key !== undefined) return;
       if (typeof prefix === "string" && BADGE_RELEVANT_PREFIXES.has(prefix)) {
         sync();
       }

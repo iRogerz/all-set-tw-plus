@@ -75,7 +75,7 @@ export function activitySearchQuery(
         maxAmount != null) &&
       (!from || !to || from <= to),
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ q, source, flow });
       if (recurringOnly) params.set("recurringOnly", "1");
       if (minAmount != null) params.set("minAmount", String(minAmount));
@@ -85,7 +85,10 @@ export function activitySearchQuery(
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (pageParam) params.set("cursor", pageParam);
-      return getApi().get<ActivitySearchPage>(`/api/activity/search?${params}`);
+      return getApi().get<ActivitySearchPage>(
+        `/api/activity/search?${params}`,
+        signal,
+      );
     },
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
@@ -155,6 +158,7 @@ export function taggedTransactionsQuery(api: ApiClient, enabled: boolean) {
       while (!signal.aborted) {
         const page = await api.get<ActivitySearchPage>(
           "/api/activity/search?" + params,
+          signal,
         );
         items.push(
           ...page.items.filter((t) => t.transactionId && t.note?.includes("#")),

@@ -10,7 +10,7 @@
   } from "@lucide/svelte";
   import { Popover } from "bits-ui";
   import { Area, LineChart, Spline } from "layerchart";
-  import { taipeiDateKey } from "@taiwan-fin-hub/shared";
+
   import { moneyState } from "@/shared/state/money-visibility.svelte";
   import TabsList from "@/shared/ui/TabsList.svelte";
   import TabsTrigger from "@/shared/ui/TabsTrigger.svelte";
@@ -38,9 +38,14 @@
   import type { NetWorthHistoryRow } from "@/data/assets/types";
 
   let {
+    today,
     data = [],
     loading = false,
-  }: { data?: NetWorthHistoryRow[]; loading?: boolean } = $props();
+  }: {
+    today: string;
+    data?: NetWorthHistoryRow[];
+    loading?: boolean;
+  } = $props();
 
   const uid = $props.id();
   const gradientId = `net-worth-fill-${uid.replace(/:/g, "")}`;
@@ -77,7 +82,7 @@
    * 今天寫入的最後一點是同步當下的最新值：券商在開盤前同步時其實是前一交易日的收盤，
    * 不代表今天收盤，因此標成「目前」而不是日期。
    */
-  let today = $state(taipeiDateKey(new Date()));
+
   const latestIsCurrent = $derived(
     latestDate !== undefined && latestDate === today,
   );
@@ -188,17 +193,6 @@
     }
   });
 
-  // 頁面跨過台北午夜仍開著，或隔天從背景恢復時，更新「今天」，讓舊資料改回顯示日期。
-  onMount(() => {
-    const refreshToday = () => (today = taipeiDateKey(new Date()));
-    const timer = setInterval(refreshToday, 60_000);
-    document.addEventListener("visibilitychange", refreshToday);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshToday);
-    };
-  });
-
   function toggleAsset(asset: NetWorthAssetType) {
     if (!availableAssets.has(asset)) return;
     const next = includedAssets.includes(asset)
@@ -243,6 +237,10 @@
     return new Date(`${point.date}T00:00:00`);
   }
 
+  const axisDate = new Intl.DateTimeFormat("zh-TW", {
+    month: "numeric",
+    day: "numeric",
+  });
   function formatAxisDate(value: unknown) {
     const date = value instanceof Date ? value : new Date(String(value));
     if (Number.isNaN(date.getTime())) return "";
@@ -251,10 +249,7 @@
       date.getTime() === new Date(`${latestDate}T00:00:00`).getTime()
     )
       return "目前";
-    return new Intl.DateTimeFormat("zh-TW", {
-      month: "numeric",
-      day: "numeric",
-    }).format(date);
+    return axisDate.format(date);
   }
 </script>
 

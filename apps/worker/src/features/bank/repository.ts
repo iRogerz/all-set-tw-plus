@@ -162,7 +162,10 @@ function bankTransactionQuery(db: D1Database, withResults = false) {
     .leftJoin(preference, eq(preference.transactionId, txn.id));
 }
 
-export async function listBankAccounts(db: D1Database) {
+export async function listBankAccounts(
+  db: D1Database,
+  { linkedOnly = false } = {},
+) {
   return createDrizzle(db)
     .select({
       id: account.id,
@@ -207,7 +210,15 @@ export async function listBankAccounts(db: D1Database) {
         )`,
       ),
     )
-    .where(and(isNull(account.canonicalAccountId), isNull(account.inactiveAt)))
+    .where(
+      and(
+        isNull(account.canonicalAccountId),
+        isNull(account.inactiveAt),
+        linkedOnly
+          ? sql`NOT EXISTS (SELECT 1 FROM bank_unlinked_periods u WHERE u.connector_id = ${account.connectorId} AND u.end_date IS NULL)`
+          : undefined,
+      ),
+    )
     .orderBy(
       asc(account.institutionName),
       asc(account.accountName),

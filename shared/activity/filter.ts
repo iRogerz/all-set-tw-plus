@@ -46,6 +46,15 @@ export function filterActivities(
   const inclusion = filters.cashFlowInclusion ?? "all";
 
   return items.filter((item) => {
+    if (filters.month || filters.from || filters.to) {
+      const date = activityDateKey(item);
+      if (
+        !date.startsWith(filters.month) ||
+        (filters.from && date < filters.from) ||
+        (filters.to && date > filters.to)
+      )
+        return false;
+    }
     const itemFlow = activityCashFlow(item);
     const matchesFlow = filters.flow === "all" || itemFlow === filters.flow;
     const matchesSource =
@@ -67,9 +76,6 @@ export function filterActivities(
         itemFlow === filters.category.flow);
 
     return (
-      activityDateKey(item).startsWith(filters.month) &&
-      (!filters.from || activityDateKey(item) >= filters.from) &&
-      (!filters.to || activityDateKey(item) <= filters.to) &&
       (!filters.categoryId ||
         (item.categoryId ?? item.source) === filters.categoryId) &&
       matchesFlow &&

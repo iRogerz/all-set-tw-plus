@@ -9,15 +9,22 @@ import {
 } from "@/shared/format/financial";
 import { moneyState } from "@/shared/state/money-visibility.svelte";
 
-const INVESTMENT_QUANTITY_MAX_FRACTION_DIGITS = 8;
+const quantityFormat = new Intl.NumberFormat("zh-TW", {
+  maximumFractionDigits: 8,
+});
+const usdFormat = new Intl.NumberFormat("zh-TW", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const priceFormat = new Intl.NumberFormat("zh-TW", {
+  maximumFractionDigits: 4,
+});
 
 /** 投資數量保留碎股精度；整數不補上沒有意義的 0。 */
 export function formatInvestmentQuantity(quantity: number | null | undefined) {
   if (quantity == null) return "-";
   if (Number.isInteger(quantity)) return formatNumber(quantity);
-  return new Intl.NumberFormat("zh-TW", {
-    maximumFractionDigits: INVESTMENT_QUANTITY_MAX_FRACTION_DIGITS,
-  }).format(quantity);
+  return quantityFormat.format(quantity);
 }
 
 /** 持倉數量顯示，股票與加密貨幣共用碎股精度。 */
@@ -40,10 +47,7 @@ export function formatInvestmentCurrency(
   if (currency !== "USD") return formatCurrency(value, currency);
   if (moneyState.hidden) return "••••••";
   const sign = value < 0 ? "−" : "";
-  const number = new Intl.NumberFormat("zh-TW", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(value));
+  const number = usdFormat.format(Math.abs(value));
   return `${sign}US$${number}`;
 }
 
@@ -102,9 +106,7 @@ const hasTradePrice = (trade: Pick<TradeLine, "price">) =>
 /** 交易列的副標：買賣別、日期、股數與成交價，來源有提供的都列出。 */
 export function tradeSummary(trade: TradeLine) {
   const price = hasTradePrice(trade)
-    ? new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 4 }).format(
-        trade.price!,
-      )
+    ? priceFormat.format(trade.price!)
     : undefined;
   return [
     trade.transactionName ?? trade.transactionCode ?? "交易",

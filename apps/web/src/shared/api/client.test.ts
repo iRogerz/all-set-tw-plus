@@ -6,6 +6,26 @@ afterEach(() => {
 });
 
 describe("API client 分頁", () => {
+  it("搜尋取消時中止下載，不將取消誤報成登入失效", async () => {
+    const controller = new AbortController();
+    const onSessionExpired = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_path: string, { signal }: RequestInit) => {
+        expect(signal).toBe(controller.signal);
+        await Promise.resolve();
+        signal?.throwIfAborted();
+        return new Response("[]");
+      }),
+    );
+    const pending = createApiClient({ onSessionExpired }).get(
+      "/api/activity/search?q=test",
+      controller.signal,
+    );
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
   it("依 X-Next-Cursor 取完所有頁並依序合併", async () => {
     const requested: string[] = [];
     vi.stubGlobal(
