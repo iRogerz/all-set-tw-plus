@@ -231,7 +231,8 @@ test("總覽本月收支可直達收支明細與現金流，跨夜更新同期�
   const transaction = list.getByRole("button", {
     name: "查看 下月消費 活動詳情",
   });
-  await expect(transaction).not.toContainText("餐飲");
+  await expect(transaction).toContainText("餐飲");
+  await expect(transaction.locator("time")).toContainText("週日");
   await expect(transaction).toContainText("03/01");
   await expect(transaction).toContainText("−NT$30");
   await transaction.click();
@@ -789,7 +790,10 @@ test("manually maps, manages, and separates a same-day invoice transaction on mo
     name: "查看 測試飲料店 活動詳情",
   });
   await expect(mappedActivityRow).not.toContainText("測試銀行");
-  await expect(mappedActivityRow).not.toContainText("餐飲");
+  await expect(mappedActivityRow).toContainText("餐飲");
+  await expect(
+    mappedActivityRow.getByText("信用卡", { exact: true }),
+  ).toBeVisible();
   await expect(mappedActivityRow).not.toContainText("已配對發票");
   await mappedActivityRow.click();
   const detail = page.getByRole("dialog", { name: "活動明細" });

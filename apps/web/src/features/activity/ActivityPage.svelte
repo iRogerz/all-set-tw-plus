@@ -1435,14 +1435,14 @@
     if (linkedTransactions.isError) void linkedTransactions.refetch();
     if (trades.isError) void trades.refetch();
   }
-  function sourceLabel(item: ActivityItem) {
+  function sourceLabel(item: ActivityItem, includeInvoice = true) {
     const label = {
       bank: "銀行",
       card: "信用卡",
       investment: "投資",
       invoice: "發票",
     }[item.source];
-    return item.source !== "invoice" && item.invoiceId
+    return includeInvoice && item.source !== "invoice" && item.invoiceId
       ? `${label}＋發票`
       : label;
   }

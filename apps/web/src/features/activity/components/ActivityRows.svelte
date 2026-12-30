@@ -25,13 +25,16 @@
     dateKey?: string;
     submittedSearch: string;
     searching: boolean;
-    sourceLabel: (item: ActivityItem) => string;
+    sourceLabel: (item: ActivityItem, includeInvoice?: boolean) => string;
     openDetail: (item: ActivityItem) => void;
     invoiceLineMatches: Snippet<[ActivityItem]>;
     rateValues: Record<string, number>;
     exchangeRates?: ExchangeRateRow[];
   } = $props();
   const compact = $derived(dateKey !== undefined);
+  const weekday = $derived(
+    dateKey ? "週" + "日一二三四五六"[new Date(dateKey).getUTCDay()] : "",
+  );
 </script>
 
 <div class="ledger-rows" class:dated={compact}>
@@ -62,15 +65,18 @@
       {#if item.matchedInvoiceLines?.length}
         {@render invoiceLineMatches(item)}
       {/if}
-      <div class="flex min-w-0 items-center gap-2.5 max-md:gap-2.5">
+      <div class="flex min-w-0 items-center gap-2.5">
         {#if dateKey !== undefined}
           <span
-            class="w-9 shrink-0 text-center text-xs font-medium tabular-nums text-subtle"
+            class="w-10 shrink-0 text-center text-xs font-medium tabular-nums text-subtle"
           >
             {#if dateKey}
-              <time datetime={dateKey}
-                >{dateKey.slice(5).replace("-", "/")}</time
-              >
+              <time datetime={dateKey} class="block">
+                <span class="block text-sm leading-6 text-ink"
+                  >{dateKey.slice(5).replace("-", "/")}</span
+                >
+                <span class="mt-0.5 block leading-5">{weekday}</span>
+              </time>
             {:else}—{/if}
           </span>
         {/if}
@@ -92,7 +98,19 @@
               <SearchHighlight text={item.searchText} query={submittedSearch} />
             </p>
           {/if}
-          {#if !compact}
+          {#if compact}
+            <p
+              class="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] leading-5 text-subtle"
+            >
+              <span class="max-w-[60%] shrink-0 truncate"
+                >{item.category || "未分類"}</span
+              >
+              <span aria-hidden="true">·</span>
+              <span class="truncate"
+                >{item.manual ? "現金" : sourceLabel(item, false)}</span
+              >
+            </p>
+          {:else}
             {#if visibleNote(item.note)}<p
                 class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.8125rem] text-subtle"
               >
@@ -158,7 +176,7 @@
 
 <style>
   .dated {
-    --divider-start: 5.25rem;
+    --divider-start: 5.5rem;
   }
   :global(.ledger-rows.dated) + .dated > button:first-of-type::before,
   .ledger-rows > button + button::before {
