@@ -941,7 +941,7 @@
   const tagNames = $derived([
     ...new Set(
       (tagged.data ?? rawItems)
-        .flatMap((t) => tagsOf(t.note))
+        .flatMap((t) => tagsOf(t.note, t.inheritedTags))
         .filter((t) => !isInvestmentTag(t)),
     ),
   ]);
@@ -960,7 +960,9 @@
   ) {
     const byTag = tags.length
       ? items.filter(
-          (t) => tagsOf(t.note).some((v) => tags.includes(v)) !== exclude,
+          (t) =>
+            tagsOf(t.note, t.inheritedTags).some((v) => tags.includes(v)) !==
+            exclude,
         )
       : items;
     return selectedSource === "all"
@@ -2599,6 +2601,7 @@
                   />
                 {/if}
                 <TagEditor
+                  inheritedTags={detailItem.inheritedTags}
                   note={detailItem.note}
                   suggestions={tagNames}
                   busy={noteMutation.isPending}

@@ -12,12 +12,7 @@ import {
 } from "../../features/sync/config";
 import { decryptJson, encryptJson } from "../../platform/crypto";
 import { configEncryptionKey } from "../../platform/config";
-import {
-  parseHncbConfig,
-  hncbCardLast4FromSourceId,
-  HNCB_CARD_TX_SOURCE_PATTERN,
-  type HncbData,
-} from "./protocol";
+import { parseHncbConfig, type HncbData } from "./protocol";
 import {
   createHncbApiConnector,
   prepareHncbApiCaptcha,
@@ -30,10 +25,6 @@ import {
   connectorStateStatement,
   linkCanonicalBankAccountsStatement,
 } from "../../features/sync/connector-repository";
-import {
-  reconcileHncbCreditAccountStatements,
-  reconcileHncbSingleCardSummaryAccountStatements,
-} from "./repository";
 import {
   parsePublicConnectorConfig,
   splitConnectorCursorState,
@@ -259,8 +250,8 @@ export async function syncHncb(
   const prepared = writeCredit
     ? await prepareUnbilledCardWrite(env.DB, connectorId, records, {
         // 同時涵蓋 v2 與 v3，防降級與跨 ID 合併才對新舊交易都有效。
-        sourcePattern: HNCB_CARD_TX_SOURCE_PATTERN,
-        cardId: (row) => hncbCardLast4FromSourceId(row.source_id),
+        sourcePattern: "hncb:card:tx:%",
+        cardId: (row) => row.card_last4 ?? "main",
         // 未出帳頁抓取或解析未確認完整時，僅寫入帳單、不做跨 ID 合併，避免誤刪既有未出帳列。
         mergeAcrossIds: result.cardUnbilledComplete === true,
         // 只合併進本次取得的帳單列：帳單查詢失敗回空清單時，保留已離開
@@ -272,19 +263,6 @@ export async function syncHncb(
     records: prepared.records,
     afterPromoteStatements: [
       ...prepared.afterPromoteStatements,
-      ...(writeCredit
-        ? [
-            ...reconcileHncbCreditAccountStatements(env.DB, {
-              // 舊版交易只合併進本次確實取得的清單：帳單須為本次取得的期別，
-              // 未出帳須確認完整；缺乏依據時保留原交易不強制合併。
-              fetchedBillPeriods: creditCardBills.map(
-                (bill) => bill.billingPeriod,
-              ),
-              unbilledComplete: result.cardUnbilledComplete === true,
-            }),
-            ...reconcileHncbSingleCardSummaryAccountStatements(env.DB),
-          ]
-        : []),
       ...(bankAccounts.length > 0
         ? [linkCanonicalBankAccountsStatement(env.DB)]
         : []),

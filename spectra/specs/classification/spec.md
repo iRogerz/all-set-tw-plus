@@ -15,6 +15,15 @@ Keep explicit user decisions when automated rules, statements and invoices overl
 - **WHEN** 兩筆同摘要異幣別交易只有一筆符合原幣絕對值及日期範圍
 - **THEN** 當筆預覽與實際匹配一致，只有符合者套用別名，優先保留手動分類
 
+### Requirement: 國外交易服務費
+
+**SHALL**　同卡同日、商家與費率吻合的已入帳臺幣服務費沿用原消費分類與一般標籤，保留手動分類與原始備註，每筆金額只計一次。
+
+#### Scenario: 多筆可能的原消費
+
+- **WHEN** 候選消費的分類或一般標籤不同
+- **THEN** 維持原分類與標籤，不自動指定消費
+
 ### Requirement: 統計與原文
 
 **SHALL**　分類、顯示別名、日常排除互相區分，快取與即時計算保留一致名稱。

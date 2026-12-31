@@ -39,3 +39,4 @@ export {
   type InvoiceTransactionPreference,
 } from "./activity/matching";
 export * from "./activity/category-groups";
+export * from "./activity/tags";

@@ -11,7 +11,10 @@ import {
   MappingDateMismatchError,
 } from "../../../src/features/activity/service";
 import { searchActivity } from "../../../src/features/activity/search-service";
-import { getBankTransactionsByIds } from "../../../src/features/bank/service";
+import {
+  refreshBankResults,
+  getBankTransactionsByIds,
+} from "../../../src/features/bank/service";
 import { getInvoicesByIds } from "../../../src/features/invoices/service";
 import {
   getCashFlow,
@@ -610,3 +613,76 @@ it("Plus 在搜尋分頁前合併分類，原始分類與規則保持獨立", as
     await h.mf.dispose();
   }
 });
+
+it("跨頁服務費沿用同卡消費分類與標籤，手動改分類後即時與快取結果一致", async () => {
+  const h = await createTestD1();
+  const db = h.binding;
+  try {
+    await db.batch([
+      db.prepare(
+        "INSERT INTO bank_accounts (id,connector_id,source_id,account_type,currency,created_at,updated_at) VALUES ('demo','esun','demo','credit','TWD','t','t')",
+      ),
+      ...[
+        ["purchase", -300, "軟體服務/DEMO.BILL", "1234"],
+        ["service", -5, "DEMO.BILL 國外交易服務費", "1234"],
+        ["second", -5, "DEMO.BILL 國外交易服務費", "7777"],
+      ].map(([id, price, text, card]) =>
+        db
+          .prepare(
+            "INSERT INTO bank_transactions (id,connector_id,account_id,source_id,posted_date,amount,currency,description,card_last4,created_at,updated_at) VALUES (?,'esun','demo',?,'2026-01-02',?,'TWD',?,?,'t','t')",
+          )
+          .bind(id, id, price, text, card),
+      ),
+      db.prepare(
+        "INSERT INTO classification_overrides VALUES ('one','bank_transaction','purchase','software','t','t')",
+      ),
+      db.prepare(
+        "INSERT INTO bank_transaction_preferences (transaction_id,note,created_at,updated_at) VALUES ('purchase','私人備註 #出遊 #投資','t','t')",
+      ),
+    ]);
+    const check = async (categoryId: string) => {
+      const fee = await getBankTransactionsByIds(db, ["service"]);
+      expect(fee).toMatchObject([
+        {
+          amount: -5,
+          inheritedTags: ["出遊"],
+          classification: { source: "auto_fee", categoryId },
+        },
+      ]);
+      expect(fee[0].note).toBeFalsy();
+      const result = await searchActivity(db, { q: "#出遊" });
+      expect(
+        result.items.map((t) => t.amount).sort((a, b) => Number(a) - Number(b)),
+      ).toEqual([-300, -5]);
+      expect(
+        (await getBankTransactionsByIds(db, ["second"]))[0].classification
+          ?.source,
+      ).not.toBe("auto_fee");
+    };
+    await check("software");
+    await db
+      .prepare(
+        "UPDATE classification_overrides SET category_id='entertainment' WHERE id='one'",
+      )
+      .run();
+    await refreshBankResults(db);
+    await check("entertainment");
+    await db
+      .prepare(
+        "UPDATE bank_transactions SET amount=-302, card_last4='1234', description='DEMO.BILL' WHERE id='second'",
+      )
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO classification_overrides VALUES ('two','bank_transaction','second','software','t','t')",
+      )
+      .run();
+    await refreshBankResults(db);
+    expect(
+      (await getBankTransactionsByIds(db, ["service"]))[0].classification
+        ?.source,
+    ).not.toBe("auto_fee");
+  } finally {
+    await h.mf.dispose();
+  }
+}, 15000);

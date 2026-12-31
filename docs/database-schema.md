@@ -11,7 +11,7 @@
 - Tables：51
 - Explicit indexes：57
 - Other objects：44
-- Migrations：102
+- Migrations：104
 
 ## Tables
 
@@ -2607,6 +2607,8 @@ Migration 是 schema 演進的 source of truth；若要了解某欄位的變更�
 - [`0101_bank_result_dirty_days.sql`](../apps/worker/migrations/0101_bank_result_dirty_days.sql)
 - [`0102_ai_recurring_merchants.sql`](../apps/worker/migrations/0102_ai_recurring_merchants.sql)
 - [`0103_deactivate_unknown_currency_accounts.sql`](../apps/worker/migrations/0103_deactivate_unknown_currency_accounts.sql)
+- [`0104_plus_display_categories.sql`](../apps/worker/migrations/0104_plus_display_categories.sql)
+- [`0105_convert_hncb_legacy_card_data.sql`](../apps/worker/migrations/0105_convert_hncb_legacy_card_data.sql)
 
 ## 程式碼導覽
 

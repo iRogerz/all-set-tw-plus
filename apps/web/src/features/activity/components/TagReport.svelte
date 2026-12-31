@@ -7,7 +7,12 @@
   } from "@taiwan-fin-hub/shared";
   import ReportCategoryChart from "./ReportCategoryChart.svelte";
   import type { TagPlan } from "@taiwan-fin-hub/shared";
-  import { groupedAllocations, tagChart, withinPeriod } from "../model/tags";
+  import {
+    tagsOf,
+    groupedAllocations,
+    tagChart,
+    withinPeriod,
+  } from "../model/tags";
   import { tagExpensesQuery, tagPlansQuery } from "@/data/activity/queries";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import { queryKeys } from "@/shared/api/query-keys";
@@ -151,7 +156,8 @@
     error = "";
     try {
       for (const row of new Map(rows.map((r) => [r.transactionId, r])).values())
-        await save(row, changeTag(row.note ?? "", selected, next));
+        if (tagsOf(row.note).includes(selected))
+          await save(row, changeTag(row.note ?? "", selected, next));
       for (const entry of independent) {
         if (next)
           await api.put("/api/activity/tag-expenses", { ...entry, tag: next });
@@ -450,6 +456,7 @@
               >
             </button>
             {#if edit === row.id}<TagEditor
+                inheritedTags={row.inheritedTags}
                 note={row.note}
                 suggestions={names}
                 {busy}

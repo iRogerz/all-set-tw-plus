@@ -10,6 +10,7 @@ export type ClassificationResult = {
     | "system_rule"
     | "auto_transfer"
     | "auto_offset"
+    | "auto_fee"
     | "auto_refund"
     | "ai"
     | "fallback";

@@ -1,3 +1,4 @@
+import { chargeDay, inheritForeignFees, isForeignFee } from "./foreign-fees";
 import { investmentFlow } from "@taiwan-fin-hub/shared";
 import {
   pendingRanges,
@@ -169,7 +170,12 @@ export async function getBankPage(
     hasMore,
     last: page.at(-1),
     accounts: presentedAccounts,
-    transactions: presentedTransactions,
+    transactions: await withFeeContext(
+      db,
+      presentedTransactions,
+      accounts,
+      paymentSources,
+    ),
   };
 }
 
@@ -190,7 +196,7 @@ export async function getBankRange(
   ]);
   return {
     accounts: presentedAccounts,
-    transactions: presentedTransactions,
+    transactions: inheritForeignFees(presentedTransactions),
   };
 }
 
@@ -199,13 +205,33 @@ export async function getBankTransactionsByIds(db: D1Database, ids: string[]) {
   if (ids.length === 0) return [];
   const transactions = await listBankTransactionsByIds(db, ids);
   const stored = readPublishedResults(transactions);
-  if (stored) return stored;
-  return presentBankTransactions(
+  if (stored && !stored.some(isForeignFee)) return stored;
+  const accounts = await listBankAccounts(db);
+  const sources = loadPaymentAccountSources(db);
+  const rows =
+    stored ??
+    (await presentBankTransactions(db, transactions, accounts, sources));
+  return withFeeContext(db, rows, accounts, sources);
+}
+
+// 分頁與指定 ID 可能不包含同日原消費。只補讀涉及的日期，不改清單筆數與游標。
+async function withFeeContext(
+  db: D1Database,
+  rows: Awaited<ReturnType<typeof presentBankTransactions>>,
+  accounts: BankAccountRows,
+  sources: Promise<Settled<PaymentAccountSourceRows>>,
+) {
+  const days = [
+    ...new Set(rows.filter(isForeignFee).map(chargeDay).filter(Boolean)),
+  ].sort();
+  if (!days.length) return rows;
+  const peers = await listBankTransactionsInRange(
     db,
-    transactions,
-    await listBankAccounts(db),
-    loadPaymentAccountSources(db),
+    { from: days[0], to: days[days.length - 1] },
+    days,
   );
+  const context = await presentBankTransactions(db, peers, accounts, sources);
+  return inheritForeignFees(rows, context);
 }
 
 function loadClassificationOverrides(

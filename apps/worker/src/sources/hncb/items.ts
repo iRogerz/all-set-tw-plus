@@ -4,26 +4,16 @@ import {
   failedItem,
   enabledItem,
 } from "../bank-items";
-import { noHncbCard, type HncbApiPayloads } from "./mobile-api";
-import { hncbCardCoverage, parseHncbApiData } from "./protocol";
+import { noHncbCard } from "./mobile-api";
+import {
+  hncbCardCoverage,
+  parseHncbApiData,
+  type HncbApiPayloads,
+} from "./protocol";
 
 export function parseHncbItems(payloads: HncbApiPayloads) {
-  const {
-    depositOverview: depositHome,
-    foreignDepositOverview: foreignDepositHome,
-    creditCardOverview: cardHome,
-    creditCardUnbilled: unbilled,
-    creditCardBills: bills,
-    loans: loanHome,
-  } = payloads;
-  const input = {
-    depositHome,
-    foreignDepositHome,
-    cardHome,
-    unbilled,
-    bills,
-    loanHome,
-  };
+  const { depositHome, foreignDepositHome, cardHome, loanHome } = payloads;
+  const input = payloads;
   const data = parseHncbApiData(input);
   const deposits = data.bankAccounts.filter(
     (a) => a.accountType !== "credit" && a.accountType !== "loan",

@@ -64,7 +64,7 @@ export function filterActivities(
       (filters.source === "manual" && item.manual === true);
     const matchesSearch =
       !normalizedSearch ||
-      `${item.title} ${item.subtitle} ${item.institutionName ?? ""} ${item.accountName ?? ""} ${item.category} ${item.searchText ?? ""} ${item.note ?? ""}`
+      `${item.title} ${item.subtitle} ${item.institutionName ?? ""} ${item.accountName ?? ""} ${item.category} ${item.searchText ?? ""} ${item.note ?? ""} ${item.inheritedTags?.map((tag) => "#" + tag).join(" ") ?? ""}`
         .toLowerCase()
         .includes(normalizedSearch) ||
       item.matchedInvoiceLines?.some((line) =>

@@ -4,12 +4,14 @@
   import { tagsOf, changeTag, validTag, isInvestmentTag } from "../model/tags";
   let {
     note = "",
+    inheritedTags = [],
     suggestions,
 
     busy,
     onSave,
   }: {
     note?: string;
+    inheritedTags?: string[];
     suggestions: string[];
 
     busy: boolean;
@@ -57,6 +59,9 @@
       >{#if editing}完成{:else}<Plus size={16} />新增標籤{/if}</button
     >
   </div>
+  {#each inheritedTags.filter((v) => !tags.includes(v)) as tag}<span
+      class="text-caption text-steel">#{tag} · 隨原消費</span
+    >{/each}
   {#if tags.length}<div class="flex flex-wrap gap-2">
       {#each tags as tag (tag)}<button
           class="flex min-h-10 items-center gap-2 rounded-full bg-steel/10 px-3 text-sm text-steel break-all"

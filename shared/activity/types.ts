@@ -30,6 +30,7 @@ export interface ActivityItem {
     | "system_rule"
     | "auto_transfer"
     | "auto_offset"
+    | "auto_fee"
     | "auto_refund"
     | "ai"
     | "fallback";
@@ -38,6 +39,7 @@ export interface ActivityItem {
   /** 手動記錄的現金收支，可由使用者刪除。 */
   manual?: boolean;
   /** 使用者為銀行／信用卡交易寫的備註。 */
+  inheritedTags?: string[];
   note?: string;
   excludedFromCalculation?: boolean;
   /** 即時授權已超過等待天數仍未入帳，預設不計入收支。 */

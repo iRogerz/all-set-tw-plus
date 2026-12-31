@@ -513,3 +513,22 @@ it("整併不改標籤收支、舊分攤或投資去重與淨投入", () => {
       count: 2,
     });
 });
+
+it("繼承原交易標籤時保留費用本身，重複的標籤及資料頁不重算", () => {
+  const rows = [
+    item({ transactionId: "card", amount: -300, note: "#出遊" }),
+    item({
+      transactionId: "fee",
+      amount: -5,
+      note: "#出遊",
+      inheritedTags: ["出遊", "工作"],
+    }),
+  ];
+  expect(
+    tagTotals([...rows, ...rows], {}).map((g) => [g.name, g.expense]),
+  ).toEqual([
+    ["出遊", 305],
+    ["工作", 5],
+  ]);
+  expect(activityFlowTotalTwd(rows, "expense", {})).toBe(305);
+});

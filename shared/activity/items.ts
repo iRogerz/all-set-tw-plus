@@ -31,6 +31,7 @@ export interface ActivityTransaction extends MatchingTransaction {
   stalePending?: boolean;
   excludedFromCalculation?: boolean;
   splitJson?: string | null;
+  inheritedTags?: string[];
   note?: string | null;
   classification?: {
     displayName?: string;
@@ -215,6 +216,9 @@ export function buildActivityItems(
               : investmentFlow(t, t.classification),
           manual: t.connectorId === MANUAL_CONNECTOR_ID ? true : undefined,
           note: t.note ?? undefined,
+          ...(t.inheritedTags?.length
+            ? { inheritedTags: t.inheritedTags }
+            : {}),
           invoiceId: matchedInvoice?.id,
           invoiceAmount: matchedInvoice?.amount,
           trade: trade || undefined,

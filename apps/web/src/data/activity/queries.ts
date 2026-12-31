@@ -166,7 +166,11 @@ export function taggedTransactionsQuery(api: ApiClient, enabled: boolean) {
           signal,
         );
         items.push(
-          ...page.items.filter((t) => t.transactionId && t.note?.includes("#")),
+          ...page.items.filter(
+            (t) =>
+              t.transactionId &&
+              (t.note?.includes("#") || t.inheritedTags?.length),
+          ),
         );
         if (!page.nextCursor) return items;
         if (seen.has(page.nextCursor)) throw new Error("重複的交易游標");
